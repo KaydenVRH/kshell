@@ -182,9 +182,12 @@ opacity     = 0.8
 mirror      = 0.35          # the reflection under the baseline; 0 for none
 fade        = 0.5           # seconds
 display     = "all"         # all | main
-placement   = "screen"      # screen: along the bottom | bar: inside the bar
-bar_opacity = 0.2           # how strong the bars are inside the bar
+placement   = "screen"      # screen: along the bottom | wallpaper: lwp draws it
 ```
+
+With `placement = "wallpaper"` kshell hands the bands to lwp (in
+`/tmp/lwp/spectrum`) and the wallpaper draws them: the Eclipse sky as a ring of
+gold filaments round the sun, bass at the top. Other shaders don't draw it yet.
 
 With a tiling window manager, `layer = "background"` is hidden under any window
 tiled to the bottom edge; widen the bottom gap or use `overlay`.

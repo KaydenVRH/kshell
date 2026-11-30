@@ -28,14 +28,7 @@ public struct BarView: View {
                 .padding(.bottom, inset.bottom)
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .background {
-                    ZStack {
-                        viewModel.appearance.background.color
-                        // Music, behind the widgets.
-                        if let config = viewModel.barVisualiser {
-                            BarVisualiser(config: config, theme: viewModel.theme)
-                                .allowsHitTesting(false)
-                        }
-                    }
+                    viewModel.appearance.background.color
                 }
                 .overlay {
                     // Cut as a panel: the theme's menu chrome on the plate.

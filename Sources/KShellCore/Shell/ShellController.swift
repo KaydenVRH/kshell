@@ -404,10 +404,10 @@ public final class ShellController {
             screens = NSScreen.screens
         }
 
-        // Inside the bar: the bar draws it, so there are no strips to build.
-        viewModel.barVisualiser = visualiserEnabled && config.inBar ? config : nil
+        // In the wallpaper: lwp draws it, so there are no strips to build.
+        SkySpectrum.shared.isOn = visualiserEnabled && config.inWallpaper
 
-        guard visualiserEnabled, !config.inBar, !screens.isEmpty else {
+        guard visualiserEnabled, !config.inWallpaper, !screens.isEmpty else {
             for panel in visualisers { panel.dismiss() }
             visualisers.removeAll()
             return

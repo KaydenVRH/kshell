@@ -37,6 +37,15 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(ScriptRuntime.resolvingScript("no/such/script.sh"), "no/such/script.sh")
     }
 
+    func testSkySpectrumFoldsAnyBandCountIntoThirtyTwo() {
+        let many = (0..<64).map { Float($0) / 63 }
+        let folded = SkySpectrum.fold(many)
+        XCTAssertEqual(folded.count, 32)
+        XCTAssertEqual(folded.last ?? 0, 1, accuracy: 1e-6)
+        XCTAssertEqual(SkySpectrum.fold([0.5]).count, 32)
+        XCTAssertEqual(SkySpectrum.fold([]), Array(repeating: 0, count: 32))
+    }
+
     func testWorkspacesSection() throws {
         XCTAssertTrue(try ShellConfig.parse(toml: "").workspaces.animated)
         let config = try ShellConfig.parse(toml: """
