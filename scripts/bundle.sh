@@ -14,9 +14,11 @@ app="${1:-.build/kshell.app}"
 version=$(sed -n 's/.*version = "\(.*\)".*/\1/p' Sources/KShellCore/Services/KShellInfo.swift)
 
 echo "Building kshell ${version}…"
+# A build folder of its own: sharing .build/release relinked the everyday
+# build there and left it signed ad hoc, which costs it its permissions.
 # shellcheck disable=SC2086
-swift build -c release ${KSHELL_SWIFT_FLAGS:-}
-binary="$(swift build -c release ${KSHELL_SWIFT_FLAGS:-} --show-bin-path)/kshell"
+swift build -c release --build-path .build/bundle ${KSHELL_SWIFT_FLAGS:-}
+binary="$(swift build -c release --build-path .build/bundle ${KSHELL_SWIFT_FLAGS:-} --show-bin-path)/kshell"
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"

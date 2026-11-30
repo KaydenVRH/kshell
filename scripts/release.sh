@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Publish a release: a universal kshell.app (Apple silicon and Intel) with the
+# themes' wallpapers, attached to the GitHub release for this version. Prints
+# what the Homebrew formula needs.
+#
+#   scripts/release.sh <folder of theme wallpapers>
+#
+# The app is signed ad hoc: on each Mac, kshell re-signs itself with the
+# certificate `kshell setup` makes there, which keeps macOS's permissions
+# across upgrades without a paid Developer ID.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+wallpapers="${1:?usage: scripts/release.sh <folder of theme wallpapers>}"
+version=$(sed -n 's/.*version = "\(.*\)".*/\1/p' Sources/KShellCore/Services/KShellInfo.swift)
+out=".build/release-$version"
+rm -rf "$out" && mkdir -p "$out"
+
+KSHELL_SWIFT_FLAGS="--arch arm64 --arch x86_64" KSHELL_SIGN_IDENTITY="-" KSHELL_WALLPAPERS="$wallpapers" \
+  scripts/bundle.sh "$out/kshell.app"
+lipo -archs "$out/kshell.app/Contents/MacOS/kshell"
+
+asset="$out/kshell-$version-macos.tar.gz"
+COPYFILE_DISABLE=1 tar -czf "$asset" -C "$out" kshell.app
+gh release view "v$version" >/dev/null 2>&1 || gh release create "v$version" --title "kshell $version" --notes "kshell $version"
+gh release upload "v$version" "$asset" --clobber
+echo
+echo "url \"https://github.com/KaydenVRH/kshell/releases/download/v$version/$(basename "$asset")\""
+echo "sha256 \"$(shasum -a 256 "$asset" | cut -d' ' -f1)\""

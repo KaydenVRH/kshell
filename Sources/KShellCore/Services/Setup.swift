@@ -5,7 +5,13 @@ import Foundation
 /// AeroSpace needs. Safe to run again: every step checks before it acts.
 public enum Setup {
     public static func run(only step: String? = nil) {
-        if step == "aerospace" { return aerospace(always: true) }
+        switch step {
+        case "aerospace": return aerospace(always: true)
+        case "signature":
+            say("Signature")
+            return signature()
+        default: break
+        }
 
         say("Config")
         if KShellPaths.seedConfigIfNeeded() {
@@ -40,10 +46,10 @@ public enum Setup {
         }
         if !Signing.hasCertificate {
             note("""
-            macOS ties kshell's permissions to its signature. Built from source, each
-            upgrade would be a stranger to macOS and lose them. A certificate made on
-            this Mac keeps the signature the same; macOS will ask once whether
-            codesign may use it — choose Always Allow.
+            macOS ties kshell's permissions to its signature, and without a paid
+            Apple certificate each upgrade would arrive as a stranger and lose them.
+            A certificate made on this Mac keeps the signature the same. If macOS
+            asks whether codesign may use it, choose Always Allow.
             """)
             do {
                 try Signing.createCertificate()

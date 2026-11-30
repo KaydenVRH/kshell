@@ -17,9 +17,14 @@ public enum Signing {
     public static let certificateName = "kshell local signing"
     public static let identifier = "dev.kayden.kshell"
 
+    /// Where the certificate lives: the login keychain, unless
+    /// `KSHELL_KEYCHAIN` names another (one on the keychain search list).
+    static var keychain: String? { ProcessInfo.processInfo.environment["KSHELL_KEYCHAIN"] }
+
     /// Whether this Mac has the certificate.
     public static var hasCertificate: Bool {
-        run("/usr/bin/security", ["find-identity", "-p", "codesigning"]).output.contains("\"\(certificateName)\"")
+        run("/usr/bin/security", ["find-identity", "-p", "codesigning"] + (keychain.map { [$0] } ?? []))
+            .output.contains("\"\(certificateName)\"")
     }
 
     /// Who signed `path`: a certificate's name, `adhoc`, or nil when unsigned.
@@ -69,7 +74,8 @@ public enum Signing {
                                   "-days", "3650", "-config", config.path]),
             ("/usr/bin/openssl", ["pkcs12", "-export", "-inkey", key, "-in", cert, "-out", bundle,
                                   "-passout", "pass:\(password)"]),
-            ("/usr/bin/security", ["import", bundle, "-P", password, "-T", "/usr/bin/codesign"]),
+            ("/usr/bin/security", ["import", bundle, "-P", password, "-T", "/usr/bin/codesign"]
+                + (keychain.map { ["-k", $0] } ?? [])),
         ] {
             let result = run(tool, arguments)
             guard result.status == 0 else { throw Failure(message: "\(tool) failed: \(result.output)") }
@@ -79,7 +85,8 @@ public enum Signing {
     /// Sign `app` with the certificate.
     public static func sign(_ app: URL) throws {
         let result = run("/usr/bin/codesign", ["--force", "--deep", "--sign", certificateName,
-                                               "--identifier", identifier, app.path])
+                                               "--identifier", identifier, app.path]
+                             + (keychain.map { ["--keychain", $0] } ?? []))
         guard result.status == 0 else { throw Failure(message: result.output) }
     }
 
