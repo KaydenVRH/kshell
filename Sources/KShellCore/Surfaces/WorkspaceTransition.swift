@@ -336,6 +336,10 @@ final class WorkspaceOverlay: NSPanel {
     private var fading = false
     /// Where the windows' layers start: after the desktop's picture, if any.
     private var base = 0
+    /// A switch moves both workspaces as one strip, on this one spring: 0 is
+    /// the old workspace in place, 1 the new one. Nil for a move, whose
+    /// windows each go their own way.
+    private var strip: SpringValue?
 
     /// `departing`: the one window leaving for another workspace, the rest
     /// staying to be laid out again (`relayout`) — or nil when they all go
@@ -380,7 +384,6 @@ final class WorkspaceOverlay: NSPanel {
         }
         base = root.sublayers?.count ?? 0
 
-        let order = Self.leadingFirst(scene.windows, direction: self.direction)
         for shot in scene.windows {
             let slide = Slide(shot: shot, in: view.bounds, scale: scale, glow: colors.exit, config: config)
             if let departing {
@@ -391,19 +394,23 @@ final class WorkspaceOverlay: NSPanel {
                 }
             } else {
                 slide.travel = (0, -self.direction * width)
-                slide.delay = Double(order[shot.id] ?? 0) * Self.stagger
             }
             root.addSublayer(slide.layer)
             slides.append(slide)
         }
         CATransaction.commit()
+        if departing == nil { strip = SpringValue(0) }
     }
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    /// Seconds between one window setting off and the next.
+    /// Seconds between one window setting off and the next (a move's).
     private static let stagger = 0.022
+    /// How far, as a fraction of the screen, a switch's strip creeps while it
+    /// waits for the new workspace, and how fast.
+    private static let creep = 0.22
+    private static let creepRate = 0.55
     /// How long the new workspace's pictures may take before the overlay gives
     /// up and simply reveals the switch.
     private static let patience = 1.0
@@ -454,7 +461,13 @@ final class WorkspaceOverlay: NSPanel {
         for shot in shots {
             let slide = Slide(shot: shot, in: root.bounds, scale: scale, glow: colors.enter, config: config)
             slide.travel = (direction * width, 0)
-            slide.delay = elapsed + Double(order[shot.id] ?? 0) * Self.stagger
+            if let strip {
+                // Where the strip has got to: in at the screen's edge, one
+                // screen behind the old workspace.
+                slide.progress = strip
+            } else {
+                slide.delay = elapsed + Double(order[shot.id] ?? 0) * Self.stagger
+            }
             slide.update(width: width)
             root.insertSublayer(slide.layer, at: UInt32(base))
             slides.append(slide)
@@ -538,6 +551,32 @@ final class WorkspaceOverlay: NSPanel {
         var moving = false
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        if var strip {
+            // Until the new workspace's pictures are in, the strip creeps:
+            // it answers the key at once, but doesn't run the old windows off
+            // the screen before the new ones can follow — which left a
+            // stretch of bare wallpaper between them, like a workspace in
+            // between. Then both go the rest of the way together.
+            strip.target = entered ? 1 : min(Self.creep, elapsed * Self.creepRate)
+            strip.advance(by: dt, spring: spring)
+            if entered, width * CGFloat(1 - strip.value) < 2, width * CGFloat(abs(strip.velocity)) < 120 {
+                strip.settle()
+            } else {
+                moving = true
+            }
+            self.strip = strip
+            for slide in slides {
+                slide.progress = strip
+                slide.update(width: width)
+            }
+            CATransaction.commit()
+            if !entered {
+                if elapsed > Self.patience { abandon() }
+                return true
+            }
+            if !moving { handOver() }
+            return moving
+        }
         for slide in slides {
             guard elapsed >= slide.delay else {
                 moving = true
