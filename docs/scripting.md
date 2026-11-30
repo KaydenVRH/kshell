@@ -7,7 +7,7 @@ shell scripts, other programs, or coding agents.
 
 ```sh
 kshell                             # run the shell (Homebrew: brew services start kshell)
-kshell setup [aerospace|signature] # first-run setup, or one step of it
+kshell setup [step]                # first-run setup, or one step: themes | signature | aerospace
 kshell doctor                      # check everything kshell depends on
 
 kshell trigger <event> [payload]   # send the running shell an event

@@ -14,6 +14,7 @@ final class DashboardPanel {
     init(viewModel: BarViewModel, margin: CGFloat, config: DashboardConfig) {
         data.location = config.location
         data.repoRoots = config.repos
+        data.devicesURL = config.devicesURL.flatMap { URL(string: $0) }
         let data = data
         overlay = OverlayLauncher(
             viewModel: viewModel,

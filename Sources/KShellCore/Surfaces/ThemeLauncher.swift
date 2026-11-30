@@ -184,12 +184,17 @@ public enum ThemeApplier {
         if let marker = lines.firstIndex(where: { $0.contains("BEGIN_KITTY_THEME") }) {
             searchFrom = marker + 1
         }
-        guard searchFrom < lines.count else { return false }
+        guard searchFrom <= lines.count else { return false }
 
         let isInclude: (String) -> Bool = {
             $0.trimmingCharacters(in: .whitespaces).hasPrefix("include ")
         }
-        guard let index = lines[searchFrom...].firstIndex(where: isInclude) else { return false }
+        guard let index = lines[searchFrom...].firstIndex(where: isInclude) else {
+            // No theme include yet: add one where the theme block starts, or
+            // at the top, so the rest of kitty.conf can still override it.
+            lines.insert("include \(theme)", at: searchFrom)
+            return true
+        }
 
         lines[index] = "include \(theme)"
         return true

@@ -202,6 +202,7 @@ align    = "leading"                      # the media island: leading | center |
 [dashboard]
 location = ""                             # for the weather; empty finds you by your network
 repos    = ["~/Developer", "~/Projects"]  # searched two levels down for git repositories
+devices_url = ""                          # optional: a companion app's battery report (see Menus and features)
 
 [notifications]
 enabled       = true

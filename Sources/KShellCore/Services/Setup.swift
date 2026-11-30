@@ -10,6 +10,9 @@ public enum Setup {
         case "signature":
             say("Signature")
             return signature()
+        case "themes":
+            say("Theme files")
+            return themes(always: true)
         default: break
         }
 
@@ -21,6 +24,9 @@ public enum Setup {
         } else {
             fail("no example config to start from (\(KShellPaths.resources?.path ?? "kshell's resources weren't found"))")
         }
+
+        say("Theme files")
+        themes(always: false)
 
         say("Signature")
         signature()
@@ -38,6 +44,42 @@ public enum Setup {
     }
 
     // MARK: - Steps
+
+    /// The flagships' files for kitty, neovim and Claude Code, copied in where
+    /// each tool keeps its own — only for tools that are set up here (unless
+    /// asked for by name), and never over a file that's already there.
+    static func themes(always: Bool) {
+        guard let shipped = KShellPaths.resources?.appendingPathComponent("themes"),
+              FileManager.default.fileExists(atPath: shipped.path) else {
+            return fail("kshell's theme files weren't found")
+        }
+        let home = ProcessInfo.processInfo.environment["HOME"].map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser
+        let config = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"].map { URL(fileURLWithPath: $0) }
+            ?? home.appendingPathComponent(".config")
+        let targets: [(tool: String, from: String, to: URL, present: URL)] = [
+            ("kitty", "kitty", config.appendingPathComponent("kitty"), config.appendingPathComponent("kitty")),
+            ("neovim", "nvim/colors", config.appendingPathComponent("nvim/colors"), config.appendingPathComponent("nvim")),
+            ("Claude Code", "claude", home.appendingPathComponent(".claude/themes"), home.appendingPathComponent(".claude")),
+        ]
+        let files = FileManager.default
+        for target in targets {
+            guard always || files.fileExists(atPath: target.present.path) else {
+                note("\(target.tool): not set up here, skipped")
+                continue
+            }
+            let source = shipped.appendingPathComponent(target.from)
+            let names = (try? files.contentsOfDirectory(atPath: source.path))?.sorted() ?? []
+            try? files.createDirectory(at: target.to, withIntermediateDirectories: true)
+            var added = 0
+            for name in names where !files.fileExists(atPath: target.to.appendingPathComponent(name).path) {
+                if (try? files.copyItem(at: source.appendingPathComponent(name),
+                                        to: target.to.appendingPathComponent(name))) != nil { added += 1 }
+            }
+            done(added == 0 ? "\(target.tool): all \(names.count) already there"
+                            : "\(target.tool): added \(added) to \(target.to.path)")
+        }
+    }
 
     static func signature() {
         guard let app = Signing.bundle else {

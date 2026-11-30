@@ -42,7 +42,8 @@ kshell setup
 ```
 
 `kshell setup` writes a starter config to `~/.config/kshell/config.toml`,
-makes the certificate that keeps kshell's permissions across upgrades, starts
+puts the themes' files in place for kitty, neovim and Claude Code, makes the
+certificate that keeps kshell's permissions across upgrades, starts
 kshell at login, asks for Screen Recording and Accessibility, and prints the
 lines AeroSpace needs. Run `kshell doctor` any time to check everything kshell
 depends on.

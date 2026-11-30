@@ -263,6 +263,9 @@ public struct DashboardConfig {
     public var location: String = ""
     /// Folders searched (two levels down) for git repositories.
     public var repos: [String] = ["~/Developer", "~/Projects", "~/.config"]
+    /// A server that reports other devices' batteries (a phone's, a watch's),
+    /// for the dashboard. None by default.
+    public var devicesURL: String?
 
     public init() {}
 }
@@ -523,6 +526,7 @@ public struct ShellConfig {
         var dashboard = DashboardConfig()
         if let table = root.table("dashboard") {
             if let v = table.string("location") { dashboard.location = v }
+            if let v = table.string("devices_url"), !v.isEmpty { dashboard.devicesURL = v }
             if let array = table.array("repos") {
                 let roots = array.compactMap { $0.string }.filter { !$0.isEmpty }
                 if !roots.isEmpty { dashboard.repos = roots }

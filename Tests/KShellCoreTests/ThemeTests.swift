@@ -189,6 +189,24 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(parsed.scriptDirectory, "~/x")
     }
 
+    func testKittyGetsAnIncludeWhenItHasNone() throws {
+        let (dir, config) = try makeFixture()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try "font_size 13\ntab_bar_style powerline\n".write(to: config.kittyConfig.url, atomically: true, encoding: .utf8)
+
+        let theme = ThemeDefinition(name: "Eclipse", kitty: "eclipse.conf")
+        XCTAssertTrue(ThemeApplier.apply(theme, config: config).changed.contains("kitty"))
+        let kitty = try String(contentsOf: config.kittyConfig.url, encoding: .utf8)
+        XCTAssertTrue(kitty.hasPrefix("include eclipse.conf\n"), "at the top, so the rest can override it")
+        XCTAssertTrue(kitty.contains("font_size 13"))
+
+        // Applied again, it's replaced, not added twice.
+        _ = ThemeApplier.apply(ThemeDefinition(name: "Neon", kitty: "neon.conf"), config: config)
+        let again = try String(contentsOf: config.kittyConfig.url, encoding: .utf8)
+        XCTAssertEqual(again.components(separatedBy: "include ").count, 2)
+        XCTAssertTrue(again.hasPrefix("include neon.conf\n"))
+    }
+
     func testApplierWritesKittyGlass() throws {
         let (dir, config) = try makeFixture()
         defer { try? FileManager.default.removeItem(at: dir) }

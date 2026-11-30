@@ -70,8 +70,10 @@ or unpushed commits first; batteries for the Mac and connected Bluetooth
 devices; and the Mac's CPU, memory and disk. `r` refreshes, `space` plays or
 pauses.
 
-If something on the Mac answers `GET http://127.0.0.1:8765/devices` with
-phone and watch batteries, they show up too — a hook for a companion app.
+Other devices' batteries — a phone's, a watch's — can come from a companion
+app: set `[dashboard] devices_url` to a URL answering
+`{"devices": [{"name": "iPhone", "kind": "phone", "battery": 0.8, "seen": <unix time>}]}`.
+Devices not heard from for an hour are left out.
 
 Nothing is fetched while the dashboard is closed.
 

@@ -94,10 +94,11 @@ The flagships name files for the other tools:
 | Claude Code | a custom theme | `~/.claude/themes/eclipse.json` |
 | lwp | a built-in shader | `lwp set-builtin eclipse` |
 
-The kitty, neovim and Claude Code files come with the
-[dotfiles](https://github.com/KaydenVRH/MacOS-rice). With kshell on its own,
-use your own files under those names, or remove the `kitty`, `nvim` and
-`claude` lines from the themes you use.
+kshell ships all thirty. `kshell setup` copies them in for whichever of
+kitty, neovim and Claude Code you have, and `kshell setup themes` copies them
+all; neither ever replaces a file that's already there, so your own version of a
+theme wins. If `kitty.conf` has no `include` line, the first theme you put on
+adds one at the top.
 
 ## Writing your own
 

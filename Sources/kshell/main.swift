@@ -40,8 +40,9 @@ if arguments.count >= 2 {
           kshell workspace <name>             switch aerospace workspace, animated
                                               (or next | prev | back-and-forth)
           kshell move <workspace>             send the focused window there, animated
-          kshell setup [aerospace|signature]  first-run setup: config, signing, permissions,
-                                              AeroSpace — or just one of those steps
+          kshell setup [step]                 first-run setup: config, theme files, signing,
+                                              permissions, AeroSpace — or one step:
+                                              themes | signature | aerospace
           kshell doctor                       check everything kshell depends on
           kshell notify <title> [body]        post a notification to the shell
                                               [--app=NAME] [--bundle=ID] [--action=CMD]

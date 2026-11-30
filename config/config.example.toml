@@ -408,10 +408,11 @@ history       = 200     # kept across restarts, in ~/Library/Caches/kshell
 [bluetooth]
 enabled = true
 
-# The dashboard (alt-g, or `kshell trigger dashboard_toggle`): the time, the
+# The dashboard (alt-d, or `kshell trigger dashboard_toggle`): the time, the
 # weather, today's calendar, what's playing, your git repositories and the
-# batteries of the Mac, AirPods and — via FlickLock — the iPhone and Watch.
+# batteries of the Mac and its Bluetooth devices.
 # r refreshes, space plays/pauses. Nothing polls while it is closed.
 [dashboard]
 location = ""                          # empty: found by your network address
 repos    = ["~/Developer", "~/Projects", "~/.config"] # searched two levels down for git repos
+# devices_url = "http://127.0.0.1:8765/devices"  # a companion app reporting phone/watch batteries

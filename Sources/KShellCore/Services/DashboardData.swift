@@ -81,9 +81,9 @@ final class DashboardData: ObservableObject {
 
     var location = ""
     var repoRoots: [String] = DashboardConfig().repos
-    /// FlickLock's Mac server, which hears the iPhone's and the Watch's
-    /// batteries when they check in.
-    var flickLock = URL(string: "http://127.0.0.1:8765/devices")!
+    /// A companion app's server that knows other devices' batteries (an
+    /// iPhone's, a Watch's): `[dashboard] devices_url`. None by default.
+    var devicesURL: URL?
 
     private let queue = DispatchQueue(label: "kshell.dashboard", qos: .utility, attributes: .concurrent)
     private let store = EKEventStore()
@@ -297,7 +297,7 @@ final class DashboardData: ObservableObject {
     // MARK: - devices
 
     private func loadDevices() {
-        let flickLock = flickLock
+        let devicesURL = devicesURL
         queue.async { [weak self] in
             var devices: [Device] = []
             let mac = SystemMetrics.battery()
@@ -305,7 +305,7 @@ final class DashboardData: ObservableObject {
                 devices.append(Device(name: Host.current().localizedName ?? "Mac", kind: .mac,
                                       battery: mac.percent, charging: mac.charging))
             }
-            devices += Self.flickLockDevices(flickLock)
+            if let devicesURL { devices += Self.companionDevices(devicesURL) }
             devices += Self.bluetoothDevices()
             DispatchQueue.main.async { self?.devices = devices }
         }
@@ -337,9 +337,10 @@ final class DashboardData: ObservableObject {
         .sorted { $0.name < $1.name }
     }
 
-    /// The iPhone and Watch, as FlickLock last heard from them. Gone after an
-    /// hour of silence, since a battery that old says little.
-    private static func flickLockDevices(_ url: URL) -> [Device] {
+    /// Devices as a companion app last heard from them:
+    /// `{"devices": [{"name", "kind", "battery": 0…1, "seen": unix time}]}`.
+    /// Gone after an hour of silence, since a battery that old says little.
+    private static func companionDevices(_ url: URL) -> [Device] {
         var request = URLRequest(url: url, timeoutInterval: 1)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let done = DispatchSemaphore(value: 0)

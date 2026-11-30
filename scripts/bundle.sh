@@ -39,6 +39,8 @@ buddy "Add :LSUIElement bool true"
 mkdir -p "$app/Contents/Resources/config" "$app/Contents/Resources/scripts"
 cp config/config.example.toml "$app/Contents/Resources/config/"
 cp -R scripts/termusic scripts/widgets "$app/Contents/Resources/scripts/"
+# The flagships' files for kitty, neovim and Claude Code (`kshell setup themes`).
+cp -R themes "$app/Contents/Resources/themes"
 wallpapers="${KSHELL_WALLPAPERS:-wallpapers}"
 if [[ -d "$wallpapers" ]]; then
   cp -R "$wallpapers" "$app/Contents/Resources/wallpapers"

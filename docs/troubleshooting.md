@@ -100,10 +100,11 @@ thickness (`inset + thickness`) if the frame is on.
 
 - **kitty:** kshell changes the `include` line in `kitty.conf` — the first one
   after `# BEGIN_KITTY_THEME` if that marker is there, otherwise the first in the
-  file. If there isn't one, add `include current-theme.conf`.
+  file — and adds one at the top if there's none.
 - **neovim:** kshell changes the line `vim.cmd.colorscheme("…")` in `init.lua`.
 - The theme's files must exist: `~/.config/kitty/<theme>.conf`,
-  `~/.config/nvim/colors/<theme>.lua`. See [Themes](themes.md#the-matching-files).
+  `~/.config/nvim/colors/<theme>.lua`. `kshell setup themes` puts the
+  flagships' in place. See [Themes](themes.md#the-matching-files).
 
 ## Notifications from macOS don't show up
 
