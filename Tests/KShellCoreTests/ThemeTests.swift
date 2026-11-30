@@ -189,6 +189,43 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(parsed.scriptDirectory, "~/x")
     }
 
+    func testVariantsParseAndWearTheirFamilysEffects() throws {
+        let config = try ShellConfig.parse(toml: """
+        [[theme_launcher.themes]]
+        name    = "Arcane"
+        variant = "Amethyst"
+
+        [[theme_launcher.themes]]
+        name       = "Arcane Bloodmoon"
+        variant_of = "Arcane"
+
+        [[theme_launcher.themes]]
+        name       = "Arcane Verdant"
+        variant_of = "arcane"
+        variant    = "Fey"
+        effects    = "neon"
+        """)
+        let themes = config.themeLauncher.themes
+        XCTAssertEqual(themes.map(\.variantOf), [nil, "Arcane", "arcane"])
+        XCTAssertEqual(themes.map(\.variantLabel), ["Amethyst", "Bloodmoon", "Fey"])
+        XCTAssertNil(themes[0].effects)
+        XCTAssertEqual(themes[1].effects, "arcane", "a variant wears its family's effects")
+        XCTAssertEqual(themes[2].effects, "neon", "unless it says otherwise")
+    }
+
+    func testAppliedVariantKeepsItsFlagship() throws {
+        let (dir, config) = try makeFixture()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let theme = ThemeDefinition(name: "Arcane Verdant", accent: "#3fe0a0", effects: "arcane", variantOf: "Arcane")
+        XCTAssertEqual(ThemeApplier.apply(theme, config: config).failed, [])
+        let shell = try String(contentsOf: config.shellConfig.url, encoding: .utf8)
+        let parsed = try ShellConfig.parse(toml: shell)
+        XCTAssertEqual(parsed.theme.name, "Arcane Verdant")
+        XCTAssertTrue(Arcane.isArcane(parsed.theme))
+        XCTAssertNotNil(Flagship(theme))
+    }
+
     func testKittyGetsAnIncludeWhenItHasNone() throws {
         let (dir, config) = try makeFixture()
         defer { try? FileManager.default.removeItem(at: dir) }

@@ -137,8 +137,35 @@ blur           = 64
 ```
 
 To give your theme a flagship's look as well as its own colours, set
-`effects = "<flagship>"` in `[theme]` once it's on (the picker writes only the
-colours).
+`effects = "<flagship>"` on it (the picker writes it into `[theme]` when the
+theme goes on).
+
+### Variants
+
+A theme can be a colour variant of another: same look, other colours. A
+variant doesn't get a card of its own: its family's card carries a row of
+dots, one per variant, and ⏎ (or a click on the armed card) opens a small menu
+of them off the card. ↑↓ arm one — the preview follows — ⏎ wears it, esc
+closes the menu. The card wears whichever variant you have on.
+
+```toml
+[[theme_launcher.themes]]
+name       = "Arcane"
+variant    = "Amethyst"           # its name in the menu (default: its name)
+
+[[theme_launcher.themes]]
+name       = "Arcane Bloodmoon"
+variant_of = "Arcane"             # the family it belongs to
+variant    = "Bloodmoon"          # default: the name without "Arcane"
+# …the usual kitty/nvim/claude/wallpaper/shader and palette
+```
+
+A variant wears its family's flagship look unless it sets its own `effects`.
+Arcane ships two: **Bloodmoon** (crimson spellfire on a wine-dark night, amber
+highlights, lilac sparks) and **Verdant** (fey jade on a forest night, gold
+highlights, rose sparks). Their kitty, neovim and Claude files are built from
+Arcane's by `scripts/arcane-variants.py`, and their wallpapers are lwp's
+`arcane-bloodmoon` and `arcane-verdant` shaders — the astrolabe recoloured.
 
 A good flagship still is a frame of its own shader:
 `lwp shader-check --builtin <name> --size 2940x1912 --out still.bmp`, then

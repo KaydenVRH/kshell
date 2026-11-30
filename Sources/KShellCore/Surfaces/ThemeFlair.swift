@@ -19,7 +19,7 @@ enum Flagship {
     case forge, frost, phosphor, sakura, tempest
 
     init?(_ theme: ThemeDefinition) {
-        self.init(name: theme.name)
+        self.init(name: theme.effects ?? theme.name)
     }
 
     /// The flagship a live theme is, if any.

@@ -84,6 +84,14 @@ public struct ThemeDefinition {
     public var opacity: Double?
     /// Kitty `background_blur` for this theme (falls back to the launcher).
     public var blur: Double?
+    /// The flagship effects this theme wears (`[theme] effects`). A variant
+    /// wears its family's unless it says otherwise.
+    public var effects: String?
+    /// The theme this one is a colour variant of. Variants aren't cards of
+    /// their own in the picker: they're picked from their family's card.
+    public var variantOf: String?
+    /// What the picker calls this theme among its family's variants.
+    public var variant: String?
 
     public init(
         name: String,
@@ -100,7 +108,10 @@ public struct ThemeDefinition {
         mid: String? = nil,
         background: String? = nil,
         opacity: Double? = nil,
-        blur: Double? = nil
+        blur: Double? = nil,
+        effects: String? = nil,
+        variantOf: String? = nil,
+        variant: String? = nil
     ) {
         self.name = name
         self.kitty = kitty
@@ -117,6 +128,20 @@ public struct ThemeDefinition {
         self.background = background
         self.opacity = opacity
         self.blur = blur
+        self.effects = effects
+        self.variantOf = variantOf
+        self.variant = variant
+    }
+
+    /// This theme's name among its family's variants: its `variant`, or its
+    /// name without the family's in front of it.
+    public var variantLabel: String {
+        if let variant, !variant.isEmpty { return variant }
+        if let family = variantOf, name.lowercased().hasPrefix(family.lowercased()) {
+            let rest = name.dropFirst(family.count).trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
+            if !rest.isEmpty { return rest }
+        }
+        return name
     }
 
     /// `[theme]` entries for this theme, in config order.
@@ -484,8 +509,19 @@ public struct ShellConfig {
                         mid: table.string("mid"),
                         background: table.string("background"),
                         opacity: table.number("opacity"),
-                        blur: table.number("blur")
+                        blur: table.number("blur"),
+                        effects: table.string("effects")?.lowercased(),
+                        variantOf: table.string("variant_of"),
+                        variant: table.string("variant")
                     )
+                }
+                // A variant wears its family's effects: Arcane's colours
+                // changed, still Arcane.
+                let themes = themeLauncher.themes
+                for index in themes.indices where themes[index].effects == nil {
+                    guard let family = themes[index].variantOf,
+                          let parent = themes.first(where: { $0.name.lowercased() == family.lowercased() }) else { continue }
+                    themeLauncher.themes[index].effects = parent.effects ?? parent.name.lowercased()
                 }
             }
         }

@@ -177,6 +177,7 @@ background     = "#05090FAA"
 # sparks. The wallpaper is a live astrolabe sigil (an lwp Metal shader); the
 # shell gets particles — sparks trail the pointer, menus open in a burst.
 name           = "Arcane"
+variant        = "Amethyst"       # its name in the variant menu
 kitty          = "arcane.conf"
 nvim           = "arcane"
 claude         = "arcane"
@@ -188,6 +189,42 @@ foreground     = "#ECDFFF"
 dim            = "#7D6A9E"
 mid            = "#7DF0FF"
 background     = "#0D0716AA"
+
+# Arcane's colour variants: picked from a small menu on Arcane's card (⏎ on
+# the card), not cards of their own.
+[[theme_launcher.themes]]
+# Bloodmoon: crimson spellfire on a wine-dark night, amber highlights, lilac sparks.
+name           = "Arcane Bloodmoon"
+variant_of     = "Arcane"
+variant        = "Bloodmoon"
+kitty          = "arcane-bloodmoon.conf"
+nvim           = "arcane-bloodmoon"
+claude         = "arcane-bloodmoon"
+wallpaper      = "wallpapers/arcane-bloodmoon.png"
+shader         = "arcane-bloodmoon"
+accent         = "#FF4F6E"
+highlight      = "#FFB86B"
+foreground     = "#FFE3E8"
+dim            = "#9E6A78"
+mid            = "#B98CFF"
+background     = "#16060BAA"
+
+[[theme_launcher.themes]]
+# Verdant: fey jade on a forest night, gold highlights, rose sparks.
+name           = "Arcane Verdant"
+variant_of     = "Arcane"
+variant        = "Verdant"
+kitty          = "arcane-verdant.conf"
+nvim           = "arcane-verdant"
+claude         = "arcane-verdant"
+wallpaper      = "wallpapers/arcane-verdant.png"
+shader         = "arcane-verdant"
+accent         = "#3FE0A0"
+highlight      = "#F5C76B"
+foreground     = "#DDFBEE"
+dim            = "#5F8A78"
+mid            = "#FF9FCF"
+background     = "#05120DAA"
 
 [[theme_launcher.themes]]
 # Neon: a synthwave city at night. Hot magenta and electric cyan on purple-black,
