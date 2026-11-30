@@ -1,0 +1,197 @@
+# Menus and features
+
+Every menu opens in the middle of the screen with the theme's own motion, takes
+the keyboard, and closes with `esc`. Each has `_toggle`, `_open` and `_close`
+events, so any of them can be bound to a key (see [Scripting](scripting.md)).
+The bindings below are the ones the [dotfiles](https://github.com/KaydenVRH/MacOS-rice)
+use; `kshell setup aerospace` prints them.
+
+**Keys in every list:** the arrows or `j`/`k` move, `g`/`G` jump to the ends,
+`h`/`l` change tab, `/` goes back to the search field, `⏎` acts, `esc` closes.
+None of the letters fire while you're typing in a search box.
+
+## App launcher — `alt-r`, or click the Apple logo
+
+Search your applications; `⏎` launches the first match. It doubles as a
+calculator: `12*7.5` (or `=12*7.5`) puts the answer first, and `⏎` copies it
+(`+ - * / % ^`, brackets, `sqrt`, `pi`, `e`). Typing a name that matches no app
+offers to search the web for it.
+
+`app_launcher_toggle`
+
+## Script launcher — `alt-s`
+
+Every `.sh` file in `[script_launcher] directory` (`~/.config/kshell/scripts`
+by default) as a tile. Picking one runs it detached, so it keeps running after
+the menu closes — and after kshell quits. Its output goes to
+`~/Library/Logs/kshell/scripts.log`.
+
+A script can keep itself out of the grid with a `# kshell-launcher: hidden`
+line near its top — for helpers that other things call.
+
+`script_launcher_toggle`
+
+## Clipboard history — `alt-v`
+
+The last 80 things you copied, newest first, searchable, each with the app it
+came from. `⏎` copies the entry again and, with Accessibility permission,
+pastes it into the app you were in.
+
+The history is kept **in memory only**: nothing you copy is ever written to a
+file, and it starts empty with kshell. Anything a password manager marks as
+concealed or transient is never recorded. `clipboard_clear` empties it.
+
+`clipboard_toggle`
+
+## Power menu — `alt-x`
+
+Lock, sleep, display off, restart, shut down, log out. Restart, shut down and
+log out go through macOS, which asks "Are you sure?" with its usual countdown,
+so a stray `⏎` can't take the machine down.
+
+`power_menu_toggle`
+
+## Calendar — click the clock
+
+The month, with today lit and a dot under each day that has something on;
+beside it a big clock and the chosen day's events. The arrows walk the days (a
+week at a time up and down), `[`/`]` or `h`/`l` the months, `t` comes back to
+today. Events need Calendar permission.
+
+`calendar_toggle`
+
+## Dashboard — `alt-d`
+
+The day at a glance: the time and how much of the day has gone; the weather
+(from wttr.in — by your network location, or `[dashboard] location`); what's
+left of today and tomorrow in your calendars; what's playing, with controls;
+your git repositories (those under `[dashboard] repos`), the ones with changes
+or unpushed commits first; batteries for the Mac and connected Bluetooth
+devices; and the Mac's CPU, memory and disk. `r` refreshes, `space` plays or
+pauses.
+
+If something on the Mac answers `GET http://127.0.0.1:8765/devices` with
+phone and watch batteries, they show up too — a hook for a companion app.
+
+Nothing is fetched while the dashboard is closed.
+
+`dashboard_toggle`
+
+## Claude — `alt-c`
+
+A conversation with [Claude Code](https://claude.com/claude-code) that keeps
+going. One `claude` process carries it, started with your first message and
+kept for as long as kshell runs, so closing and opening the menu never starts
+anything new. It runs in your home folder with your Claude Code settings and
+hooks. After a restart, kshell resumes the same session and shows its history.
+
+- Replies stream in with formatting and code blocks; each tool call is a chip
+  showing what it was given and whether it worked.
+- `⌃R` turns on **Remote Control**: the same conversation on claude.ai/code and
+  in the Claude app, to carry on from your phone. A card shows a QR code and the
+  link.
+- `⌃S` switches model, `⌃X` the permission mode. The footer shows the mode and
+  how much of the context window and your usage limits is used.
+- `⏎` sends, `⇧⏎` adds a line, `⌃C` stops a reply, `⌃N` starts a new
+  conversation.
+
+It needs Claude Code installed and signed in (`claude` on your PATH).
+
+`claude_toggle`
+
+## Bluetooth — `alt-shift-b`
+
+Your paired devices; `⏎` connects or disconnects the chosen one, `p` turns
+Bluetooth on or off, `r` refreshes. From a script:
+`kshell trigger bluetooth_toggle "AirPods"` (a name or address) and
+`kshell trigger bluetooth_power on|off|toggle`. `[bluetooth] enabled = false`
+removes it.
+
+`bluetooth_menu_toggle`
+
+## Wallpapers — `alt-w`
+
+Every image and video in `[wallpaper_launcher] directories`, the chosen one
+shown big. `⏎` (or a second click) sets it on every display. Videos are played
+by [lwp](https://github.com/KaydenVRH/lwp) when it's installed.
+
+`wallpaper_launcher_toggle`
+
+## Themes — `alt-t`
+
+Every theme as a card with its wallpaper and colours; `⏎` puts it on and the
+menu stays open so you can try the next. See [Themes](themes.md).
+
+`theme_launcher_toggle`
+
+## Music — `alt-a`
+
+kshell's own music player, with tabs for **Search** (YouTube Music, or paste a
+link), **Library**, **Queue** and **Playlists**.
+
+- **Search** runs `yt-dlp`; `⏎` downloads a result. Downloads are converted to
+  `m4a` with the cover and tags embedded, and land in `[music] directory`.
+- **Playing** happens inside kshell, so the bar, the media island and the
+  visualiser all follow it, and it keeps playing with the menu closed. It's the
+  system's now-playing app too: the media keys and Control Centre drive it.
+- **The now-playing card** takes its colours from the cover, which pulses with
+  the bass.
+- **Queue:** `a` adds a track, `x` removes it, `J`/`K` move it. The queue,
+  shuffle and what was playing survive a restart — music that was playing in
+  the last 15 minutes carries on from the same moment.
+- **Keys:** `space` plays or pauses; hold `⌘` and the arrows become volume and
+  ±5 s seeks.
+
+Needs `yt-dlp` and `ffmpeg`. Bindable on their own: `music_play_pause`,
+`music_next`, `music_previous`, `music_play_library`.
+
+`music_launcher_toggle`
+
+## Media island — click the now-playing widget
+
+A pill under the bar that grows into a media centre: the cover, the track, a
+progress bar and controls, for whatever is playing — kshell's player, termusic
+(over its own socket, with `grpcurl` and `jq` installed), or anything macOS
+knows is playing (via `nowplaying-cli`). `media_play_pause`, `media_next` and
+`media_previous` control it.
+
+`media_center_toggle`
+
+## Notification centre — `alt-n`
+
+A list of notifications, plus a card that slides in under the bar when one
+arrives. Two sources feed it:
+
+- **macOS's own.** kshell reads what macOS has delivered (read-only, from
+  Notification Center's database) and shows it too. It can't stop macOS showing
+  its own banner — no app can — so to make kshell the only place notifications
+  appear, set apps to "None" in System Settings → Notifications; macOS still
+  records them and kshell still shows them.
+- **Yours.** `kshell notify "Title" "Body"` from any script, and coding agents
+  through their hooks. See [Scripting](scripting.md#notifications).
+
+The card never takes the keyboard, so it can't interrupt your typing; hovering
+holds it, clicking opens the centre. In the centre `⏎` opens a notification, `x`
+dismisses it, `C` clears them all.
+
+`notification_center_toggle`
+
+## The frame, the bar and full screen
+
+The frame and the bar step aside on any display where a window fills the
+screen (an AeroSpace full-screen window or a native full-screen app) and come
+back when it goes. `kshell trigger bar_toggle` and `border_toggle` hide and
+show them by hand.
+
+## Visualiser
+
+Bars along the bottom of the screen (or inside the bar) that rise with whatever
+kshell's player is playing and fade out when it stops. They react only to
+kshell's own player — nothing is recorded from the system, so it needs no
+permission. `visualiser_toggle` hides it. Settings are in
+[Configuration](configuration.md#visualiser).
+
+## Keep awake
+
+The `caffeine` widget, or `kshell trigger keep_awake_toggle`, keeps the Mac and
+its display from sleeping until you turn it off.

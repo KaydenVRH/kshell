@@ -1,0 +1,219 @@
+# Configuration
+
+Everything lives in `~/.config/kshell/config.toml` (`$XDG_CONFIG_HOME/kshell`
+if you set it). kshell watches the file and reloads the moment you save; a file
+that doesn't parse leaves the last good config running and logs why to
+`~/Library/Logs/kshell/kshell.log`. `kshell doctor` says whether it parses.
+
+The first run copies the example config kshell ships into place. It is the best
+reference there is — every section, commented — and `kshell setup` writes it
+again if you delete yours.
+
+## Paths
+
+Any path may be absolute, start with `~`, or be **relative**. A relative path
+is your own file in `~/.config/kshell` if it's there, and otherwise what kshell
+ships with itself: the example config, its scripts and the themes' wallpapers.
+So `wallpaper = "wallpapers/eclipse.png"` finds the Eclipse wallpaper kshell
+comes with, and putting your own `~/.config/kshell/wallpapers/eclipse.png`
+overrides it.
+
+## Colours and icons
+
+Colours are `#RRGGBB`, `#RRGGBBAA` (alpha last) or `0xAARRGGBB` (alpha first).
+
+Any colour may instead be a **theme token** — `$accent`, `$highlight`,
+`$foreground`, `$dim`, `$mid`, `$background` — taken from `[theme]`. Write your
+widgets with tokens and switching theme re-colours all of them, because a theme
+switch only rewrites `[theme]`.
+
+Icons are a literal glyph (`icon = ""`) or its codepoint (`icon_hex = "f8ff"`),
+which is easier than pasting Private Use characters. The bar's icons come from a
+Nerd Font.
+
+## `[bar]`
+
+```toml
+[bar]
+height         = 34
+edge           = "top"            # top | bottom
+margin_x       = 0                # gap to the screen's sides
+margin_y       = 0                # gap to its edge
+corner_radius  = 0
+padding_x      = 10               # inside, at each end
+background     = "$background"
+blur           = true             # frosted glass behind the background colour
+font           = "Hack Nerd Font"
+font_size      = 14
+icon_font      = "Hack Nerd Font" # defaults to font
+icon_font_size = 16               # defaults to font_size
+display        = "all"            # all | main — which displays get a bar
+notch_width    = 180              # override the detected notch; 0 = no gap
+autohide       = false            # slide off the edge until the pointer comes near
+autohide_peek  = 2                # points left showing while hidden
+autohide_zone  = 6                # how close to the edge brings it back
+autohide_delay = 0.4              # seconds before it hides once the pointer leaves
+```
+
+On a notched display the bar runs behind the notch while its left and right
+widgets stay clear of it. `kshell --diagnose` prints what kshell detected for
+each display.
+
+macOS has no way for a bar to reserve space, so the window manager must leave
+room: with AeroSpace, set `gaps.outer.top` to the bar's height (plus the
+frame's thickness if the frame is on).
+
+## `[theme]`
+
+```toml
+[theme]
+name       = "Eclipse"     # written by the theme switcher
+accent     = "#E9C46A"     # icons
+highlight  = "#C8D3F5"     # labels
+foreground = "#E6E9F5"
+dim        = "#6A7193"     # muted text
+mid        = "#FF9E5E"
+background = "#070A18CC"   # the bar's glass; lower alpha, more see-through
+effects    = "eclipse"     # optional: a flagship's look on a theme of another name
+```
+
+You rarely write this by hand: picking a theme rewrites this section. A theme
+named after one of the ten flagships (Stark, Arcane, Neon, Eclipse, Abyss,
+Forge, Frost, Phosphor, Sakura, Tempest) gets that theme's whole look; `effects`
+gives it to a theme with another name. See [Themes](themes.md).
+
+## Widgets
+
+Three rows, left to right: `[[bar.left]]`, `[[bar.center]]` and
+`[[bar.right]]`. Each entry is one widget:
+
+```toml
+[[bar.left]]
+type       = "workspaces"
+hide_empty = true
+
+[[bar.right]]
+type   = "clock"
+format = "EEE h:mm a"
+```
+
+| `type` | Fields | |
+|---|---|---|
+| `apple` | `icon_hex`, `icon_font` | The Apple logo. Clicking it opens the app launcher. |
+| `workspaces` | `workspaces`, `focused_color`, `unfocused_color`, `hide_empty` | AeroSpace's workspaces; click one to switch, scroll to step through them. With no `workspaces = "1,2,3"` list they're read from AeroSpace. `hide_empty` (default on) shows only the focused workspace and those with windows. |
+| `front_app` | | The frontmost app's name. |
+| `clock` | `format`, `interval` | A [date format](https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table) such as `EEE h:mm a`. Clicking opens the calendar. |
+| `cpu`, `ram` | `interval` | Percent in use. |
+| `battery` | `interval` | Percent, and whether it's charging. |
+| `volume` | `interval`, `action` | The output volume and mute; scroll over it to change the volume. |
+| `wifi` | `interval` | Whether Wi-Fi is on (and its name, if macOS lets kshell see it). |
+| `bluetooth` | `interval` | Whether Bluetooth is on. |
+| `caffeine` | `icon_color`, `on_color` | Keep-awake: click to stop the Mac and display sleeping. |
+| `chevron` | `icon_hex` | A separator glyph. |
+| `spacer` | | A flexible gap. |
+| `text` | `icon`, `text` | Static text. |
+| `script` | `command`, `interval`, `icon`, `separator`, `action` | Runs a shell command; its output is the label, or `icon<separator>label`. |
+| `js` | `file` or `source`, `interval`, `events` | A widget written in JavaScript. See [Scripting](scripting.md#javascript-widgets). |
+
+Every widget also takes `icon`, `icon_hex`, `icon_color`, `label_color`,
+`color` (both at once), `padding`, `spacing`, `icon_font`, and `action` — a
+shell command run on click (or for `apple`, `clock` and the now-playing widget,
+instead of what they open by default).
+
+The example config's now-playing widget is a `script` widget running
+`scripts/widgets/now_playing.sh`, which shows kshell's own player, termusic, or
+whatever macOS says is playing.
+
+## `[border]` — the frame
+
+A frame around the screen, thickening into its corners, that the bar nests
+inside and every menu is cut from. Toggle it any time with
+`kshell trigger border_toggle`.
+
+```toml
+[border]
+enabled   = true
+inset     = 5               # the frame is inset + thickness thick
+thickness = 3
+radius    = 20              # the rounding of its inner opening
+color     = "$background"
+blur      = true
+```
+
+It lives in the window manager's outer gaps, so give AeroSpace's
+`gaps.outer` room for it.
+
+## `[workspaces]` — animated switches
+
+```toml
+[workspaces]
+transition = "slide"   # slide | none
+duration   = 0.42      # seconds for a window to settle
+glow       = true      # window edges glow in the theme's colours while moving
+slant      = true      # windows lean into the motion
+glass_blur = 12        # blur behind translucent windows: your terminal's background_blur
+```
+
+See [Workspaces](workspaces.md).
+
+## `[visualiser]`
+
+Bars that rise with whatever kshell's player is playing, and fade when it stops.
+
+```toml
+[visualiser]
+enabled     = true
+layer       = "background"  # background: on the desktop, behind windows | overlay: above them
+layout      = "centered"    # centered: mirrored, bass in the middle | sweep: low to high
+bars        = 64
+height      = 140           # points
+gap         = 2
+inset       = 0             # extra gap above the frame's bottom edge
+opacity     = 0.8
+mirror      = 0.35          # the reflection under the baseline; 0 for none
+fade        = 0.5           # seconds
+display     = "all"         # all | main
+placement   = "screen"      # screen: along the bottom | bar: inside the bar
+bar_opacity = 0.2           # how strong the bars are inside the bar
+```
+
+With a tiling window manager, `layer = "background"` is hidden under any window
+tiled to the bottom edge; widen the bottom gap or use `overlay`.
+
+## Menus
+
+```toml
+[script_launcher]
+directory = "~/.config/kshell/scripts"    # each *.sh is a tile
+
+[wallpaper_launcher]
+directories = ["wallpapers", "~/Pictures/Wallpapers"]
+
+[music]
+directory      = "~/Music/kshell"         # where downloads land
+search_results = 15
+format         = "m4a"
+ytdlp          = "yt-dlp"
+
+[media]
+termusic = "scripts/termusic/termusic.sh" # how kshell talks to termusic
+align    = "leading"                      # the media island: leading | center | trailing
+
+[dashboard]
+location = ""                             # for the weather; empty finds you by your network
+repos    = ["~/Developer", "~/Projects"]  # searched two levels down for git repositories
+
+[notifications]
+enabled       = true
+mirror_macos  = true                      # show what macOS delivers, too
+toasts        = true                      # a card when one arrives
+toast_seconds = 6
+history       = 200
+
+[bluetooth]
+enabled = true
+```
+
+What each menu does is in [Menus and features](features.md). The theme
+switcher's settings, `[theme_launcher]` and its themes, are in
+[Themes](themes.md).

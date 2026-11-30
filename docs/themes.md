@@ -1,0 +1,129 @@
+# Themes
+
+A theme is a palette and, for the ten flagships, a whole look. Putting one on
+re-colours kshell and dresses the rest of the setup to match, all at once.
+
+```sh
+kshell theme                 # list them; * marks the one you're wearing
+kshell theme Eclipse         # put one on
+kshell trigger theme_launcher_toggle   # or pick one from the menu (alt-t)
+```
+
+## What changes
+
+| | |
+|---|---|
+| **kshell** | The `[theme]` section of your config — and with it every colour token, so the bar, frame and menus re-colour together. |
+| **kitty** | The `include` line in `kitty.conf` (inside `BEGIN_KITTY_THEME` … `END_KITTY_THEME` if you have that block) points at the theme's kitty file, and the theme's `background_opacity`/`background_blur` are set. Running kittys reload at once. |
+| **neovim** | The `vim.cmd.colorscheme(...)` line in `init.lua`, and the `fg`, `dim`, `accent` and `mid` entries of a lualine palette table if there is one. |
+| **Claude Code** | Its `theme` setting, to the theme's custom Claude theme — or back to `auto` for a theme without one. |
+| **tmux** | Whatever `[theme_launcher] tmux_theme` points at is run with the theme's name and palette. |
+| **Window borders** | JankyBorders' `active_color` (the accent running into the highlight) and `inactive_color`, in its rc file and in the running `borders`. |
+| **The wallpaper** | A still image on every display, and the theme's live wallpaper — an lwp shader (`shader`) or a video (`live_wallpaper`). A theme with neither stops any live wallpaper. |
+| **yt-tui** | Follows the theme by itself within a second, for the ten flagships. |
+
+Only the values change: comments and layout in every file are left as they
+were. Anything a theme doesn't name is skipped, and a target whose file isn't
+there is reported in the menu rather than created.
+
+## The ten flagships
+
+Each is a whole look of its own, not just colours. It has its own panel shape
+and motion — how menus open and close — and its own menu chrome, frame, bar
+trim, pointer trail, switch-in animation and music card. Each has a live
+wallpaper drawn by an lwp shader of the same name, and a still wallpaper that
+is a frame of that same scene.
+
+- **Stark** — a workshop HUD: ice blue, white light, Iron Man gold. Menus are
+  projected — corner brackets slam in, a wireframe traces the outline, the
+  panel resolves as a hologram out of scanlines and derezzes when it closes.
+  Hard-edged cells, a targeting reticle for the selection, a light running
+  round the frame. Switching to it plays a boot sequence (`kshell trigger
+  hud_boot` replays it).
+- **Arcane** — magic: violet, rose, a spectral spark. Menus are summoned out of
+  a spinning circle of runes, swelling from an orb, and dispelled into sparks.
+  The pointer sheds sparks; motes drift up the frame. Switching casts a magic
+  circle across every display (`arcane_cast`).
+- **Neon** — a cyberpunk city on tape: magenta, cyan, sunset yellow. Menus
+  strike up like neon tubes with a stutter, extrude out of a line of light and
+  close like an old CRT switching off. Everything leans forward; tape glitches
+  tear across now and then. Street signs glow behind the windows. Switching
+  glitches it in (`neon_boot`).
+- **Eclipse** — the sky at totality: gold, moonlight, corona ember. Its
+  wallpaper is a sky of floating slates of glass round a crescent sun, and
+  menus are pulled out of it: kshell works out where every slate is right now,
+  asks lwp to lift a matching one out of the picture, and flies it forward
+  until it becomes the menu. Closing throws it back into the sky.
+- **Abyss** — the deep sea: bioluminescent teal, jellyfish violet, plankton
+  green. Panels rise from the dark like living things.
+- **Forge** — a smithy at night: molten orange and white-gold on soot. Menus are
+  hammered out of a white-hot slab, throwing sparks, and cool to their colours;
+  closing, they slump molten into a pool.
+- **Frost** — the polar night: glacier blue, the aurora's green and pink. Menus
+  freeze into being from a corner and shatter when they close; frost ferns grow
+  in the frame's corners.
+- **Phosphor** — a green-screen terminal: P1 green and its afterglow, a warning
+  lamp's amber. Menus print a raster line at a time and degauss; titles type
+  after a `>` prompt; the armed row is inverse video.
+- **Sakura** — a garden at dusk in blossom: petal pink, lantern gold, wisteria.
+  Menus unroll like hanging scrolls between gilt rollers, shaking petals loose.
+- **Tempest** — a thunderstorm at sea: storm blue, the flash, bolt yellow. Menus
+  are struck in by lightning and flicker out as the bolt goes back up.
+
+Every theme respects macOS's **Reduce motion** setting: menus then simply
+appear.
+
+## The matching files
+
+The flagships name files for the other tools:
+
+| Tool | Where kshell looks | Example |
+|---|---|---|
+| kitty | next to `kitty.conf` | `~/.config/kitty/eclipse.conf` |
+| neovim | a colorscheme | `~/.config/nvim/colors/eclipse.lua` |
+| Claude Code | a custom theme | `~/.claude/themes/eclipse.json` |
+| lwp | a built-in shader | `lwp set-builtin eclipse` |
+
+The kitty, neovim and Claude Code files come with the
+[dotfiles](https://github.com/KaydenVRH/MacOS-rice). With kshell on its own,
+use your own files under those names, or remove the `kitty`, `nvim` and
+`claude` lines from the themes you use.
+
+## Writing your own
+
+A theme is a block in your config. Only `name` is required; everything else
+is optional and skipped when missing.
+
+```toml
+[theme_launcher]
+kitty_config = "~/.config/kitty/kitty.conf"
+nvim_init    = "~/.config/nvim/init.lua"
+tmux_theme   = "~/bin/tmux-theme.sh"   # optional: gets name accent highlight foreground dim mid background
+opacity      = 0.7                     # kitty glass for themes that don't set their own
+blur         = 40
+
+[[theme_launcher.themes]]
+name           = "Synthwave"
+kitty          = "synthwave.conf"           # kitty include target
+nvim           = "synthwave"                # neovim colorscheme
+claude         = "synthwave"                # ~/.claude/themes/synthwave.json
+wallpaper      = "~/Pictures/synthwave.jpg" # a still image
+shader         = "neon"                     # an lwp built-in shader to run over it…
+# live_wallpaper = "~/Movies/glow.mp4"      # …or a video
+accent         = "#ff2a85"
+highlight      = "#00d4ff"
+foreground     = "#e0d0f0"
+dim            = "#9a80aa"
+mid            = "#00d4ff"
+background     = "#100018AA"                # the bar's glass: lower alpha, more see-through
+opacity        = 0.45                       # this theme's kitty glass
+blur           = 64
+```
+
+To give your theme a flagship's look as well as its own colours, set
+`effects = "<flagship>"` in `[theme]` once it's on (the picker writes only the
+colours).
+
+A good flagship still is a frame of its own shader:
+`lwp shader-check --builtin <name> --size 2940x1912 --out still.bmp`, then
+`sips -s format png still.bmp --out still.png`.
