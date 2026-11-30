@@ -183,6 +183,9 @@ final class EclipseChromeView: NSView, ThemeChrome {
     /// The bitten corner, and the moon that bit it (when there is one).
     private var corner: CGPoint = .zero
     private var moon: (centre: CGPoint, radius: CGFloat)?
+    /// On a short, wide plate (the bar cut as a panel): the constellation laid
+    /// along it, and shooting stars that streak its length.
+    var compact = false
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -285,7 +288,13 @@ final class EclipseChromeView: NSView, ThemeChrome {
         corner = origin
         let sx: CGFloat = origin.x <= bounds.midX ? 1 : -1
         let sy: CGFloat = origin.y >= bounds.midY ? -1 : 1
-        let pattern: [(CGFloat, CGFloat)] = [(58, 16), (88, 34), (124, 24), (150, 48), (118, 62), (176, 30)]
+        var pattern: [(CGFloat, CGFloat)] = [(58, 16), (88, 34), (124, 24), (150, 48), (118, 62), (176, 30)]
+        if compact {
+            // stretched along the plate, flattened into its height
+            let squash = max(0.15, (bounds.height - 12) / 62)
+            pattern = [(40, 0.3), (78, 0.75), (120, 0.45), (166, 0.9), (204, 0.55), (250, 0.2)]
+                .map { ($0.0, 6 + $0.1 * 62 * squash) }
+        }
         points = pattern
             .map { CGPoint(x: origin.x + sx * $0.0, y: origin.y + sy * $0.1) }
             .filter { bounds.insetBy(dx: 6, dy: 6).contains($0) }
@@ -432,6 +441,7 @@ final class EclipseChromeView: NSView, ThemeChrome {
     /// A shooting star across the panel: faint and quick, since it crosses
     /// over the content.
     private func shootStar() {
+        if compact { return streakAlong() }
         guard size.width > 80, size.height > 80 else { return }
         let fromLeft = Bool.random()
         let y0 = size.height * CGFloat.random(in: 0.55...0.95)
@@ -453,6 +463,31 @@ final class EclipseChromeView: NSView, ThemeChrome {
         let group = CAAnimationGroup()
         group.animations = [move, show]
         group.duration = 0.75
+        group.timingFunction = CAMediaTimingFunction(name: .easeIn)
+        meteor.add(group, forKey: "meteor")
+    }
+
+    /// A shooting star down the length of a compact plate, falling a little.
+    private func streakAlong() {
+        guard size.width > 240 else { return }
+        let fromLeft = Bool.random()
+        let y0 = size.height * CGFloat.random(in: 0.55...0.85)
+        let a = CGPoint(x: fromLeft ? -60 : size.width + 60, y: y0)
+        let b = CGPoint(x: size.width * CGFloat.random(in: fromLeft ? 0.35...0.6 : 0.4...0.65), y: y0 - size.height * 0.35)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        meteor.position = b
+        meteor.setAffineTransform(CGAffineTransform(rotationAngle: atan2(b.y - a.y, b.x - a.x)))
+        CATransaction.commit()
+        let move = CABasicAnimation(keyPath: "position")
+        move.fromValue = NSValue(point: a)
+        move.toValue = NSValue(point: b)
+        let show = CAKeyframeAnimation(keyPath: "opacity")
+        show.values = [0, 0.9, 0.9, 0]
+        show.keyTimes = [0, 0.15, 0.7, 1]
+        let group = CAAnimationGroup()
+        group.animations = [move, show]
+        group.duration = 0.9
         group.timingFunction = CAMediaTimingFunction(name: .easeIn)
         meteor.add(group, forKey: "meteor")
     }

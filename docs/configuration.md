@@ -58,7 +58,10 @@ autohide_delay = 0.4              # seconds before it hides once the pointer lea
 
 `shape = "panel"` cuts the bar in the theme's panel outline, as a plate set in
 from the frame's sides: Arcane's scooped corners and breathing outline, Neon's
-cut corners, and so on. It hangs from the frame on curved fillets, or floats a
+cut corners, and so on. Arcane and Eclipse dress it as they do their menus —
+Eclipse with its moonlit hairline, the corona behind the bitten corner, a
+constellation, beads of sunlight and shooting stars along it, and, with its
+sky up, the sky's ring of sunlight sweeping across it as it rolls past. It hangs from the frame on curved fillets, or floats a
 little clear of it for a theme whose menus float. It needs the frame on.
 
 On a notched display the bar runs behind the notch while its left and right

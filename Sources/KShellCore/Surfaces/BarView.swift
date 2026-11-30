@@ -38,15 +38,15 @@ public struct BarView: View {
                     }
                 }
                 .overlay {
-                    // Arcane, cut as a panel: the menus' own chrome on the plate.
-                    if let plate, Arcane.isArcane(viewModel.theme) {
-                        ArcaneBarChrome(style: plate, edge: edge)
+                    // Cut as a panel: the theme's menu chrome on the plate.
+                    if let plate, BarChrome.dresses(viewModel.theme) {
+                        BarChrome(style: plate, edge: edge, theme: viewModel.theme)
                             .allowsHitTesting(false)
                     }
                 }
                 .overlay(alignment: .bottom) {
                     // Stark: a ruled, glowing baseline with a light sweeping it.
-                    if plate != nil, Arcane.isArcane(viewModel.theme) {
+                    if plate != nil, BarChrome.dresses(viewModel.theme) {
                         // (the chrome above takes the trim's place)
                     } else if Hud.isHud(viewModel.theme) {
                         HudBarTrim()

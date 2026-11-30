@@ -537,46 +537,6 @@ final class ArcaneBarTrimView: NSView {
     }
 }
 
-/// The bar cut as an Arcane panel (`[bar] shape = "panel"`): the menus' own
-/// chrome — the breathing outline, the shimmer, motes rising — on its plate.
-struct ArcaneBarChrome: NSViewRepresentable {
-    let style: PanelStyle
-    let edge: BarEdge
-    func makeNSView(context: Context) -> NSView { ArcaneBarChromeView(style: style, edge: edge) }
-    func updateNSView(_ view: NSView, context: Context) {}
-}
-
-final class ArcaneBarChromeView: NSView {
-    private let chrome = ArcaneChromeView(frame: .zero)
-    private let style: PanelStyle
-    private let edge: BarEdge
-    private var powered = false
-
-    init(style: PanelStyle, edge: BarEdge) {
-        self.style = style
-        self.edge = edge
-        super.init(frame: .zero)
-        wantsLayer = true
-        addSubview(chrome)
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    override func layout() {
-        super.layout()
-        guard bounds.width > 0 else { return }
-        let plate = BarPlate.rect(in: bounds, edge: edge, style: style)
-        chrome.frame = plate
-        chrome.fit(size: plate.size, style: style)
-        if !powered {
-            powered = true
-            chrome.powerOn()
-        }
-    }
-}
-
 // MARK: - SwiftUI pieces
 
 /// A star polygon {n/k} — the shape at the heart of a magic circle.
