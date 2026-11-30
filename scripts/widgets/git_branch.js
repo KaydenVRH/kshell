@@ -1,5 +1,7 @@
-// Example kshell JS widget: shows the git branch of a repository (`repo`
-// below — point it at one of yours).
+// Example kshell JS widget: shows the git branch of your dotfiles — the first
+// of `repos` that is a git repository. Copy it to
+// ~/.config/kshell/scripts/widgets/git_branch.js and change `repos` to follow
+// another; a file there takes the place of this one.
 //
 // Host API available: exec(cmd, interval, cb), execOnce(cmd, cb), shell(cmd),
 // post(event, payload), battery(), ram(), volume(), date(pattern), log(msg).
@@ -11,10 +13,10 @@
 // "$dim", "$mid", "$background" — so the widget follows the active theme instead
 // of being stuck on one palette.
 
-var repo = "~/.config";
+var repos = ["~/dotfiles", "~/.dotfiles", "~/.config"];
 var branch = "";
 
-exec("cd " + repo + " 2>/dev/null && git rev-parse --abbrev-ref HEAD 2>/dev/null", 5, function (out) {
+exec("for d in " + repos.join(" ") + "; do git -C $d rev-parse --abbrev-ref HEAD 2>/dev/null && break; done", 5, function (out) {
   branch = out.trim();
 });
 

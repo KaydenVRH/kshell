@@ -15,6 +15,28 @@ final class ConfigTests: XCTestCase {
         XCTAssertFalse(FullscreenWatch.covers(CGRect(x: 10, y: 10, width: 980, height: 780), screen))
         XCTAssertFalse(FullscreenWatch.covers(CGRect(x: 0, y: 0, width: 1000, height: 700), screen))
     }
+    func testScriptWidgetsFindScriptsByTheConfigsPaths() throws {
+        // A config directory of its own, holding the script.
+        let config = FileManager.default.temporaryDirectory.appendingPathComponent("kshell-cfg-\(UUID().uuidString)")
+        let script = config.appendingPathComponent("kshell/scripts/widgets/now_playing.sh")
+        try FileManager.default.createDirectory(at: script.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "#!/bin/sh\n".write(to: script, atomically: true, encoding: .utf8)
+        let saved = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"]
+        setenv("XDG_CONFIG_HOME", config.path, 1)
+        defer {
+            if let saved { setenv("XDG_CONFIG_HOME", saved, 1) } else { unsetenv("XDG_CONFIG_HOME") }
+            try? FileManager.default.removeItem(at: config)
+        }
+
+        let resolved = ScriptRuntime.resolvingScript("scripts/widgets/now_playing.sh --short")
+        XCTAssertTrue(resolved.hasSuffix("scripts/widgets/now_playing.sh' --short"), resolved)
+        XCTAssertTrue(resolved.hasPrefix("'/"), "an absolute path, quoted")
+        // Anything else is left alone.
+        XCTAssertEqual(ScriptRuntime.resolvingScript("date +%H"), "date +%H")
+        XCTAssertEqual(ScriptRuntime.resolvingScript("~/bin/x.sh"), "~/bin/x.sh")
+        XCTAssertEqual(ScriptRuntime.resolvingScript("no/such/script.sh"), "no/such/script.sh")
+    }
+
     func testWorkspacesSection() throws {
         XCTAssertTrue(try ShellConfig.parse(toml: "").workspaces.animated)
         let config = try ShellConfig.parse(toml: """

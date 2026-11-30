@@ -16,6 +16,20 @@ final class ScriptRuntime: WidgetRuntime {
         model = WidgetFactory.baseModel(spec, theme: theme, icon: spec.string("icon"))
     }
 
+    /// A command whose program is a relative path (`scripts/widgets/now_playing.sh`)
+    /// names a file the way the rest of the config does — yours in
+    /// `~/.config/kshell`, else what kshell ships — not one in the home folder
+    /// the shell happens to run in.
+    static func resolvingScript(_ command: String) -> String {
+        let trimmed = command.trimmingCharacters(in: .whitespaces)
+        let program = trimmed.prefix { !$0.isWhitespace }
+        guard program.contains("/"), !program.hasPrefix("/"), !program.hasPrefix("~"),
+              !program.hasPrefix("./"), !program.hasPrefix("../") else { return command }
+        let url = KShellPaths.resolve(String(program))
+        guard FileManager.default.fileExists(atPath: url.path) else { return command }
+        return Shell.quote(url.path) + trimmed.dropFirst(program.count)
+    }
+
     func start() {
         guard let command = model.spec.string("command"), !command.isEmpty else {
             FileHandle.standardError.write(Data("kshell: script widget missing 'command'\n".utf8))
@@ -28,7 +42,7 @@ final class ScriptRuntime: WidgetRuntime {
             model.action = { Shell.run(action) }
         }
 
-        runner.run(command: command, interval: interval) { [weak self] output in
+        runner.run(command: Self.resolvingScript(command), interval: interval) { [weak self] output in
             guard let self else { return }
             if let separator, output.contains(separator) {
                 let parts = output.components(separatedBy: separator)
