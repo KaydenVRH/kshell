@@ -9,6 +9,10 @@ set -euo pipefail
 label=dev.kayden.kshell
 plist="$HOME/Library/LaunchAgents/$label.plist"
 launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+# A kshell started some other way (by hand, or with nohup) would make the new
+# one exit "already running": stop any that's left.
+for _ in $(seq 1 20); do pgrep -x kshell >/dev/null || break; pkill -x kshell; sleep 0.25; done
+pkill -9 -x kshell 2>/dev/null || true
 # bootout returns before the old instance has gone; bootstrapping too soon
 # fails with "5: Input/output error", so keep trying for a few seconds.
 for _ in $(seq 1 20); do

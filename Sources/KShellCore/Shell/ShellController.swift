@@ -77,6 +77,7 @@ public final class ShellController {
         makeBluetoothMenu()
         makeWorkspaceTransition()
         ClipboardHistory.shared.start()
+        KeepAwake.shared.restore()
         BarScroll.start()
         subscribeToEvents()
         rebuildBars()
