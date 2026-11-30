@@ -27,6 +27,8 @@ final class WallpaperCover {
     private var seq = UInt64(Date().timeIntervalSince1970 * 1000)
     /// What lwp last confirmed it has behind the wallpaper.
     private(set) var backdrop: Backdrop = .none
+    /// Where the wallpaper was last lifted.
+    private var origin: CGPoint = .zero
 
     /// Whether a wallpaper that answers cover requests is running.
     static var available: Bool {
@@ -45,15 +47,28 @@ final class WallpaperCover {
     }
 
     /// Put the wallpaper back on the desktop, and wait until it is.
+    ///
+    /// A matting backdrop is taken away first, while the wallpaper still
+    /// hides it: asked for in one go, the window server could show the
+    /// lowered wallpaper a frame before the backdrop was gone — a white flash
+    /// in the gaps round a translucent window, and through its glass.
     @discardableResult
     func uncover() -> Bool {
-        send(level: 0, backdrop: .none, origin: .zero)
+        lock.lock()
+        let backdrop = backdrop
+        let origin = origin
+        lock.unlock()
+        if backdrop != .none {
+            send(level: Int(WindowLevel.cover.rawValue), backdrop: .none, origin: origin)
+        }
+        return send(level: 0, backdrop: .none, origin: .zero)
     }
 
     private func send(level: Int, backdrop: Backdrop, origin: CGPoint) -> Bool {
         let done = request(level: level, backdrop: backdrop, origin: origin)
         lock.lock()
         self.backdrop = done ? backdrop : .none
+        if level != 0 { self.origin = origin }
         lock.unlock()
         return done
     }
