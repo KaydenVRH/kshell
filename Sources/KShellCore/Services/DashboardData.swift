@@ -80,7 +80,7 @@ final class DashboardData: ObservableObject {
     @Published private(set) var system = System()
 
     var location = ""
-    var repoRoots: [String] = ["~/programs", "~/dotfiles"]
+    var repoRoots: [String] = DashboardConfig().repos
     /// FlickLock's Mac server, which hears the iPhone's and the Watch's
     /// batteries when they check in.
     var flickLock = URL(string: "http://127.0.0.1:8765/devices")!

@@ -40,12 +40,12 @@ background = "#0B0418AA"         # bar background
 
 # Script launcher (trigger with `kshell trigger script_launcher_toggle`)
 [script_launcher]
-directory = "~/dotfiles/scripts"
+directory = "~/.config/kshell/scripts"   # your own *.sh, one launcher tile each
 
 # Media centre (trigger with `kshell trigger media_center_toggle`, or click the
 # now-playing widget). Hangs off the bar, flush with it.
 [media]
-termusic = "~/programs/projects/kshell/scripts/termusic/termusic.sh"
+termusic = "scripts/termusic/termusic.sh"  # ships with kshell
 align    = "leading"            # leading | center | trailing
 
 # Workspace switches through `kshell workspace <name>` slide instead of jump.
@@ -58,7 +58,7 @@ glass_blur = 12                 # translucent windows' blur over a live wallpape
 
 # Wallpaper launcher (trigger with `kshell trigger wallpaper_launcher_toggle`)
 [wallpaper_launcher]
-directories = ["~/dotfiles/wallpapers", "~/wallpapers", "~/dotfiles/live-wallpapers"]
+directories = ["wallpapers", "~/Pictures/Wallpapers"]  # "wallpapers": yours in ~/.config/kshell, then the themes'
 
 # ─────────────────────────────── left ───────────────────────────────
 # On notched displays these stay to the left of the notch automatically.
@@ -89,7 +89,7 @@ label_color = "$foreground"
 
 [[bar.left]]
 type      = "script"
-command   = "~/programs/projects/kshell/scripts/widgets/now_playing.sh"
+command   = "scripts/widgets/now_playing.sh"
 action    = "kshell trigger media_center_toggle"   # click to open the media centre
 interval  = 3
 icon_hex  = "f001"               # music note
@@ -99,7 +99,7 @@ padding   = 10
 
 [[bar.right]]
 type     = "js"
-file     = "~/programs/projects/kshell/scripts/widgets/git_branch.js"
+file     = "scripts/widgets/git_branch.js"
 interval = 1
 
 [[bar.right]]
@@ -147,8 +147,9 @@ separator = "|"
 # Applying a theme rewrites kitty, neovim, this file, and the wallpaper.
 
 [theme_launcher]
-kitty_config = "~/dotfiles/kitty/.config/kitty/kitty.conf"
-nvim_init    = "~/dotfiles/nvim/.config/nvim/init.lua"
+kitty_config = "~/.config/kitty/kitty.conf"
+nvim_init    = "~/.config/nvim/init.lua"
+# tmux_theme = "~/bin/tmux-theme.sh"  # a script that recolours tmux: gets name + palette
 shell_config = "~/.config/kshell/config.toml"
 
 # Kitty glass used by themes that don't set their own.
@@ -162,7 +163,7 @@ name           = "Stark"
 kitty          = "stark.conf"
 nvim           = "stark"
 claude         = "stark"
-wallpaper      = "~/dotfiles/wallpapers/stark.png"
+wallpaper      = "wallpapers/stark.png"
 shader         = "stark"
 accent         = "#37D8FF"
 highlight      = "#E6F6FF"
@@ -179,7 +180,7 @@ name           = "Arcane"
 kitty          = "arcane.conf"
 nvim           = "arcane"
 claude         = "arcane"
-wallpaper      = "~/dotfiles/wallpapers/arcane.png"
+wallpaper      = "wallpapers/arcane.png"
 shader         = "arcane"
 accent         = "#B56CFF"
 highlight      = "#FF7AD9"
@@ -196,7 +197,7 @@ name           = "Neon"
 kitty          = "neon.conf"
 nvim           = "neon"
 claude         = "neon"
-wallpaper      = "~/dotfiles/wallpapers/neon.png"
+wallpaper      = "wallpapers/neon.png"
 shader         = "neon"
 accent         = "#FF2E97"
 highlight      = "#00F0FF"
@@ -216,7 +217,7 @@ name           = "Eclipse"
 kitty          = "eclipse.conf"
 nvim           = "eclipse"
 claude         = "eclipse"
-wallpaper      = "~/dotfiles/wallpapers/eclipse.png"
+wallpaper      = "wallpapers/eclipse.png"
 shader         = "eclipse"
 accent         = "#E9C46A"
 highlight      = "#C8D3F5"
@@ -235,7 +236,7 @@ name           = "Abyss"
 kitty          = "abyss.conf"
 nvim           = "abyss"
 claude         = "abyss"
-wallpaper      = "~/dotfiles/wallpapers/abyss.png"
+wallpaper      = "wallpapers/abyss.png"
 shader         = "abyss"
 accent         = "#2EE6D6"
 highlight      = "#8C7BFF"
@@ -254,7 +255,7 @@ name           = "Forge"
 kitty          = "forge.conf"
 nvim           = "forge"
 claude         = "forge"
-wallpaper      = "~/dotfiles/wallpapers/forge.png"
+wallpaper      = "wallpapers/forge.png"
 shader         = "forge"
 accent         = "#FF7A1A"
 highlight      = "#FFD27A"
@@ -273,7 +274,7 @@ name           = "Frost"
 kitty          = "frost.conf"
 nvim           = "frost"
 claude         = "frost"
-wallpaper      = "~/dotfiles/wallpapers/frost.png"
+wallpaper      = "wallpapers/frost.png"
 shader         = "frost"
 accent         = "#A6E1FF"
 highlight      = "#74F7B5"
@@ -293,7 +294,7 @@ name           = "Phosphor"
 kitty          = "phosphor.conf"
 nvim           = "phosphor"
 claude         = "phosphor"
-wallpaper      = "~/dotfiles/wallpapers/phosphor.png"
+wallpaper      = "wallpapers/phosphor.png"
 shader         = "phosphor"
 accent         = "#39FF7A"
 highlight      = "#C8FFD8"
@@ -312,7 +313,7 @@ name           = "Sakura"
 kitty          = "sakura.conf"
 nvim           = "sakura"
 claude         = "sakura"
-wallpaper      = "~/dotfiles/wallpapers/sakura.png"
+wallpaper      = "wallpapers/sakura.png"
 shader         = "sakura"
 accent         = "#FF8FB8"
 highlight      = "#FFCB7A"
@@ -331,7 +332,7 @@ name           = "Tempest"
 kitty          = "tempest.conf"
 nvim           = "tempest"
 claude         = "tempest"
-wallpaper      = "~/dotfiles/wallpapers/tempest.png"
+wallpaper      = "wallpapers/tempest.png"
 shader         = "tempest"
 accent         = "#8FA3FF"
 highlight      = "#E6EBFF"
@@ -413,4 +414,4 @@ enabled = true
 # r refreshes, space plays/pauses. Nothing polls while it is closed.
 [dashboard]
 location = ""                          # empty: found by your network address
-repos    = ["~/programs", "~/dotfiles"] # searched two levels down for git repos
+repos    = ["~/Developer", "~/Projects", "~/.config"] # searched two levels down for git repos

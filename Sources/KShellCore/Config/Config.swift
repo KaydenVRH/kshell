@@ -129,13 +129,18 @@ public struct ThemeDefinition {
 }
 
 /// The theme-switcher launcher: which files it rewrites and what it can pick.
-public struct ThemeLauncherConfig {    public var kittyConfig: String = "~/dotfiles/kitty/.config/kitty/kitty.conf"
-    public var nvimInit: String = "~/dotfiles/nvim/.config/nvim/init.lua"
+public struct ThemeLauncherConfig {
+    public var kittyConfig: String = "~/.config/kitty/kitty.conf"
+    public var nvimInit: String = "~/.config/nvim/init.lua"
     public var shellConfig: String = "~/.config/kshell/config.toml"
     /// Claude Code's user settings, where its `theme` is set.
     public var claudeSettings: String = "~/.claude/settings.json"
     /// JankyBorders' rc file; the theme recolours it when it exists.
     public var bordersConfig: String = "~/.config/borders/bordersrc"
+    /// A script that recolours tmux, given the theme's name and palette
+    /// (`name accent highlight foreground dim mid background`). None by
+    /// default: tmux is left alone.
+    public var tmuxTheme: String?
     /// Kitty `background_opacity` used by themes that don't set their own.
     public var opacity: Double?
     /// Kitty `background_blur` used by themes that don't set their own.
@@ -222,7 +227,7 @@ public struct VisualiserConfig {
 /// The media centre: where termusic's helper script lives and where the panel
 /// hangs from the bar.
 public struct MediaConfig {
-    public var termusic: String = "~/programs/projects/kshell/scripts/termusic/termusic.sh"
+    public var termusic: String = "scripts/termusic/termusic.sh"
     /// Where the panel lines up along the bar: `leading`, `center` or `trailing`.
     public var align: OverlayAlign = .leading
 
@@ -257,7 +262,7 @@ public struct DashboardConfig {
     /// empty finds you by your network address.
     public var location: String = ""
     /// Folders searched (two levels down) for git repositories.
-    public var repos: [String] = ["~/programs", "~/dotfiles"]
+    public var repos: [String] = ["~/Developer", "~/Projects", "~/.config"]
 
     public init() {}
 }
@@ -344,12 +349,8 @@ public struct ShellConfig {
         left: [WidgetSpec] = [],
         center: [WidgetSpec] = [],
         right: [WidgetSpec] = [],
-        scriptDirectory: String = "~/dotfiles/scripts",
-        wallpaperDirectories: [String] = [
-            "~/dotfiles/wallpapers",
-            "~/wallpapers",
-            "~/dotfiles/live-wallpapers",
-        ],
+        scriptDirectory: String = "~/.config/kshell/scripts",
+        wallpaperDirectories: [String] = ["wallpapers", "~/Pictures/Wallpapers"],
         themeLauncher: ThemeLauncherConfig = ThemeLauncherConfig(),
         media: MediaConfig = MediaConfig(),
         border: BorderConfig = BorderConfig(),
@@ -421,15 +422,12 @@ public struct ShellConfig {
         }
 
         let barTable = root.table("bar")
-        var scriptDirectory = "~/dotfiles/scripts"
+        let defaults = ShellConfig()
+        var scriptDirectory = defaults.scriptDirectory
         if let launcher = root.table("script_launcher"), let directory = launcher.string("directory") {
             scriptDirectory = directory
         }
-        var wallpaperDirectories = [
-            "~/dotfiles/wallpapers",
-            "~/wallpapers",
-            "~/dotfiles/live-wallpapers",
-        ]
+        var wallpaperDirectories = defaults.wallpaperDirectories
         if let launcher = root.table("wallpaper_launcher"), let array = launcher.array("directories") {
             let directories = array.compactMap { $0.string }.filter { !$0.isEmpty }
             if !directories.isEmpty { wallpaperDirectories = directories }
@@ -441,6 +439,7 @@ public struct ShellConfig {
             if let v = launcher.string("shell_config") { themeLauncher.shellConfig = v }
             if let v = launcher.string("borders_config") { themeLauncher.bordersConfig = v }
             if let v = launcher.string("claude_settings") { themeLauncher.claudeSettings = v }
+            if let v = launcher.string("tmux_theme"), !v.isEmpty { themeLauncher.tmuxTheme = v }
             if let v = launcher.number("opacity") { themeLauncher.opacity = v }
             if let v = launcher.number("blur") { themeLauncher.blur = v }
             if let array = launcher.array("themes") {

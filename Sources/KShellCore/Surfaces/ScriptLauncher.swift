@@ -46,7 +46,8 @@ public enum ScriptCatalog {
     }
 }
 
-/// The script launcher overlay: search + grid of `~/dotfiles/scripts/*.sh`.
+/// The script launcher overlay: search + grid of the scripts directory's `*.sh`
+/// (`[script_launcher] directory`, `~/.config/kshell/scripts` by default).
 /// The list is re-scanned each time it opens.
 public final class ScriptLauncher {
     private let overlay: OverlayLauncher

@@ -76,11 +76,26 @@ public final class IPCServer {
 
         var buffer = [UInt8](repeating: 0, count: 4096)
         let count = read(client, &buffer, buffer.count)
-        close(client)
-        guard count > 0 else { return }
+        guard count > 0 else {
+            close(client)
+            return
+        }
 
         let line = String(decoding: buffer[0..<count], as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // `?name`: a question, answered on the same connection — what the
+        // shell knows about itself that its command line can't find out
+        // (macOS answers permission checks for whoever asks).
+        if line.hasPrefix("?") {
+            let name = String(line.dropFirst())
+            let answer = DispatchQueue.main.sync { IPCServer.questions[name]?() ?? "" }
+            let data = Array((answer + "\n").utf8)
+            _ = data.withUnsafeBufferPointer { write(client, $0.baseAddress, $0.count) }
+            close(client)
+            return
+        }
+        close(client)
         guard !line.isEmpty else { return }
 
         let parts = line.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
@@ -92,8 +107,35 @@ public final class IPCServer {
     }
 }
 
+extension IPCServer {
+    /// Questions the running shell answers (`IPCClient.ask`), by name. Main
+    /// thread.
+    public static var questions: [String: () -> String] = [:]
+}
+
 /// Client side of the socket, used by the `kshell trigger` subcommand.
 public enum IPCClient {
+    /// Ask the running shell a question; nil when none is running or it
+    /// doesn't answer in time.
+    public static func ask(_ name: String, timeout: TimeInterval = 2) -> String? {
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+        var wait = timeval(tv_sec: Int(timeout), tv_usec: 0)
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
+        guard withSockAddr(path: IPCPaths.socketPath, { connect(fd, $0, $1) }) == 0 else { return nil }
+        let data = Array(("?" + name + "\n").utf8)
+        guard data.withUnsafeBufferPointer({ write(fd, $0.baseAddress, $0.count) }) == data.count else { return nil }
+        var answer = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while true {
+            let count = read(fd, &buffer, buffer.count)
+            guard count > 0 else { break }
+            answer.append(contentsOf: buffer[0..<count])
+        }
+        return answer.isEmpty ? nil : String(decoding: answer, as: UTF8.self)
+    }
+
     @discardableResult
     public static func send(_ line: String) -> Bool {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)

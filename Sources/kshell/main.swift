@@ -9,7 +9,7 @@ let arguments = CommandLine.arguments
 // checks in with the WindowServer as an app carrying the shell's own bundle
 // id, right as the shell is asking to take the keyboard — and the shell's
 // panels came up without it.
-let messaging: Set<String> = ["trigger", "reload", "notify", "notifications", "notification", "theme", "workspace", "move",
+let messaging: Set<String> = ["trigger", "reload", "notify", "notifications", "notification", "theme", "workspace", "move", "doctor", "setup",
                               "--version", "-v", "--help", "-h"]
 if arguments.count < 2 || !messaging.contains(arguments[1]) {
     // `.accessory` = no Dock icon, no app menu — a background "shell" process.
@@ -40,6 +40,9 @@ if arguments.count >= 2 {
           kshell workspace <name>             switch aerospace workspace, animated
                                               (or next | prev | back-and-forth)
           kshell move <workspace>             send the focused window there, animated
+          kshell setup                        first-run setup: config, signing, permissions,
+                                              AeroSpace (`kshell setup aerospace`: just its lines)
+          kshell doctor                       check everything kshell depends on
           kshell notify <title> [body]        post a notification to the shell
                                               [--app=NAME] [--bundle=ID] [--action=CMD]
           kshell notifications                open the notification centre
@@ -143,6 +146,14 @@ if arguments.count >= 2 {
         if !IPCClient.send("workspace " + arguments[2]) {
             AeroSpace.run(AeroSpace.command(for: arguments[2]))
         }
+        exit(0)
+
+    case "doctor":
+        print(Doctor.report())
+        exit(0)
+
+    case "setup":
+        Setup.run(only: arguments.count >= 3 ? arguments[2] : nil)
         exit(0)
 
     case "move":
@@ -412,6 +423,13 @@ if arguments.contains("--render-sheet") {
 if IPCClient.isInstanceRunning() {
     FileHandle.standardError.write(Data("kshell: already running\n".utf8))
     exit(0)
+}
+
+// A Homebrew upgrade rebuilds kshell signed ad hoc; sign it again with this
+// Mac's certificate before macOS sees it without its permissions.
+Signing.resignAndRelaunchIfNeeded()
+if KShellPaths.seedConfigIfNeeded() {
+    FileHandle.standardError.write(Data("kshell: wrote a starter config to \(KShellPaths.configFile.path)\n".utf8))
 }
 
 let controller = AppController()

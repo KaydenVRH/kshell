@@ -51,7 +51,7 @@ public final class MediaMonitor: ObservableObject {
     public static let shared = MediaMonitor()
 
     /// termusic's helper script (speaks gRPC to its unix socket).
-    public var termusicScript: String = "~/programs/projects/kshell/scripts/termusic/termusic.sh"
+    public var termusicScript: String = MediaConfig().termusic
 
     /// Seconds between polls while the media centre is open.
     public var interval: TimeInterval = 1.0
