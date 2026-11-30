@@ -21,8 +21,12 @@ lipo -archs "$out/kshell.app/Contents/MacOS/kshell"
 
 asset="$out/kshell-$version-macos.tar.gz"
 COPYFILE_DISABLE=1 tar -czf "$asset" -C "$out" kshell.app
-gh release view "v$version" >/dev/null 2>&1 || gh release create "v$version" --title "kshell $version" --notes "kshell $version"
+notes="${KSHELL_RELEASE_NOTES:-kshell $version}"
+gh release view "v$version" >/dev/null 2>&1 || gh release create "v$version" --title "kshell $version" --notes "$notes"
 gh release upload "v$version" "$asset" --clobber
+# The themes' wallpapers, for a --HEAD build from source.
+COPYFILE_DISABLE=1 tar -czf "$out/kshell-wallpapers.tar.gz" -C "$wallpapers" .
+gh release upload "v$version" "$out/kshell-wallpapers.tar.gz" --clobber
 echo
 echo "url \"https://github.com/KaydenVRH/kshell/releases/download/v$version/$(basename "$asset")\""
 echo "sha256 \"$(shasum -a 256 "$asset" | cut -d' ' -f1)\""
