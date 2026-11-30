@@ -2,28 +2,21 @@ import XCTest
 @testable import KShellCore
 
 final class ThemeTests: XCTestCase {
-    /// The applier runs the dotfiles' tmux writer, which rewrites the real
-    /// theme and reloads the running server. Point it at a scratch file and an
-    /// empty socket directory instead, so a test run never recolours tmux.
-    private var savedEnvironment: [String: String?] = [:]
+    /// What the applier would have done to the desktop: never for real in a
+    /// test (it used to stop the user's live wallpaper on every run).
+    private var desktopCommands: [String] = []
+    private var savedDesktop = ThemeApplier.Desktop()
 
     override func setUp() {
         super.setUp()
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("kshell-tmux-\(UUID().uuidString)")
-        try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-        for key in ["TMUX_THEME_CONF", "TMUX_TMPDIR", "TMUX"] {
-            savedEnvironment[key] = ProcessInfo.processInfo.environment[key]
-        }
-        setenv("TMUX_THEME_CONF", scratch.appendingPathComponent("theme.conf").path, 1)
-        setenv("TMUX_TMPDIR", scratch.path, 1)
-        unsetenv("TMUX")
+        savedDesktop = ThemeApplier.desktop
+        desktopCommands = []
+        ThemeApplier.desktop.run = { [unowned self] in self.desktopCommands.append($0) }
+        ThemeApplier.desktop.setPicture = { [unowned self] in self.desktopCommands.append("picture \($0.lastPathComponent)") }
     }
 
     override func tearDown() {
-        for (key, value) in savedEnvironment {
-            if let value { setenv(key, value, 1) } else { unsetenv(key) }
-        }
-        savedEnvironment.removeAll()
+        ThemeApplier.desktop = savedDesktop
         super.tearDown()
     }
 
@@ -145,6 +138,12 @@ final class ThemeTests: XCTestCase {
         // set back to "auto" — and the test failed whenever there was one.)
         config.bordersConfig = dir.appendingPathComponent("bordersrc").path
         config.claudeSettings = dir.appendingPathComponent("claude-settings.json").path
+        // A stand-in for a tmux writer, which would recolour the running tmux.
+        let tmux = dir.appendingPathComponent("tmux-theme.sh")
+        try "#!/bin/sh\necho \"$@\" > \"$(dirname \"$0\")/tmux-args\"\necho theme.conf written\n"
+            .write(to: tmux, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tmux.path)
+        config.tmuxTheme = tmux.path
         return (dir, config)
     }
 
@@ -160,6 +159,10 @@ final class ThemeTests: XCTestCase {
         let result = ThemeApplier.apply(theme, config: config)
         XCTAssertEqual(result.failed, [])
         XCTAssertEqual(result.changed, ["kitty", "tmux", "nvim", "kshell"])
+        let tmuxArgs = try String(contentsOf: dir.appendingPathComponent("tmux-args"), encoding: .utf8)
+        XCTAssertTrue(tmuxArgs.hasPrefix("Everforest #83c092"), "the palette reaches the tmux writer")
+        // No shader, no live wallpaper: lwp is stopped — asked for, not done.
+        XCTAssertEqual(desktopCommands, ["lwp stop"])
 
         let kitty = try String(contentsOf: config.kittyConfig.url, encoding: .utf8)
         XCTAssertTrue(kitty.contains("include everforest.conf"))

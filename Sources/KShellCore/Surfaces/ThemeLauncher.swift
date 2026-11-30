@@ -7,6 +7,22 @@ import SwiftUI
 /// Each target is a targeted line rewrite, so the config files keep their
 /// comments and layout — only the theme values change.
 public enum ThemeApplier {
+    /// What applying a theme does to the running desktop rather than to its
+    /// files: starting and stopping lwp, recolouring borders, the desktop
+    /// picture. Tests record it instead — done for real, every test run
+    /// stopped the user's live wallpaper.
+    public static var desktop = Desktop()
+
+    public struct Desktop {
+        public var run: (String) -> Void = { Shell.run($0) }
+        public var setPicture: (URL) -> Void = { url in
+            for screen in NSScreen.screens {
+                try? NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: [:])
+            }
+        }
+        public init() {}
+    }
+
     public struct Result {
         public var changed: [String] = []
         public var failed: [String] = []
@@ -24,7 +40,9 @@ public enum ThemeApplier {
             }
         }
 
-        if applyTmux(theme) {
+        if config.tmuxTheme == nil {
+            // Not set up: nothing to do, and nothing failed.
+        } else if applyTmux(theme, script: config.tmuxTheme ?? "") {
             result.changed.append("tmux")
         } else {
             result.failed.append("tmux")
@@ -63,14 +81,14 @@ public enum ThemeApplier {
         // A shader wallpaper replaces the desktop entirely — no video file, the
         // GPU draws it every frame.
         if let shader = theme.shader, !shader.isEmpty {
-            Shell.run("lwp set-builtin \(shader)")
+            desktop.run("lwp set-builtin \(shader)")
             result.changed.append("shader wallpaper")
         } else if let live = theme.liveWallpaper, !live.isEmpty,
            FileManager.default.fileExists(atPath: KShellPaths.resolve(live).path) {
             setWallpaper(KShellPaths.resolve(live))
             result.changed.append("live wallpaper")
         } else {
-            Shell.run("lwp stop")
+            desktop.run("lwp stop")
         }
 
         return result
@@ -103,7 +121,7 @@ public enum ThemeApplier {
         try? text.write(to: rc, atomically: true, encoding: .utf8)
 
         if !Shell.capture("pgrep -x borders", timeout: 2).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            Shell.run("borders active_color=\(Shell.quote(active)) inactive_color=\(inactive)")
+            desktop.run("borders active_color=\(Shell.quote(active)) inactive_color=\(inactive)")
         }
         return true
     }
@@ -120,13 +138,13 @@ public enum ThemeApplier {
 
     /// Rewrite `~/.config/tmux/theme.conf` from the palette and reload tmux.
     ///
-    /// tmux cannot read kshell's config, so the shared writer in the dotfiles
-    /// repo owns the mapping — `theme-switch.sh` calls the same script, and the
-    /// two switchers cannot drift apart. A missing script is reported as a
-    /// failure rather than silently skipped, so the panel says which targets it
-    /// did not reach.
-    private static func applyTmux(_ theme: ThemeDefinition) -> Bool {
-        let script = KShellPaths.resolve("~/dotfiles/scripts/tmux-theme.sh")
+    /// tmux cannot read kshell's config, so a script outside it owns the
+    /// mapping (`[theme_launcher] tmux_theme`) — one a shell-side theme
+    /// switcher can call too, so the two cannot drift apart. A configured
+    /// script that is missing is reported as a failure rather than silently
+    /// skipped, so the panel says which targets it did not reach.
+    private static func applyTmux(_ theme: ThemeDefinition, script path: String) -> Bool {
+        let script = KShellPaths.resolve(path)
         guard FileManager.default.isExecutableFile(atPath: script.path) else { return false }
 
         let palette = [
@@ -326,12 +344,10 @@ public enum ThemeApplier {
     private static func setWallpaper(_ url: URL) {
         let ext = url.pathExtension.lowercased()
         if ["mp4", "mov", "m4v"].contains(ext) {
-            Shell.run("lwp set \(Shell.quote(url.path))")
+            desktop.run("lwp set \(Shell.quote(url.path))")
             return
         }
-        for screen in NSScreen.screens {
-            try? NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: [:])
-        }
+        desktop.setPicture(url)
     }
 
     // MARK: - file helpers
