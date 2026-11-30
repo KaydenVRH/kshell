@@ -18,9 +18,14 @@ public struct BarView: View {
     }
 
     public var body: some View {
+        let edge = viewModel.appearance.edge
+        let plate = BarPlate.style(viewModel, edge: edge)
+        let inset = plate.map { BarPlate.insets(edge: edge, style: $0) } ?? (0, 0, 0)
         GeometryReader { geometry in
-            content(totalWidth: geometry.size.width)
-                .padding(.horizontal, viewModel.appearance.paddingX)
+            content(totalWidth: geometry.size.width - inset.side * 2)
+                .padding(.horizontal, viewModel.appearance.paddingX + inset.side)
+                .padding(.top, inset.top)
+                .padding(.bottom, inset.bottom)
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .background {
                     ZStack {
@@ -32,9 +37,18 @@ public struct BarView: View {
                         }
                     }
                 }
+                .overlay {
+                    // Arcane, cut as a panel: the menus' own chrome on the plate.
+                    if let plate, Arcane.isArcane(viewModel.theme) {
+                        ArcaneBarChrome(style: plate, edge: edge)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .overlay(alignment: .bottom) {
                     // Stark: a ruled, glowing baseline with a light sweeping it.
-                    if Hud.isHud(viewModel.theme) {
+                    if plate != nil, Arcane.isArcane(viewModel.theme) {
+                        // (the chrome above takes the trim's place)
+                    } else if Hud.isHud(viewModel.theme) {
                         HudBarTrim()
                             .frame(height: 6)
                             .allowsHitTesting(false)
@@ -85,6 +99,8 @@ public struct BarView: View {
                             .allowsHitTesting(false)
                     }
                 }
+                // on a plate, the trims run along its foot, not the strip's
+                .padding(.horizontal, plate == nil ? 0 : BarPlate.gap)
         }
     }
 

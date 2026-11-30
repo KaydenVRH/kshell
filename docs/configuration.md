@@ -40,6 +40,7 @@ edge           = "top"            # top | bottom
 margin_x       = 0                # gap to the screen's sides
 margin_y       = 0                # gap to its edge
 corner_radius  = 0
+shape          = "bar"            # bar | panel: cut the bar as one of the theme's panels
 padding_x      = 10               # inside, at each end
 background     = "$background"
 blur           = true             # frosted glass behind the background colour
@@ -54,6 +55,11 @@ autohide_peek  = 2                # points left showing while hidden
 autohide_zone  = 6                # how close to the edge brings it back
 autohide_delay = 0.4              # seconds before it hides once the pointer leaves
 ```
+
+`shape = "panel"` cuts the bar in the theme's panel outline, as a plate set in
+from the frame's sides: Arcane's scooped corners and breathing outline, Neon's
+cut corners, and so on. It hangs from the frame on curved fillets, or floats a
+little clear of it for a theme whose menus float. It needs the frame on.
 
 On a notched display the bar runs behind the notch while its left and right
 widgets stay clear of it. `kshell --diagnose` prints what kshell detected for

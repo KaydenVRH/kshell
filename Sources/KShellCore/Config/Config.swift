@@ -12,6 +12,10 @@ public struct BarConfig {
     public var marginX: Double = 0
     public var marginY: Double = 0
     public var cornerRadius: Double = 0
+    /// `shape = "panel"`: the bar cut in the theme's panel outline, as a plate
+    /// hanging from the frame (or floating in it, for a theme whose menus
+    /// float) rather than a strip across it. Needs the frame.
+    public var panelShape = false
     public var paddingX: Double = 10
     public var background: RGBA = RGBA(hex: "#00000066")!
     public var blur: Bool = false
@@ -396,6 +400,7 @@ public struct ShellConfig {
             if let v = t.number("margin_x") { bar.marginX = v }
             if let v = t.number("margin_y") { bar.marginY = v }
             if let v = t.number("corner_radius") { bar.cornerRadius = v }
+            if let v = t.string("shape") { bar.panelShape = v.lowercased() == "panel" }
             if let v = t.number("padding_x") { bar.paddingX = v }
             if let v = RGBA.parse(t.string("background")) { bar.background = v }
             if let v = t.bool("blur") { bar.blur = v }

@@ -46,12 +46,15 @@ enum SlateSky {
     static let pullFile = "/tmp/lwp/pull"
 
     /// The Eclipse wallpaper's clock, when it is the one running.
-    static func clock() -> Clock? {
+    static func clock() -> Clock? { clock(named: ["eclipse", "solar-slate"]) }
+
+    /// lwp's clock, when the shader running is one of `names`.
+    static func clock(named names: Set<String>) -> Clock? {
         guard let text = try? String(contentsOfFile: clockFile, encoding: .utf8) else { return nil }
         let parts = text.split(whereSeparator: \.isWhitespace)
         guard parts.count >= 3, let epoch = Double(parts[0]), let pid = Int32(parts[2]) else { return nil }
         let name = String(parts[1])
-        guard name == "eclipse" || name == "solar-slate", kill(pid, 0) == 0 else { return nil }
+        guard names.contains(name), kill(pid, 0) == 0 else { return nil }
         return Clock(epoch: epoch, name: name)
     }
 

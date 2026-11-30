@@ -52,6 +52,11 @@ is a frame of that same scene.
   hud_boot` replays it).
 - **Arcane** — magic: violet, rose, a spectral spark. Menus are summoned out of
   a spinning circle of runes, swelling from an orb, and dispelled into sparks.
+  Its wallpaper, an astrolabe sigil, answers: the runes facing the pointer
+  wake and the motes lean toward it, and when a menu opens the sigil's heart
+  flares and sends a bolt along a ley line to it, where a circle of runes
+  writes itself into the sky behind the menu, its seven nodes turning while it
+  is open. Closing it, the circle unwinds and the light runs home.
   The pointer sheds sparks; motes drift up the frame. Switching casts a magic
   circle across every display (`arcane_cast`).
 - **Neon** — a cyberpunk city on tape: magenta, cyan, sunset yellow. Menus

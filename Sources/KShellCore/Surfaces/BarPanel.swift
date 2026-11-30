@@ -58,6 +58,8 @@ public final class BarPanel: NSPanel {
     private var barSize = NSSize.zero
     private var barRadius: CGFloat = 0
     private var barInset: CGFloat = 0
+    /// The bar's outline when it's cut as a panel (`BarPlate`).
+    private var plate: PanelStyle?
     private var sheetAlign: OverlayAlign = .leading
     private var sheetWidth: CGFloat = 460
     private var sheetContentHeight: CGFloat = 306
@@ -195,6 +197,7 @@ public final class BarPanel: NSPanel {
         barSize = size
         barRadius = CGFloat(appearance.cornerRadius)
         barInset = CGFloat(appearance.paddingX)
+        plate = BarPlate.style(viewModel, edge: appearance.edge)
 
         // The container holds every surface at a fixed size, anchored to the end
         // of the window the bar hangs from, so the bar's and the sheet's
@@ -323,11 +326,15 @@ public final class BarPanel: NSPanel {
         // The bar floats inside the frame, so all four of its corners are free
         // and turned. The sheet hangs from it, so only the sheet's outward
         // corners are rounded and they meet the bar's edge squarely.
-        path.addPath(BarPanel.roundedPath(
-            barFrameInContainer,
-            topRadius: barRadius,
-            bottomRadius: barRadius
-        ))
+        if let plate {
+            path.addPath(BarPlate.path(in: barFrameInContainer, edge: sheetEdge, style: plate))
+        } else {
+            path.addPath(BarPanel.roundedPath(
+                barFrameInContainer,
+                topRadius: barRadius,
+                bottomRadius: barRadius
+            ))
+        }
         path.addPath(BarPanel.roundedPath(
             sheetFrameInContainer(sheetContentHeight),
             topRadius: barIsUppermost ? 0 : SheetShape.defaultRadius,
@@ -344,7 +351,7 @@ public final class BarPanel: NSPanel {
         func onScreen(_ rect: NSRect) -> NSRect {
             convertToScreen(container.convert(rect, to: nil))
         }
-        surface.setBarFrame(onScreen(barFrameInContainer))
+        surface.setBarFrame(onScreen(barFrameInContainer), plate: plate.map { ($0, sheetEdge) })
         surface.configureSheet(onScreen(sheetFrameInContainer(sheetContentHeight)))
     }
 

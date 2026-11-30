@@ -37,6 +37,8 @@ public final class ScreenBorderPanel: NSPanel {
     /// The display this frame belongs to.
     public let borderScreen: NSScreen
     private var barFrame: NSRect
+    /// The bar's outline when it's cut as a panel, and the edge it's on.
+    private var barPlate: (style: PanelStyle, edge: BarEdge)?
     private var sheetResting: NSRect
 
     public init(screen: NSScreen, config: BorderConfig, barFrame: NSRect, sheetResting: NSRect) {
@@ -145,8 +147,9 @@ public final class ScreenBorderPanel: NSPanel {
     /// cut from rather than a near-match in its own window.
     /// The bar's visible rectangle, in screen coordinates. The glass under the
     /// bar follows it (the bar moves when it auto-hides).
-    public func setBarFrame(_ rect: NSRect) {
+    public func setBarFrame(_ rect: NSRect, plate: (style: PanelStyle, edge: BarEdge)? = nil) {
         barFrame = rect
+        barPlate = plate
         refresh()
     }
 
@@ -202,17 +205,25 @@ public final class ScreenBorderPanel: NSPanel {
 
         tintMask.path = frame
 
-        let surface = CGMutablePath()
-        surface.addRect(bounds)
-        surface.addPath(ScreenBorderPanel.roundedRect(
-            opening(in: bounds),
-            radius: CGFloat(config.radius)
-        ))
-        surface.addPath(ScreenBorderPanel.roundedRect(
-            local(barFrame),
-            radius: CGFloat(config.radius)
-        ))
-        surfaceMask.path = surface
+        if let barPlate {
+            // A plate's fillets and corners overlap the frame's ring, which an
+            // even-odd fill would punch holes in: one shape, unioned.
+            let ring = CGPath(rect: bounds, transform: nil)
+                .subtracting(ScreenBorderPanel.roundedRect(opening(in: bounds), radius: CGFloat(config.radius)))
+            surfaceMask.path = ring.union(BarPlate.path(in: local(barFrame), edge: barPlate.edge, style: barPlate.style))
+        } else {
+            let surface = CGMutablePath()
+            surface.addRect(bounds)
+            surface.addPath(ScreenBorderPanel.roundedRect(
+                opening(in: bounds),
+                radius: CGFloat(config.radius)
+            ))
+            surface.addPath(ScreenBorderPanel.roundedRect(
+                local(barFrame),
+                radius: CGFloat(config.radius)
+            ))
+            surfaceMask.path = surface
+        }
 
         // The sheet's glass is clipped to the region below the bar and masked
         // with the sheet's own outward corners.

@@ -57,14 +57,23 @@ final class ArcanePanelMotion: PanelTimeline {
     /// The panel's resting rectangle, from the last layout — the circle is
     /// sized to it.
     private var full: NSRect = .zero
+    private let screen: NSScreen
+    /// Opened, and the sky not yet told where (the rectangle comes with the
+    /// first layout).
+    private var summoning = false
 
     init(screen: NSScreen) {
+        self.screen = screen
         clock = FrameClock(screen: screen) { [weak self] dt in self?.step(dt) ?? false }
     }
 
-    deinit { clock?.stop() }
+    deinit {
+        clock?.stop()
+        ArcaneSky.release(by: self)
+    }
 
     func open() {
+        summoning = true
         opening = true
         t = 0
         arrivedAt = nil
@@ -75,6 +84,8 @@ final class ArcanePanelMotion: PanelTimeline {
     }
 
     func close() {
+        summoning = false
+        ArcaneSky.release(by: self)
         opening = false
         t = 0
         closeFrom = frame
@@ -82,6 +93,8 @@ final class ArcanePanelMotion: PanelTimeline {
     }
 
     func reset() {
+        summoning = false
+        ArcaneSky.release(by: self)
         clock?.stop()
         frame = Frame()
         arcaneLights.clear()
@@ -148,6 +161,12 @@ final class ArcanePanelMotion: PanelTimeline {
 
     func layout(full: NSRect, edge: OverlayEdge, style: PanelStyle) -> PanelTimelineLayout {
         self.full = full
+        // With the Arcane wallpaper up, the sigil answers: a bolt to where the
+        // menu stands and a circle of runes behind it (`ArcaneSky`).
+        if summoning, full.width > 0 {
+            summoning = false
+            ArcaneSky.summon(full, on: screen, by: self)
+        }
         let s = max(0.015, frame.size)
         let side = min(full.width, full.height)
         let shape = 1 - frame.round
