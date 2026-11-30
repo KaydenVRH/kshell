@@ -13,6 +13,7 @@ import QuartzCore
 /// Anything that can't be animated — no Screen Recording permission, a
 /// workspace that is already on screen, Reduce Motion — just switches.
 
+
 public final class WorkspaceTransition {
     private var config: WorkspacesConfig
     private var colors: (exit: NSColor, enter: NSColor)
@@ -254,6 +255,11 @@ public final class WorkspaceTransition {
             DispatchQueue.main.async {
                 guard let after else { return overlay.abandon() }
                 overlay.enter(after.windows)
+            }
+            // While they slide, under the wallpaper still.
+            if live, after != nil {
+                _ = Pending { await WindowCapture.refreshBlur(displayID: displayID, cover: self.cover, origin: origin); return true }
+                    .value(timeout: 0.3)
             }
         }
     }

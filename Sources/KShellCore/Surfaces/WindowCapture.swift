@@ -154,6 +154,21 @@ enum WindowCapture {
         return Scene(background: nil, windows: shots)
     }
 
+    /// Take the matting backdrop away and have the windows composited once
+    /// more without the lifted wallpaper, small, and thrown away.
+    ///
+    /// A covered window's blur isn't kept current: macOS last worked out a
+    /// translucent window's blur for the matting captures, over white, and
+    /// showed that for the first few frames after the wallpaper came down — a
+    /// bright border round kitty, fading. Composited over the desktop again,
+    /// its blur is close to right when it's uncovered.
+    static func refreshBlur(displayID: CGDirectDisplayID, cover: WallpaperCover, origin: CGPoint) async {
+        guard cover.cover(origin, backdrop: .none),
+              let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
+              let display = content.displays.first(where: { $0.displayID == displayID }) else { return }
+        _ = await capture(display, excluding: covering(content.windows), scale: 0.25)
+    }
+
     /// What shows behind a transition overlay: the lifted wallpaper and the
     /// shell's decoration over it.
     static func behindOverlay(displayID: CGDirectDisplayID, scale: CGFloat) async -> CGImage? {
