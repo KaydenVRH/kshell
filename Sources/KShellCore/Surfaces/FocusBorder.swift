@@ -1,0 +1,635 @@
+import AppKit
+import QuartzCore
+
+/// A border round the focused window, in the theme's look (`[window_border]`).
+///
+/// JankyBorders draws a static line in two colours. This one is the shell's:
+/// it glides after focus on a spring when focus moves to another window, and
+/// stretches with a window as the tiling changes, and it wears the theme —
+/// Arcane's sigils and motes, Eclipse's moonlit line and its sun.
+///
+/// It is a click-through window at the ordinary level, ordered just above the
+/// focused window, so other windows still cover it. Where the focused window
+/// is comes from the window server, polled (twenty times a second, and at once
+/// when an app comes forward): no Accessibility permission needed.
+final class FocusBorder {
+    private let config: WindowBorderConfig
+    private let panel: NSPanel
+    private let chrome: FocusChrome
+    private var poll: Timer?
+    private var clock: FrameClock?
+    private var tokens: [NSObjectProtocol] = []
+    /// The window followed, and where the border is heading (AppKit points).
+    private var target: (id: CGWindowID, frame: CGRect)?
+    private var x = SpringValue(0), y = SpringValue(0), w = SpringValue(0), h = SpringValue(0)
+    private var shown = false
+    /// The next placement jumps rather than glides (a workspace switch).
+    private var snap = true
+    /// Hidden while a workspace switch is animating.
+    private var paused = false
+    private var lastOrder = Date.distantPast
+
+    /// Room round the line for the glow and the sigils.
+    static let margin: CGFloat = 36
+    static let spring = Spring(response: 0.26, damping: 0.86)
+
+    init(config: WindowBorderConfig, theme: Theme) {
+        self.config = config
+        panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = .normal
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        let root = NSView()
+        root.wantsLayer = true
+        panel.contentView = root
+        chrome = FocusChromes.make(for: theme, config: config)
+        root.addSubview(chrome)
+
+        stopJankyBorders()
+        let centre = NSWorkspace.shared.notificationCenter
+        tokens.append(centre.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil,
+                                         queue: .main) { [weak self] _ in self?.refresh() })
+        tokens.append(EventBus.observe("aerospace_workspace_change") { [weak self] _ in
+            self?.snap = true
+            self?.refresh()
+        })
+        tokens.append(EventBus.observe("workspace_transition") { [weak self] payload in
+            self?.setPaused(payload == "begin")
+        })
+        let timer = Timer(timeInterval: 1.0 / 20, repeats: true) { [weak self] _ in self?.refresh() }
+        timer.tolerance = 0.01
+        RunLoop.main.add(timer, forMode: .common)
+        poll = timer
+        refresh()
+    }
+
+    func stop() {
+        poll?.invalidate()
+        poll = nil
+        clock?.stop()
+        clock = nil
+        for token in tokens { NotificationCenter.default.removeObserver(token); NSWorkspace.shared.notificationCenter.removeObserver(token) }
+        tokens.removeAll()
+        panel.orderOut(nil)
+    }
+
+    deinit { stop() }
+
+    /// JankyBorders would draw its own line over this one.
+    private func stopJankyBorders() {
+        DispatchQueue.global(qos: .utility).async {
+            _ = Shell.capture("pkill -x borders", timeout: 2)
+        }
+    }
+
+    private func setPaused(_ paused: Bool) {
+        self.paused = paused
+        if paused {
+            panel.orderOut(nil)
+            shown = false
+        } else {
+            snap = true
+            refresh()
+        }
+    }
+
+    // MARK: following
+
+    /// The frontmost app's frontmost ordinary window, in AppKit points.
+    static func focused() -> (id: CGWindowID, frame: CGRect)? {
+        guard let front = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              front != ProcessInfo.processInfo.processIdentifier,
+              let main = NSScreen.screens.first else { return nil }
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        for info in list {
+            guard (info[kCGWindowLayer as String] as? Int) == 0,
+                  (info[kCGWindowOwnerPID as String] as? pid_t) == front,
+                  (info[kCGWindowAlpha as String] as? Double ?? 1) > 0.01,
+                  let id = info[kCGWindowNumber as String] as? CGWindowID,
+                  let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+                  let cg = CGRect(dictionaryRepresentation: bounds),
+                  cg.width > 80, cg.height > 60 else { continue }
+            // Core Graphics counts down from the top of the main display
+            return (id, CGRect(x: cg.minX, y: main.frame.height - cg.maxY, width: cg.width, height: cg.height))
+        }
+        return nil
+    }
+
+    private func refresh() {
+        guard !paused else { return }
+        guard let found = Self.focused(),
+              // a full-screen window has no room for a border
+              !NSScreen.screens.contains(where: { $0.frame == found.frame }) else {
+            hide()
+            return
+        }
+        let changed = target?.id != found.id
+        target = found
+        if changed { chrome.arrived() }
+        if !shown || snap {
+            place(found.frame, jump: true)
+        } else {
+            head(to: found.frame)
+        }
+        if changed || Date().timeIntervalSince(lastOrder) > 0.5 {
+            lastOrder = Date()
+            panel.order(.above, relativeTo: Int(found.id))
+        }
+        if !shown {
+            shown = true
+            panel.orderFront(nil)
+            panel.order(.above, relativeTo: Int(found.id))
+        }
+        snap = false
+    }
+
+    private func hide() {
+        guard shown else { return }
+        shown = false
+        target = nil
+        panel.orderOut(nil)
+    }
+
+    private func head(to frame: CGRect) {
+        x.target = frame.minX; y.target = frame.minY; w.target = frame.width; h.target = frame.height
+        guard abs(x.value - x.target) + abs(y.value - y.target) + abs(w.value - w.target) + abs(h.value - h.target) > 0.5
+        else { return }
+        if clock == nil, let screen = NSScreen.main {
+            clock = FrameClock(screen: screen) { [weak self] dt in self?.step(dt) ?? false }
+        }
+        clock?.start()
+    }
+
+    private func step(_ dt: Double) -> Bool {
+        var moving = false
+        for keyPath in [\FocusBorder.x, \FocusBorder.y, \FocusBorder.w, \FocusBorder.h] {
+            var v = self[keyPath: keyPath]
+            v.advance(by: dt, spring: Self.spring)
+            if abs(v.value - v.target) < 0.3, abs(v.velocity) < 2 { v.settle() } else { moving = true }
+            self[keyPath: keyPath] = v
+        }
+        layout()
+        return moving
+    }
+
+    private func place(_ frame: CGRect, jump: Bool) {
+        x = SpringValue(frame.minX); y = SpringValue(frame.minY)
+        w = SpringValue(frame.width); h = SpringValue(frame.height)
+        clock?.stop()
+        layout()
+    }
+
+    private func layout() {
+        let window = CGRect(x: x.value, y: y.value, width: w.value, height: h.value)
+        let m = Self.margin + CGFloat(config.gap)
+        let outer = window.insetBy(dx: -m, dy: -m)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        panel.setFrame(outer, display: false)
+        chrome.frame = CGRect(origin: .zero, size: outer.size)
+        let ring = CGRect(origin: .zero, size: outer.size).insetBy(dx: Self.margin, dy: Self.margin)
+        chrome.fit(ring: ring, radius: CGFloat(config.radius + config.gap))
+        CATransaction.commit()
+    }
+}
+
+/// What a theme draws round the focused window.
+class FocusChrome: NSView {
+    let config: WindowBorderConfig
+    init(config: WindowBorderConfig) {
+        self.config = config
+        super.init(frame: .zero)
+        wantsLayer = true
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    /// Lay out round `ring` (the line's rectangle, in this view) with corners
+    /// of `radius`. Called every frame the border moves.
+    func fit(ring: CGRect, radius: CGFloat) {}
+    /// Focus has just landed on a new window.
+    func arrived() {}
+
+    var glow: Float { Float(config.glow) }
+    var width: CGFloat { CGFloat(config.width) }
+
+    static func outline(_ ring: CGRect, _ radius: CGFloat) -> CGPath {
+        let r = min(radius, min(ring.width, ring.height) / 2)
+        return CGPath(roundedRect: ring, cornerWidth: r, cornerHeight: r, transform: nil)
+    }
+}
+
+enum FocusChromes {
+    static func make(for theme: Theme, config: WindowBorderConfig) -> FocusChrome {
+        if Arcane.isArcane(theme) { return ArcaneFocusChrome(config: config) }
+        if Eclipse.isEclipse(theme) { return EclipseFocusChrome(config: config) }
+        return PlainFocusChrome(config: config, theme: theme)
+    }
+}
+
+/// Any other theme: its accent running into its highlight, glowing.
+final class PlainFocusChrome: FocusChrome {
+    private let halo = CAShapeLayer()
+    private let line = CAGradientLayer()
+    private let lineMask = CAShapeLayer()
+
+    init(config: WindowBorderConfig, theme: Theme) {
+        super.init(config: config)
+        let accent = theme.accent?.nsColor ?? .controlAccentColor
+        let highlight = theme.highlight?.nsColor ?? accent
+        halo.fillColor = nil
+        halo.strokeColor = accent.withAlphaComponent(0.5).cgColor
+        halo.shadowColor = accent.cgColor
+        halo.shadowRadius = 10
+        halo.shadowOpacity = 0.9 * min(glow, 1)
+        halo.shadowOffset = .zero
+        layer?.addSublayer(halo)
+        line.colors = [accent.cgColor, highlight.cgColor]
+        line.startPoint = CGPoint(x: 0, y: 1)
+        line.endPoint = CGPoint(x: 1, y: 0)
+        lineMask.fillColor = nil
+        lineMask.strokeColor = NSColor.black.cgColor
+        line.mask = lineMask
+        layer?.addSublayer(line)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func fit(ring: CGRect, radius: CGFloat) {
+        let path = Self.outline(ring, radius)
+        halo.frame = bounds
+        halo.path = path
+        halo.lineWidth = width
+        halo.bakeGlow(shape: path, width: width)
+        line.frame = bounds
+        lineMask.frame = bounds
+        lineMask.path = path
+        lineMask.lineWidth = width
+    }
+}
+
+// MARK: - Arcane
+
+/// Arcane: a violet line running into rose, breathing; a heptagram turning at
+/// each corner, the two diagonals against each other; motes rising off the
+/// window's foot; a spark running round now and then. Focus landing on a
+/// window throws sparks off its outline and flares the line.
+final class ArcaneFocusChrome: FocusChrome {
+    private let halo = CAShapeLayer()
+    private let line = CAGradientLayer()
+    private let lineMask = CAShapeLayer()
+    private let runner = CAShapeLayer()
+    private var sigils: [CAShapeLayer] = []
+    private let motes = CAEmitterLayer()
+    private let burst = CAEmitterLayer()
+    private var running: Recurring?
+
+    override init(config: WindowBorderConfig) {
+        super.init(config: config)
+        halo.fillColor = nil
+        halo.strokeColor = Arcane.violet.withAlphaComponent(0.6).cgColor
+        halo.shadowColor = Arcane.violet.cgColor
+        halo.shadowRadius = 9 + 7 * CGFloat(glow)
+        halo.shadowOpacity = min(1, glow)
+        halo.shadowOffset = .zero
+        halo.add(breathing(from: 0.5, period: 2.6), forKey: "breathe")
+        layer?.addSublayer(halo)
+
+        line.colors = [Arcane.violet.cgColor, Arcane.rose.cgColor, Arcane.violet.cgColor]
+        line.locations = [0, 0.5, 1]
+        line.startPoint = CGPoint(x: 0, y: 1)
+        line.endPoint = CGPoint(x: 1, y: 0)
+        lineMask.fillColor = nil
+        lineMask.strokeColor = NSColor.black.cgColor
+        line.mask = lineMask
+        // the colours drift round the outline
+        let drift = CABasicAnimation(keyPath: "locations")
+        drift.fromValue = [0, 0.5, 1]
+        drift.toValue = [0, 0.15, 1]
+        drift.duration = 5
+        drift.autoreverses = true
+        drift.repeatCount = .infinity
+        drift.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        line.add(drift, forKey: "drift")
+        layer?.addSublayer(line)
+
+        motes.emitterShape = .line
+        motes.renderMode = .additive
+        motes.emitterCells = Arcane.cells(rate: 1.4, velocity: 18, lifetime: 3.4, scale: 0.22)
+        layer?.addSublayer(motes)
+
+        for index in 0..<4 {
+            let sigil = CAShapeLayer()
+            sigil.fillColor = nil
+            sigil.strokeColor = (index % 2 == 0 ? Arcane.rose : Arcane.violet).withAlphaComponent(0.9).cgColor
+            sigil.lineWidth = 0.9
+            sigil.shadowColor = Arcane.violet.cgColor
+            sigil.shadowRadius = 5
+            sigil.shadowOpacity = min(1, glow)
+            sigil.shadowOffset = .zero
+            sigil.path = Self.heptagram(radius: 8)
+            sigil.bounds = CGRect(x: -10, y: -10, width: 20, height: 20)
+            sigil.bakeGlow(shape: sigil.path, width: 0.9)
+            let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+            turn.fromValue = 0
+            turn.toValue = (index == 0 || index == 3 ? 1 : -1) * CGFloat.pi * 2
+            turn.duration = 14
+            turn.repeatCount = .infinity
+            sigil.add(turn, forKey: "turn")
+            sigils.append(sigil)
+            layer?.addSublayer(sigil)
+        }
+
+        runner.fillColor = nil
+        runner.strokeColor = NSColor.white.cgColor
+        runner.lineCap = .round
+        runner.shadowColor = Arcane.spark.cgColor
+        runner.shadowRadius = 8
+        runner.shadowOpacity = 1
+        runner.shadowOffset = .zero
+        runner.strokeStart = 0
+        runner.strokeEnd = 0
+        runner.opacity = 0
+        layer?.addSublayer(runner)
+
+        burst.emitterShape = .rectangle
+        burst.emitterMode = .outline
+        burst.renderMode = .additive
+        burst.birthRate = 0
+        let cells = Arcane.cells(rate: 26, velocity: 55, lifetime: 0.9, scale: 0.3)
+        for cell in cells { cell.emissionRange = .pi * 2; cell.yAcceleration = 20 }
+        burst.emitterCells = cells
+        layer?.addSublayer(burst)
+
+        running = Recurring(every: 6, after: 2) { [weak self] in self?.run() }
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// A star of seven points, each joined to the third along.
+    static func heptagram(radius: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        var index = 0
+        for step in 0...7 {
+            let angle = CGFloat(index) / 7 * 2 * .pi + .pi / 2
+            let point = CGPoint(x: cos(angle) * radius, y: sin(angle) * radius)
+            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            index = (index + 3) % 7
+        }
+        path.closeSubpath()
+        path.addEllipse(in: CGRect(x: -radius * 1.15, y: -radius * 1.15, width: radius * 2.3, height: radius * 2.3))
+        return path
+    }
+
+    override func fit(ring: CGRect, radius: CGFloat) {
+        let path = Self.outline(ring, radius)
+        halo.frame = bounds
+        halo.path = path
+        halo.lineWidth = width
+        halo.bakeGlow(shape: path, width: width)
+        line.frame = bounds
+        lineMask.frame = bounds
+        lineMask.path = path
+        lineMask.lineWidth = width
+        runner.frame = bounds
+        runner.path = path
+        runner.lineWidth = width + 1.2
+        runner.bakeGlow(shape: path, width: width)
+        // the sigils sit on the corners' curves
+        let inset = min(radius, min(ring.width, ring.height) / 2) * 0.29
+        let corners = [CGPoint(x: ring.minX + inset, y: ring.maxY - inset), CGPoint(x: ring.maxX - inset, y: ring.maxY - inset),
+                       CGPoint(x: ring.minX + inset, y: ring.minY + inset), CGPoint(x: ring.maxX - inset, y: ring.minY + inset)]
+        for (sigil, corner) in zip(sigils, corners) { sigil.position = corner }
+        motes.frame = bounds
+        motes.emitterPosition = CGPoint(x: ring.midX, y: ring.minY)
+        motes.emitterSize = CGSize(width: ring.width * 0.9, height: 1)
+        burst.frame = bounds
+        burst.emitterPosition = CGPoint(x: ring.midX, y: ring.midY)
+        burst.emitterSize = ring.size
+    }
+
+    override func arrived() {
+        Arcane.burst(burst, strength: 1, for: 0.22)
+        let flare = CAKeyframeAnimation(keyPath: "shadowRadius")
+        flare.values = [halo.shadowRadius * 2.2, halo.shadowRadius]
+        flare.duration = 0.6
+        halo.add(flare, forKey: "flare")
+        run()
+    }
+
+    /// A spark racing once round the outline.
+    private func run() {
+        let length: CGFloat = 0.06
+        let start = CAKeyframeAnimation(keyPath: "strokeStart")
+        start.values = [0, 1 - length]
+        let end = CAKeyframeAnimation(keyPath: "strokeEnd")
+        end.values = [length, 1]
+        let show = CAKeyframeAnimation(keyPath: "opacity")
+        show.values = [0, 1, 1, 0]
+        show.keyTimes = [0, 0.08, 0.85, 1]
+        let group = CAAnimationGroup()
+        group.animations = [start, end, show]
+        group.duration = 1.4
+        group.timingFunction = CAMediaTimingFunction(controlPoints: 0.45, 0, 0.3, 1)
+        runner.add(group, forKey: "run")
+    }
+}
+
+// MARK: - Eclipse
+
+/// Eclipse: the slates' moonlit hairline, warming from silver at the top
+/// leading corner to gold at the far one, with a gold glow; a small eclipse
+/// sitting on the top leading corner, its corona turning; a bead of sunlight
+/// racing round now and then, a star catching the light on the edge, and
+/// every so often the corona swells and the diamond ring flashes. Focus
+/// landing on a window sends the bead round at once.
+final class EclipseFocusChrome: FocusChrome {
+    private let halo = CAShapeLayer()
+    private let line = CAGradientLayer()
+    private let lineMask = CAShapeLayer()
+    private let bead = CAShapeLayer()
+    private let sun = CALayer()
+    private let corona = CALayer()
+    private let moon = CAShapeLayer()
+    private let limb = CAShapeLayer()
+    private let diamond = CALayer()
+    private let glint = CALayer()
+    private var ring: CGRect = .zero
+    private var radius: CGFloat = 0
+    private var timers: [Recurring] = []
+    /// The eclipse's size.
+    private static let moonRadius: CGFloat = 7
+
+    override init(config: WindowBorderConfig) {
+        super.init(config: config)
+        halo.fillColor = nil
+        halo.strokeColor = Eclipse.silver.withAlphaComponent(0.4).cgColor
+        halo.shadowColor = Eclipse.gold.cgColor
+        halo.shadowRadius = 8 + 7 * CGFloat(glow)
+        halo.shadowOpacity = min(1, 0.85 * glow)
+        halo.shadowOffset = .zero
+        halo.add(breathing(from: 0.65, period: 4), forKey: "breathe")
+        layer?.addSublayer(halo)
+
+        line.colors = [Eclipse.silver.cgColor, Eclipse.silver.withAlphaComponent(0.8).cgColor, Eclipse.gold.cgColor]
+        line.locations = [0, 0.45, 1]
+        line.startPoint = CGPoint(x: 0, y: 1)
+        line.endPoint = CGPoint(x: 1, y: 0)
+        lineMask.fillColor = nil
+        lineMask.strokeColor = NSColor.black.cgColor
+        line.mask = lineMask
+        layer?.addSublayer(line)
+
+        bead.fillColor = nil
+        bead.strokeColor = NSColor(red: 1, green: 0.95, blue: 0.8, alpha: 1).cgColor
+        bead.lineCap = .round
+        bead.shadowColor = Eclipse.gold.cgColor
+        bead.shadowRadius = 9
+        bead.shadowOpacity = 1
+        bead.shadowOffset = .zero
+        bead.strokeStart = 0
+        bead.strokeEnd = 0
+        bead.opacity = 0
+        layer?.addSublayer(bead)
+
+        // the eclipse on the corner: the corona, the moon, the sun's thin limb
+        let r = Self.moonRadius
+        let side = r * 1.04 / Eclipse.coronaRing
+        sun.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+        corona.contents = Eclipse.coronaImage
+        corona.frame = sun.bounds
+        corona.opacity = 0.9
+        let turn = CABasicAnimation(keyPath: "transform.rotation")
+        turn.fromValue = 0
+        turn.toValue = CGFloat.pi * 2
+        turn.duration = 90
+        turn.repeatCount = .infinity
+        corona.add(turn, forKey: "turn")
+        sun.addSublayer(corona)
+        let centre = CGPoint(x: side / 2, y: side / 2)
+        limb.path = CGPath(ellipseIn: CGRect(x: centre.x - r, y: centre.y - r, width: r * 2, height: r * 2), transform: nil)
+        limb.fillColor = NSColor(red: 1, green: 0.93, blue: 0.75, alpha: 1).cgColor
+        limb.shadowColor = Eclipse.gold.cgColor
+        limb.shadowRadius = 4
+        limb.shadowOpacity = 1
+        limb.shadowOffset = .zero
+        sun.addSublayer(limb)
+        // the moon a little off the sun's centre, leaving a crescent lit
+        moon.path = CGPath(ellipseIn: CGRect(x: centre.x - r * 0.97 - 1.4, y: centre.y - r * 0.97 + 1.2,
+                                             width: r * 1.94, height: r * 1.94), transform: nil)
+        moon.fillColor = Eclipse.night.cgColor
+        sun.addSublayer(moon)
+        layer?.addSublayer(sun)
+
+        diamond.contents = Arcane.twinkle
+        diamond.bounds = CGRect(x: 0, y: 0, width: 40, height: 40)
+        diamond.opacity = 0
+        layer?.addSublayer(diamond)
+        glint.contents = Arcane.twinkle
+        glint.bounds = CGRect(x: 0, y: 0, width: 16, height: 16)
+        glint.opacity = 0
+        layer?.addSublayer(glint)
+
+        timers = [
+            Recurring(every: 7, after: 2.5) { [weak self] in self?.runBead() },
+            Recurring(every: 4.5, after: 1.2) { [weak self] in self?.twinkle() },
+            Recurring(every: 12, after: 6) { [weak self] in self?.flare() },
+        ]
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func fit(ring: CGRect, radius: CGFloat) {
+        self.ring = ring
+        self.radius = radius
+        let path = Self.outline(ring, radius)
+        halo.frame = bounds
+        halo.path = path
+        halo.lineWidth = width
+        halo.bakeGlow(shape: path, width: width)
+        line.frame = bounds
+        lineMask.frame = bounds
+        lineMask.path = path
+        lineMask.lineWidth = width
+        bead.frame = bounds
+        bead.path = path
+        bead.lineWidth = width + 1.4
+        bead.bakeGlow(shape: path, width: width)
+        // on the top leading corner's curve
+        let inset = min(radius, min(ring.width, ring.height) / 2) * 0.29
+        sun.position = CGPoint(x: ring.minX + inset, y: ring.maxY - inset)
+    }
+
+    override func arrived() {
+        runBead()
+        swell(by: 1.25, over: 0.9)
+    }
+
+    private func runBead() {
+        let length: CGFloat = 0.08
+        let start = CAKeyframeAnimation(keyPath: "strokeStart")
+        start.values = [0, 1 - length]
+        let end = CAKeyframeAnimation(keyPath: "strokeEnd")
+        end.values = [length, 1]
+        let show = CAKeyframeAnimation(keyPath: "opacity")
+        show.values = [0, 1, 1, 0]
+        show.keyTimes = [0, 0.08, 0.85, 1]
+        let group = CAAnimationGroup()
+        group.animations = [start, end, show]
+        group.duration = 1.6
+        group.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.3, 1)
+        bead.add(group, forKey: "bead")
+    }
+
+    private func swell(by scale: CGFloat, over duration: Double) {
+        let grow = CAKeyframeAnimation(keyPath: "transform.scale")
+        grow.values = [1, scale, 1]
+        grow.keyTimes = [0, 0.3, 1]
+        grow.duration = duration
+        grow.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        sun.add(grow, forKey: "swell")
+    }
+
+    /// A star catching the light somewhere along the top or bottom edge.
+    private func twinkle() {
+        guard ring.width > 60 else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        glint.position = CGPoint(x: ring.minX + ring.width * CGFloat.random(in: 0.2...0.9),
+                                 y: Bool.random() ? ring.maxY : ring.minY)
+        CATransaction.commit()
+        let flash = CAKeyframeAnimation(keyPath: "opacity")
+        flash.values = [0, 1, 0.3, 0.9, 0]
+        flash.keyTimes = [0, 0.2, 0.45, 0.6, 1]
+        flash.duration = 0.9
+        glint.add(flash, forKey: "twinkle")
+    }
+
+    /// The corona swells and the diamond ring flashes on the sun's edge.
+    private func flare() {
+        swell(by: 1.18, over: 1.6)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        diamond.position = CGPoint(x: sun.position.x + Self.moonRadius * 0.7, y: sun.position.y - Self.moonRadius * 0.7)
+        CATransaction.commit()
+        let flash = CAKeyframeAnimation(keyPath: "opacity")
+        flash.values = [0, 1, 0.4, 0]
+        flash.keyTimes = [0, 0.18, 0.5, 1]
+        let grow = CAKeyframeAnimation(keyPath: "transform.scale")
+        grow.values = [0.3, 1.2, 0.8]
+        let turn = CABasicAnimation(keyPath: "transform.rotation")
+        turn.fromValue = 0
+        turn.toValue = CGFloat.pi / 4
+        let burst = CAAnimationGroup()
+        burst.animations = [flash, grow, turn]
+        burst.duration = 1.1
+        burst.beginTime = CACurrentMediaTime() + 0.25
+        burst.fillMode = .backwards
+        diamond.add(burst, forKey: "diamond")
+    }
+}

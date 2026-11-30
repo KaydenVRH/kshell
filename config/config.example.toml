@@ -415,3 +415,12 @@ enabled = true
 location = ""                          # empty: found by your network address
 repos    = ["~/Developer", "~/Projects", "~/.config"] # searched two levels down for git repos
 # devices_url = "http://127.0.0.1:8765/devices"  # a companion app reporting phone/watch batteries
+
+# A border round the focused window, in the theme's look; it glides after focus.
+# On, it replaces JankyBorders (kshell stops it).
+[window_border]
+enabled = false
+gap     = 4      # how far outside the window the line runs
+radius  = 12     # the window's corner radius
+width   = 1.5
+glow    = 1      # 0…2

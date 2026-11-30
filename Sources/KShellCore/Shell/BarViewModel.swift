@@ -60,7 +60,12 @@ public final class BarViewModel: ObservableObject {
     /// frame is off and the panel draws its own surface.
     public func panelStyle(for edge: OverlayEdge) -> PanelStyle? {
         guard let panelSurface else { return nil }
-        return PanelStyle(
+        return panelStyle(for: edge, surface: panelSurface)
+    }
+
+    /// The theme's outline on `surface`'s corners, frame or no frame.
+    public func panelStyle(for edge: OverlayEdge, surface panelSurface: PanelSurfaceSettings) -> PanelStyle {
+        PanelStyle(
             radius: panelSurface.radius,
             filletRadius: panelSurface.filletRadius,
             // a floating panel isn't fastened to the frame

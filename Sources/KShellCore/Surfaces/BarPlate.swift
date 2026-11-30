@@ -16,8 +16,15 @@ enum BarPlate {
 
     /// The outline for a bar on `edge`, or nil when the bar is a plain strip.
     static func style(_ viewModel: BarViewModel, edge: BarEdge) -> PanelStyle? {
-        guard viewModel.appearance.panelShape,
-              var style = viewModel.panelStyle(for: edge == .top ? .top : .bottom) else { return nil }
+        guard viewModel.appearance.panelShape else { return nil }
+        let side: OverlayEdge = edge == .top ? .top : .bottom
+        // Without the frame there is nothing to hang from: the plate floats.
+        var style = viewModel.panelStyle(for: side) ?? {
+            var floating = viewModel.panelStyle(for: side, surface: PanelSurfaceSettings(radius: 14))
+            floating.attachment = .none
+            floating.filletRadius = 0
+            return floating
+        }()
         // fillets no wider than the gap they curve across
         style.filletRadius = min(style.filletRadius, gap)
         return style

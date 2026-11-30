@@ -390,6 +390,8 @@ public final class ShellController {
     /// Build the visualiser strips for whichever displays the config asks for.
     /// Panels are updated in place when the screen set is unchanged, so a theme
     /// change re-colours the bars without the window blinking.
+    private var focusBorder: FocusBorder?
+
     private func rebuildVisualisers() {
         let config = loader.config.visualiser
         let player = MusicPlayer.shared
@@ -460,6 +462,15 @@ public final class ShellController {
         makeThemeLauncher()
         rebuildBars()
         rebuildVisualisers()
+    }
+
+    /// The border round the focused window, rebuilt in the theme's look.
+    private func rebuildFocusBorder() {
+        focusBorder?.stop()
+        focusBorder = nil
+        let config = loader.config.windowBorder
+        guard config.enabled else { return }
+        focusBorder = FocusBorder(config: config, theme: viewModel.theme)
     }
 
     /// Print what the shell thinks its own windows are doing.
@@ -691,6 +702,7 @@ public final class ShellController {
     }
 
     private func rebuildBars() {
+        defer { rebuildFocusBorder() }
         for bar in bars { bar.dismiss() }
         for border in borders { border.orderOut(nil) }
         for hud in hudFrames { hud.orderOut(nil) }

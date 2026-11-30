@@ -14,7 +14,7 @@ public struct BarConfig {
     public var cornerRadius: Double = 0
     /// `shape = "panel"`: the bar cut in the theme's panel outline, as a plate
     /// hanging from the frame (or floating in it, for a theme whose menus
-    /// float) rather than a strip across it. Needs the frame.
+    /// float, or with the frame off) rather than a strip across it.
     public var panelShape = false
     public var paddingX: Double = 10
     public var background: RGBA = RGBA(hex: "#00000066")!
@@ -157,6 +157,22 @@ public struct ThemeLauncherConfig {
 /// The thin rounded line drawn just inside the screen edges — the bar's glass
 /// carried around the screen, in the same style as the media centre's surface.
 /// It only spans the sides the bar doesn't cover, so it never crosses the bar.
+/// `[window_border]`: a border that follows the focused window, in the theme's
+/// look (see `FocusBorder`). Replaces JankyBorders, which it stops.
+public struct WindowBorderConfig {
+    public var enabled = false
+    /// How far outside the window the line runs, in points.
+    public var gap: Double = 4
+    /// The line's corner radius, before the gap is added: the window's own.
+    public var radius: Double = 12
+    /// How thick the line is.
+    public var width: Double = 1.5
+    /// How much glow, 0…2.
+    public var glow: Double = 1
+
+    public init() {}
+}
+
 public struct BorderConfig {
     public var enabled: Bool = true
     /// Distance from the screen's edge to the line's outer edge. Set this to the
@@ -335,6 +351,8 @@ public struct ShellConfig {
     public var media: MediaConfig
     /// The line drawn inside the screen edges.
     public var border: BorderConfig
+    /// The border round the focused window.
+    public var windowBorder = WindowBorderConfig()
     /// The music panel.
     public var music: MusicConfig
     /// The desktop audio visualiser.
@@ -521,6 +539,14 @@ public struct ShellConfig {
             if let v = table.string("color"), let parsed = RGBA.parse(v) { border.color = parsed }
             if let v = table.bool("blur") { border.blur = v }
         }
+        var windowBorder = WindowBorderConfig()
+        if let table = root.table("window_border") {
+            if let v = table.bool("enabled") { windowBorder.enabled = v }
+            if let v = table.number("gap") { windowBorder.gap = max(0, v) }
+            if let v = table.number("radius") { windowBorder.radius = max(0, v) }
+            if let v = table.number("width") { windowBorder.width = min(max(v, 0.5), 8) }
+            if let v = table.number("glow") { windowBorder.glow = min(max(v, 0), 2) }
+        }
         var bluetooth = BluetoothConfig()
         if let table = root.table("bluetooth") {
             if let v = table.bool("enabled") { bluetooth.enabled = v }
@@ -542,7 +568,7 @@ public struct ShellConfig {
             if let v = table.bool("slant") { workspaces.slant = v }
             if let v = table.number("glass_blur") { workspaces.glassBlur = max(0, v) }
         }
-        return ShellConfig(
+        var config = ShellConfig(
             bar: bar,
             theme: theme,
             left: parseWidgets(barTable?.array("left")),
@@ -560,6 +586,8 @@ public struct ShellConfig {
             dashboard: dashboard,
             workspaces: workspaces
         )
+        config.windowBorder = windowBorder
+        return config
     }
 
     private static func parseWidgets(_ array: TOMLArray?) -> [WidgetSpec] {

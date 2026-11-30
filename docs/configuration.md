@@ -152,6 +152,29 @@ blur      = true
 It lives in the window manager's outer gaps, so give AeroSpace's
 `gaps.outer` room for it.
 
+## `[window_border]` — a border round the focused window
+
+```toml
+[window_border]
+enabled = false   # on: kshell draws it, and stops JankyBorders
+gap     = 4       # how far outside the window the line runs
+radius  = 12      # the window's corner radius
+width   = 1.5
+glow    = 1       # 0…2
+```
+
+A line round whichever window has focus, in the theme's look. It glides after
+focus on a spring when focus moves to another window, and stretches with a
+window as the tiling changes. Arcane's is a violet line running into rose with a
+heptagram turning at each corner, motes rising off the window's foot and sparks
+thrown off it as focus lands; Eclipse's is the slates' moonlit hairline warming
+to gold, with a small eclipse on the top corner, a bead of sunlight racing round
+and the diamond ring flashing now and then. Other themes get their accent
+running into their highlight. It's hidden during workspace switches and for
+full-screen windows, and needs no extra permission. It pairs well with the
+frame off (`[border] enabled = false`): the bar, cut as a panel, then floats
+at the top of the screen.
+
 ## `[workspaces]` — animated switches
 
 ```toml

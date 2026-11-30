@@ -117,6 +117,7 @@ public final class WorkspaceTransition {
             return
         }
         busy = true
+        EventBus.post("workspace_transition", payload: "begin")
         generation += 1
         let generation = generation
         // Every way out of the switch below ends here, on the main queue.
@@ -274,6 +275,7 @@ public final class WorkspaceTransition {
     /// the switching queue.
     private func finishedSwitch() {
         busy = false
+        if waiting == nil { EventBus.post("workspace_transition", payload: "end") }
         guard let (command, plan) = waiting else { return }
         waiting = nil
         perform(command, plan: plan)
