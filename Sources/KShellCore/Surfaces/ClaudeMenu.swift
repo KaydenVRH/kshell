@@ -9,7 +9,8 @@ import SwiftUI
 /// shell runs, so the menu opening and closing never starts anything new. Its
 /// session id is saved, so after a restart the same conversation is resumed
 /// (`--resume`) and its history read back from Claude Code's own transcript.
-/// ⌃N starts a fresh conversation, on purpose.
+/// ⌃N starts a fresh conversation, on purpose, and ⌃O switches to another
+/// one filed with Claude Code — from here or from a terminal.
 ///
 /// Beside the messages, the process takes control requests (the protocol the
 /// Agent SDK speaks): stopping a turn without ending the process, the model,
@@ -43,6 +44,17 @@ final class ClaudeSession: ObservableObject {
         var showCard = false
     }
 
+    /// A conversation filed with Claude Code, to switch to.
+    struct Past: Identifiable, Equatable {
+        let id: String
+        /// Its title — the one given it, or the one Claude Code made up, or
+        /// failing both, the first thing said.
+        var title: String
+        /// The last thing said, to tell apart conversations that began alike.
+        var last: String
+        var modified: Date
+    }
+
     /// Percentages: the context window, and the five-hour and weekly limits.
     struct Usage: Equatable {
         var context: Int?
@@ -72,6 +84,8 @@ final class ClaudeSession: ObservableObject {
     @Published private(set) var remote = Remote()
     @Published private(set) var mode: String
     @Published private(set) var usage = Usage()
+    /// The conversations to switch to, newest first.
+    @Published private(set) var past: [Past] = []
 
     /// Where the conversation runs, and so which project's sessions it is
     /// filed with.
@@ -148,18 +162,109 @@ final class ClaudeSession: ObservableObject {
     /// Put this conversation away and start a new one. Remote Control, if
     /// it's on, comes back on for the new one.
     func startOver() {
+        open(UUID().uuidString.lowercased())
+    }
+
+    /// Put this conversation away and carry on another. A turn in progress
+    /// stops; Remote Control, if it's on, moves to the other conversation.
+    func switchTo(_ id: String) {
+        guard id != sessionID else { return }
+        open(id)
+        loadHistory()
+    }
+
+    private func open(_ id: String) {
         process?.terminate()
         process = nil
         input = nil
-        sessionID = UUID().uuidString.lowercased()
+        sessionID = id
         try? sessionID.write(to: stateFile, atomically: true, encoding: .utf8)
         saved.bridgeID = nil
         save()
+        remote.url = nil
         entries = []
         streaming = [:]
         usage = Usage()
         finishTurn()
         if saved.remote { ensureRunning() }
+    }
+
+    /// The title of the conversation on now, once it has one.
+    var title: String? { past.first { $0.id == sessionID }?.title }
+
+    /// Look again at the conversations Claude Code has filed for this
+    /// directory. Only the ends of each are read: a long one runs to hundreds
+    /// of megabytes.
+    func refreshPast() {
+        let folder = transcript.deletingLastPathComponent()
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let files = (try? FileManager.default.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+            let found = files.filter { $0.pathExtension == "jsonl" }
+                .compactMap(Self.describe)
+                .sorted { $0.modified > $1.modified }
+            DispatchQueue.main.async { self?.past = found }
+        }
+    }
+
+    private static func describe(_ file: URL) -> Past? {
+        let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+        var named: String?, made: String?, first: String?, last: String?
+        for line in Self.lines(of: file, from: .start, bytes: 256 << 10) where first == nil {
+            guard line.contains(#""type":"user""#), let event = Self.json(line), event["isMeta"] as? Bool != true,
+                  event["isSidechain"] as? Bool != true else { continue }
+            first = Self.said(event["message"])
+        }
+        for line in Self.lines(of: file, from: .end, bytes: 1 << 20) {
+            if line.contains(#""type":"custom-title""#) {
+                named = Self.json(line)?["customTitle"] as? String ?? named
+            } else if line.contains(#""type":"ai-title""#) {
+                made = Self.json(line)?["aiTitle"] as? String ?? made
+            } else if line.contains(#""type":"last-prompt""#) {
+                last = Self.json(line)?["lastPrompt"] as? String ?? last
+            }
+        }
+        // nothing was ever said in it
+        guard let title = named ?? made ?? first ?? last else { return nil }
+        return Past(id: file.deletingPathExtension().lastPathComponent,
+                    title: Self.oneLine(title, 90), last: Self.oneLine(last ?? "", 120), modified: modified)
+    }
+
+    /// What a user message said, if it said anything in words.
+    private static func said(_ message: Any?) -> String? {
+        let content = (message as? [String: Any])?["content"]
+        let text = (content as? String) ?? (content as? [[String: Any]])?
+            .compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }
+            .first
+        guard let text, !text.hasPrefix("<"), !text.isEmpty else { return nil }
+        return text
+    }
+
+    private static func oneLine(_ text: String, _ limit: Int) -> String {
+        let line = text.split(whereSeparator: \.isNewline).first.map(String.init)?
+            .trimmingCharacters(in: .whitespaces) ?? ""
+        return line.count > limit ? String(line.prefix(limit)) + "…" : line
+    }
+
+    private static func json(_ line: Substring) -> [String: Any]? {
+        try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
+    }
+
+    private enum End { case start, end }
+
+    /// The whole lines in the first or last `bytes` of a file.
+    private static func lines(of file: URL, from end: End, bytes: Int) -> [Substring] {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return [] }
+        defer { try? handle.close() }
+        let size = (try? handle.seekToEnd()) ?? 0
+        let offset = end == .end && size > UInt64(bytes) ? size - UInt64(bytes) : 0
+        try? handle.seek(toOffset: offset)
+        guard let data = try? handle.read(upToCount: bytes) else { return [] }
+        var lines = String(decoding: data, as: UTF8.self).split(separator: "\n")
+        // a line cut through by where the read began or stopped
+        if offset > 0, !lines.isEmpty { lines.removeFirst() }
+        if UInt64(data.count) + offset < size, !lines.isEmpty { lines.removeLast() }
+        return lines
     }
 
     // MARK: remote control, model, mode, usage
@@ -511,9 +616,22 @@ final class ClaudeSession: ObservableObject {
     /// The conversation so far, read back from Claude Code's transcript: what
     /// was said, and which tools ran.
     private func loadHistory() {
-        guard let text = try? String(contentsOf: transcript, encoding: .utf8) else { return }
+        let file = transcript, id = sessionID
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let restored = Self.history(in: file)
+            DispatchQueue.main.async {
+                // still the same conversation, and nothing said in it meanwhile
+                guard let self, self.sessionID == id, self.entries.isEmpty else { return }
+                self.entries = restored
+            }
+        }
+    }
+
+    /// The last of a transcript, read back: only its end, enough for the 80
+    /// entries kept.
+    private static func history(in file: URL) -> [Entry] {
         var restored: [Entry] = []
-        for line in text.split(separator: "\n") {
+        for line in lines(of: file, from: .end, bytes: 8 << 20) {
             guard let data = line.data(using: .utf8),
                   let event = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   event["isSidechain"] as? Bool != true, event["isMeta"] as? Bool != true,
@@ -546,7 +664,7 @@ final class ClaudeSession: ObservableObject {
                 break
             }
         }
-        entries = Array(restored.suffix(80))
+        return Array(restored.suffix(80))
     }
 }
 
@@ -568,7 +686,10 @@ final class ClaudeMenu {
         // Up front, not when first opened: with Remote Control on, the
         // conversation must be reachable from the phone from the start.
         let session = ClaudeSession.shared
-        overlay.onShow = { session.refreshUsage() }
+        overlay.onShow = {
+            session.refreshUsage()
+            session.refreshPast()
+        }
     }
 
     func toggle() { overlay.toggle() }
@@ -583,6 +704,13 @@ struct ClaudeMenuView: View {
 
     @State private var draft = ""
     @FocusState private var focused: Bool
+    /// The list of conversations is up in place of this one.
+    @State private var picking = false
+    /// What the list is narrowed to, typed where a message would be.
+    @State private var query = ""
+    @State private var chosen = 0
+    @State private var hovered: String?
+    @Namespace private var highlight
 
     private var bar: BarConfig { viewModel.appearance }
     private var palette: KitPalette { KitPalette(theme: viewModel.theme, bar: bar) }
@@ -594,6 +722,16 @@ struct ClaudeMenuView: View {
                     if session.busy {
                         ProgressView().controlSize(.small).scaleEffect(0.7)
                     }
+                    Button(action: togglePicking) {
+                        Image(systemName: "bubble.left.and.bubble.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(picking ? palette.accent : palette.dim)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill((picking ? palette.accent : palette.dim).opacity(picking ? 0.14 : 0.06)))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Conversations — switch to another (⌃O)")
                     RemotePill(remote: session.remote, palette: palette) {
                         session.remote.on ? session.toggleRemoteCard() : session.toggleRemote()
                     }
@@ -606,10 +744,12 @@ struct ClaudeMenuView: View {
                     .padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
-            transcript
+            if picking { conversations } else { transcript }
             composer
-            KitFooter(hints: [("⏎", "send"), ("⌃C", "stop"), ("⌃N", "new chat"), ("⌃R", "remote"),
-                              ("⌃S", "model"), ("⌃X", "mode"), ("esc", "close")],
+            KitFooter(hints: picking
+                        ? [("↑↓", "choose"), ("⏎", "open"), ("⌃N", "new chat"), ("esc", "back")]
+                        : [("⏎", "send"), ("⌃C", "stop"), ("⌃N", "new chat"), ("⌃O", "chats"), ("⌃R", "remote"),
+                           ("⌃S", "model"), ("⌃X", "mode"), ("esc", "close")],
                       palette: palette) {
                 HStack(spacing: 6) {
                     Button(action: session.cycleMode) {
@@ -626,16 +766,20 @@ struct ClaudeMenuView: View {
                     if let week = session.usage.week {
                         Meter(label: "7d", value: week, palette: palette).help("Weekly limit used")
                     }
-                    Text(session.sessionID.prefix(8))
+                    Text(session.title ?? String(session.sessionID.prefix(8)))
                         .font(.system(size: 9.5, design: .monospaced))
                         .foregroundColor(palette.dim)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: 180, alignment: .leading)
+                        .help(session.sessionID)
                 }
             }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: session.remote)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .modifier(PanelSurface(viewModel: viewModel, edge: .top, fallback: SheetShape(radius: 22)))
-        .onKeyPress(.escape) { onClose(); return .handled }
+        .onKeyPress(.escape) { back(); return .handled }
         .onKeyPress(keys: ["c"]) { press in
             guard press.modifiers.contains(.control) else { return .ignored }
             session.interrupt()
@@ -644,6 +788,12 @@ struct ClaudeMenuView: View {
         .onKeyPress(keys: ["n"]) { press in
             guard press.modifiers.contains(.control) else { return .ignored }
             session.startOver()
+            picking = false
+            return .handled
+        }
+        .onKeyPress(keys: ["o"]) { press in
+            guard press.modifiers.contains(.control) else { return .ignored }
+            togglePicking()
             return .handled
         }
         .onKeyPress(keys: ["r", "s", "x"]) { press in
@@ -655,7 +805,7 @@ struct ClaudeMenuView: View {
             }
             return .handled
         }
-        .onExitCommand { onClose() }
+        .onExitCommand { back() }
         .onAppear { refocus() }
         .onPanelKey { refocus() }
     }
@@ -663,6 +813,21 @@ struct ClaudeMenuView: View {
     private var subtitle: String {
         let model = session.model.map { $0.replacingOccurrences(of: "claude-", with: "") }
         return [session.status, model].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// Esc: out of the list of conversations, or else away.
+    private func back() {
+        if picking { picking = false } else { onClose() }
+    }
+
+    private func togglePicking() {
+        picking.toggle()
+        if picking {
+            query = ""
+            chosen = 0
+            session.refreshPast()
+        }
+        refocus()
     }
 
     static func modeName(_ mode: String) -> String {
@@ -724,7 +889,7 @@ struct ClaudeMenuView: View {
                         .stroke(palette.accent.opacity(0.4), lineWidth: 1))
             }
         case .assistant:
-            ClaudeReply(text: entry.text, palette: palette, font: bar.fontFamily)
+            MarkdownView(text: entry.text, palette: palette, font: bar.fontFamily)
                 .frame(maxWidth: .infinity, alignment: .leading)
         case .tool:
             HStack(spacing: 8) {
@@ -755,30 +920,132 @@ struct ClaudeMenuView: View {
         }
     }
 
+    // MARK: the other conversations
+
+    private var matches: [ClaudeSession.Past] {
+        let words = query.lowercased().split(separator: " ")
+        guard !words.isEmpty else { return session.past }
+        return session.past.filter { past in
+            let haystack = (past.title + " " + past.last).lowercased()
+            return words.allSatisfy { haystack.contains($0) }
+        }
+    }
+
+    private var conversations: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: 6) {
+                    if matches.isEmpty {
+                        KitEmpty(icon: "bubble.left.and.bubble.right",
+                                 title: session.past.isEmpty ? "No conversations yet" : "Nothing matches",
+                                 detail: session.past.isEmpty ? "What you say here is kept, and shows up in this list."
+                                                              : "Try fewer words.",
+                                 palette: palette)
+                            .frame(height: 300)
+                    }
+                    ForEach(Array(matches.enumerated()), id: \.element.id) { index, past in
+                        conversation(past, selected: index == chosen)
+                            .id(past.id)
+                            .onTapGesture { open(past) }
+                            .onHover { hovered = $0 ? past.id : (hovered == past.id ? nil : hovered) }
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+            }
+            .onChange(of: chosen) { _, index in
+                guard matches.indices.contains(index) else { return }
+                withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(matches[index].id) }
+            }
+        }
+        .onChange(of: query) { _, _ in chosen = 0 }
+    }
+
+    private func conversation(_ past: ClaudeSession.Past, selected: Bool) -> some View {
+        let current = past.id == session.sessionID
+        return HStack(alignment: .center, spacing: 10) {
+            Image(systemName: current ? "sparkle" : "bubble.left")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(current ? palette.accent : palette.dim)
+                .frame(width: 16)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(past.title)
+                    .font(.custom(bar.fontFamily, size: 13).weight(.medium))
+                    .foregroundColor(palette.foreground)
+                    .lineLimit(1)
+                if !past.last.isEmpty, past.last != past.title {
+                    Text(past.last)
+                        .font(.custom(bar.fontFamily, size: 11))
+                        .foregroundColor(palette.dim)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(Self.when(past.modified))
+                    .font(.system(size: 9.5, design: .monospaced))
+                    .foregroundColor(palette.dim)
+                if current {
+                    Text("open")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .foregroundColor(palette.accent)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .kitCard(selected: selected, hovered: hovered == past.id, palette: palette, highlight: highlight, radius: 12)
+    }
+
+    private static func when(_ date: Date) -> String {
+        Date().timeIntervalSince(date) < 60 ? "just now"
+            : RelativeDateTimeFormatter().localizedString(for: date, relativeTo: Date())
+    }
+
+    private func open(_ past: ClaudeSession.Past) {
+        session.switchTo(past.id)
+        picking = false
+        refocus()
+    }
+
+    private func move(_ step: Int) -> KeyPress.Result {
+        guard picking, !matches.isEmpty else { return .ignored }
+        chosen = min(max(chosen + step, 0), matches.count - 1)
+        return .handled
+    }
+
     // MARK: the composer
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            TextField(session.busy ? "Claude is working — ⌃C to stop" : "Ask Claude…", text: $draft, axis: .vertical)
+            TextField(picking ? "Find a conversation…" : session.busy ? "Claude is working — ⌃C to stop" : "Ask Claude…",
+                      text: picking ? $query : $draft, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.custom(bar.fontFamily, size: 13.5))
                 .foregroundColor(palette.foreground)
                 .lineLimit(1...8)
                 .focused($focused)
                 .onKeyPress(.return, phases: .down) { press in
+                    if picking {
+                        if matches.indices.contains(chosen) { open(matches[chosen]) }
+                        return .handled
+                    }
                     if press.modifiers.contains(.shift) || press.modifiers.contains(.option) { return .ignored }
                     submit()
                     return .handled
                 }
+                .onKeyPress(.upArrow, phases: .held) { _ in move(-1) }
+                .onKeyPress(.downArrow, phases: .held) { _ in move(1) }
             Button(action: submit) {
-                Image(systemName: "arrow.up")
+                Image(systemName: picking ? "magnifyingglass" : "arrow.up")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(.black.opacity(0.8))
                     .frame(width: 28, height: 28)
                     .background(Circle().fill(draft.isEmpty || session.busy ? palette.dim.opacity(0.5) : palette.accent))
             }
             .buttonStyle(.plain)
-            .disabled(draft.isEmpty || session.busy)
+            .disabled(picking || draft.isEmpty || session.busy)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
@@ -790,7 +1057,7 @@ struct ClaudeMenuView: View {
     }
 
     private func submit() {
-        guard !session.busy else { return }
+        guard !picking, !session.busy else { return }
         let text = draft
         draft = ""
         session.send(text)
@@ -937,56 +1204,5 @@ private struct Meter: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
         .background(Capsule().fill(colour.opacity(0.1)))
-    }
-}
-
-/// A reply: prose with its inline markdown, and fenced code as blocks.
-private struct ClaudeReply: View {
-    let text: String
-    let palette: KitPalette
-    let font: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
-                if part.code {
-                    Text(part.text)
-                        .font(.system(size: 11.5, design: .monospaced))
-                        .foregroundColor(palette.foreground.opacity(0.92))
-                        .textSelection(.enabled)
-                        .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(Color.black.opacity(0.3)))
-                } else {
-                    Text(markdown(part.text))
-                        .font(.custom(font, size: 13))
-                        .foregroundColor(palette.foreground)
-                        .tint(palette.accent)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-    }
-
-    /// Prose and code, split on the fences.
-    private var parts: [(text: String, code: Bool)] {
-        let pieces = text.components(separatedBy: "```")
-        return pieces.enumerated().compactMap { index, piece in
-            var piece = piece
-            let code = index % 2 == 1
-            if code, let newline = piece.firstIndex(of: "\n") {
-                // the fence's language tag
-                piece = String(piece[piece.index(after: newline)...])
-            }
-            let trimmed = piece.trimmingCharacters(in: .newlines)
-            return trimmed.isEmpty ? nil : (trimmed, code)
-        }
-    }
-
-    private func markdown(_ text: String) -> AttributedString {
-        (try? AttributedString(markdown: text,
-                               options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
     }
 }

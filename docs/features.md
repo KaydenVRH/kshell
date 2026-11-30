@@ -87,8 +87,15 @@ kept for as long as kshell runs, so closing and opening the menu never starts
 anything new. It runs in your home folder with your Claude Code settings and
 hooks. After a restart, kshell resumes the same session and shows its history.
 
-- Replies stream in with formatting and code blocks; each tool call is a chip
-  showing what it was given and whether it worked.
+- Replies stream in as rendered markdown: headings, nested and task lists,
+  quotes, tables, rules, and code blocks with their language and a copy
+  button. Each tool call is a chip showing what it was given and whether it
+  worked.
+- `⌃O` (or the bubbles in the header) lists your other conversations in your
+  home folder, the newest first, by title — whether they started here or in a
+  terminal. Type to narrow it, `↑↓` to choose, `⏎` to switch. The conversation
+  you leave stays filed, ready to come back to; Remote Control follows you to
+  the new one. The footer shows the open conversation's title.
 - `⌃R` turns on **Remote Control**: the same conversation on claude.ai/code and
   in the Claude app, to carry on from your phone. A card shows a QR code and the
   link.
