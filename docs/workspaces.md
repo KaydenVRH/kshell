@@ -45,13 +45,15 @@ frame's thickness.
 
 ![Switching from Neovim and btop to lazygit and back, over the live Eclipse wallpaper](media/workspace-switch.gif)
 
-The old workspace slides out to one side and the new one comes in from the
-other, both moving together — towards the right for a higher workspace, left
-for a lower one. Windows lean into the motion and their edges glow in the
+The two workspaces move as one strip: the old one slides out to one side and
+the new one follows right behind it — a higher workspace comes in from the
+right, a lower one from the left. Windows lean into the motion and their edges glow in the
 theme's colours while they move. The bar and the frame stay where they are, on
 top. Clicking or scrolling the bar's `workspaces` widget switches the same way.
 
-Motion starts about 75 ms after the key and lasts about half a second.
+Motion starts about 0.1 s after the key. While kshell is still taking the new
+workspace's picture the strip eases off slowly, then both workspaces run the
+rest of the way together; the whole switch takes about a second.
 
 ## Moving a window
 
@@ -96,8 +98,9 @@ kshell switches without the animation — instantly, as AeroSpace would — when
   focus there);
 - `transition = "none"`.
 
-A second key pressed mid-animation cuts the first one short and starts the new
-one from where the windows really are.
+Keys pressed while a switch is under way wait their turn, and only the latest
+counts: the switch under way hurries to finish, and the next one starts from
+where the windows really are. A burst of keys ends where the last one said.
 
 ## How it works
 

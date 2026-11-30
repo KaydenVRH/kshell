@@ -85,7 +85,11 @@ server instead of redrawing the shell every frame. Inside menus, SwiftUI shares
 
 `WorkspaceTransition` turns a request (`kshell workspace`, `kshell move`) into a
 `Plan` — which display, which way, which window leaves, which windows to wait
-for — and runs it on one serial queue, so a quick `alt-1 alt-2` always ends on 2.
+for — and runs it on one serial queue. A request made while one is under way
+waits (only the latest is kept), and the one under way hurries, so a quick
+`alt-1 alt-2` always ends on 2 without cutting an animation off mid-flight. A
+switch moves both workspaces on one spring (the strip), which creeps until the
+new workspace's pictures arrive; a move gives each window its own.
 
 1. **Plan and picture, side by side.** `AeroSpace.workspaces()` and a
    ScreenCaptureKit capture of the likely display run at once. The overlay

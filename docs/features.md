@@ -193,5 +193,6 @@ permission. `visualiser_toggle` hides it. Settings are in
 
 ## Keep awake
 
-The `caffeine` widget, or `kshell trigger keep_awake_toggle`, keeps the Mac and
-its display from sleeping until you turn it off.
+The `caffeine` widget, or `kshell trigger keep_awake_toggle`, keeps the Mac
+awake — the display on, and no screensaver or lock — until you turn it off. It
+stays on across restarts of kshell.
