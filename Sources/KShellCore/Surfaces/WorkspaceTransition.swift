@@ -12,6 +12,7 @@ import QuartzCore
 ///
 /// Anything that can't be animated — no Screen Recording permission, a
 /// workspace that is already on screen, Reduce Motion — just switches.
+
 public final class WorkspaceTransition {
     private var config: WorkspacesConfig
     private var colors: (exit: NSColor, enter: NSColor)
@@ -55,6 +56,7 @@ public final class WorkspaceTransition {
     public func stop() {
         if let token { EventBus.unobserve(token) }
         token = nil
+        waiting = nil
         overlay?.finishNow()
         overlay = nil
         cover.uncover()
@@ -100,17 +102,24 @@ public final class WorkspaceTransition {
     /// Run an aerospace command that changes what a display shows, animated:
     /// `plan` says how, or nil to just run it.
     private func perform(_ command: [String], plan: @escaping () -> Plan?) {
-        generation += 1
-        let generation = generation
-        // A switch in the middle of another cuts the first one short: the
-        // real windows under it are already where it was heading.
-        overlay?.finishNow()
-        overlay = nil
-
         guard config.animated, !Motion.reduced, WindowCapture.authorised() else {
             queue.async { AeroSpace.run(command) }
             return
         }
+        // A key pressed mid-switch waits its turn, and only the latest one
+        // counts; the switch under way hurries to make room. Cutting it short
+        // instead left the wallpaper lifted over the real windows with no
+        // pictures on top — bare desktop, then a jump.
+        if busy {
+            waiting = (command, plan)
+            overlay?.hurry()
+            return
+        }
+        busy = true
+        generation += 1
+        let generation = generation
+        // Every way out of the switch below ends here, on the main queue.
+        let done: () -> Void = { DispatchQueue.main.async { [weak self] in self?.finishedSwitch() } }
 
         let screens = NSScreen.screens.map { (id: $0.displayID, scale: $0.backingScaleFactor) }
         // The display the switch will most likely happen on: the focused one.
@@ -128,7 +137,7 @@ public final class WorkspaceTransition {
             guard let plan = plan(), screens.indices.contains(plan.move.screen - 1),
                   let displayID = screens[plan.move.screen - 1].id else {
                 AeroSpace.run(command)
-                return
+                return done()
             }
             let move = plan.move
             let scale = screens[move.screen - 1].scale
@@ -139,7 +148,7 @@ public final class WorkspaceTransition {
                 : Pending { await WindowCapture.scene(displayID: displayID, scale: scale, background: !live) }
             guard let before = pending?.value(), live || before.background != nil else {
                 AeroSpace.run(command)
-                return
+                return done()
             }
             let shown: (overlay: WorkspaceOverlay, origin: CGPoint)? = DispatchQueue.main.sync {
                 guard generation == self.generation,
@@ -152,6 +161,7 @@ public final class WorkspaceTransition {
                     guard let self else { return }
                     if self.overlay === overlay { self.overlay = nil }
                     self.release()
+                    done()
                 }
                 if live {
                     overlay.beforeHandOver = { [weak self, weak overlay] fade in
@@ -187,7 +197,7 @@ public final class WorkspaceTransition {
             }
             guard let (overlay, origin) = shown else {
                 AeroSpace.run(command)
-                return
+                return done()
             }
 
             if live {
@@ -246,6 +256,21 @@ public final class WorkspaceTransition {
                 overlay.enter(after.windows)
             }
         }
+    }
+
+    /// A switch is under way (planning, capturing or animating).
+    private var busy = false
+    /// The latest request made while one was under way.
+    private var waiting: (command: [String], plan: () -> Plan?)?
+
+    /// The switch under way is over: run the one that waited, if any. After
+    /// the wallpaper has dropped back, which `release` queues ahead of this on
+    /// the switching queue.
+    private func finishedSwitch() {
+        busy = false
+        guard let (command, plan) = waiting else { return }
+        waiting = nil
+        perform(command, plan: plan)
     }
 
     // MARK: - The lifted wallpaper
@@ -430,6 +455,10 @@ final class WorkspaceOverlay: NSPanel {
         if !holding { go() }
     }
 
+    /// Another switch is waiting: finish quicker.
+    func hurry() { hurried = true }
+    private var hurried = false
+
     func go() {
         guard !finished, clock == nil else { return }
         let clock = FrameClock(screen: screen ?? NSScreen.main!) { [weak self] dt in
@@ -463,8 +492,16 @@ final class WorkspaceOverlay: NSPanel {
             slide.travel = (direction * width, 0)
             if let strip {
                 // Where the strip has got to: in at the screen's edge, one
-                // screen behind the old workspace.
+                // screen behind the old workspace — already partly on screen
+                // if the strip has crept, so it fades in rather than popping.
                 slide.progress = strip
+                if strip.value > 0.01 {
+                    let fade = CABasicAnimation(keyPath: "opacity")
+                    fade.fromValue = 0
+                    fade.toValue = 1
+                    fade.duration = 0.12
+                    slide.layer.add(fade, forKey: "appear")
+                }
             } else {
                 slide.delay = elapsed + Double(order[shot.id] ?? 0) * Self.stagger
             }
@@ -493,8 +530,9 @@ final class WorkspaceOverlay: NSPanel {
         guard !handingOver else { return }
         handingOver = true
         clock?.stop()
-        guard let beforeHandOver else { return fade(over: 0.12) }
-        beforeHandOver { [weak self] in self?.fade(over: 0.12) }
+        let fadeTime = hurried ? 0.06 : 0.12
+        guard let beforeHandOver else { return fade(over: fadeTime) }
+        beforeHandOver { [weak self] in self?.fade(over: fadeTime) }
     }
 
     var hasGlass: Bool { slides.contains { $0.translucent } }
@@ -547,7 +585,7 @@ final class WorkspaceOverlay: NSPanel {
         elapsed += dt
         // Damped enough to overshoot by under a point: a window that swung past
         // its place would have to creep back before the hand-over, or jump.
-        let spring = Spring(response: config.duration, damping: 0.92)
+        let spring = Spring(response: config.duration * (hurried ? 0.45 : 1), damping: 0.92)
         var moving = false
         CATransaction.begin()
         CATransaction.setDisableActions(true)
