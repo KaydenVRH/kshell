@@ -117,6 +117,8 @@ public enum Doctor {
             ("ffmpeg", "converting downloaded music"),
             ("borders", "window borders in the theme's colours"),
             ("termusic", "the media centre's termusic controls"),
+            ("grpcurl", "talking to termusic"),
+            ("jq", "reading termusic's answers"),
         ] {
             let path = which(name)
             tools.append(Line(mark: path == nil ? .optional : .ok, title: name, detail: path.map { _ in why } ?? "not installed: \(why)"))
@@ -177,6 +179,14 @@ public enum AeroSpaceConfig {
         paths.lazy.compactMap { try? String(contentsOf: $0, encoding: .utf8) }.first
     }
 
+    static let menus = [
+        ("alt-r", "app_launcher_toggle"), ("alt-s", "script_launcher_toggle"), ("alt-v", "clipboard_toggle"),
+        ("alt-d", "dashboard_toggle"), ("alt-c", "claude_toggle"), ("alt-t", "theme_launcher_toggle"),
+        ("alt-w", "wallpaper_launcher_toggle"), ("alt-a", "music_launcher_toggle"), ("alt-n", "notification_center_toggle"),
+        ("alt-x", "power_menu_toggle"), ("alt-b", "border_toggle"), ("alt-shift-b", "bluetooth_menu_toggle"),
+        ("alt-shift-m", "music_play_pause"), ("alt-ctrl-m", "music_next"), ("alt-ctrl-shift-m", "music_previous"),
+    ]
+
     /// The lines to add, with `kshell` as this install's own path.
     public static func snippet(kshell: String) -> String {
         """
@@ -190,6 +200,9 @@ public enum AeroSpaceConfig {
         \((1...9).map { "alt-\($0) = 'exec-and-forget \(kshell) workspace \($0)'" }.joined(separator: "\n"))
         \((1...9).map { "alt-shift-\($0) = 'exec-and-forget \(kshell) move \($0)'" }.joined(separator: "\n"))
         alt-tab = 'exec-and-forget \(kshell) workspace back-and-forth'
+
+        # kshell's menus — keep the ones you want
+        \(menus.map { "\($0.0) = 'exec-and-forget \(kshell) trigger \($0.1)'" }.joined(separator: "\n"))
         """
     }
 }
