@@ -1,5 +1,7 @@
 # kshell
 
+![kshell on the Eclipse theme: the theme picker, then a workspace switch over the live wallpaper](docs/media/hero.gif)
+
 A scriptable, moldable desktop shell for macOS — the closest thing to
 [Quickshell](https://quickshell.org) that macOS allows. A bar, a frame around
 the screen, launchers, menus, a music player, a notification centre and

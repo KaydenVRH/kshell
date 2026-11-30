@@ -28,6 +28,16 @@ there is reported in the menu rather than created.
 
 ## The ten flagships
 
+Each one switching in, then opening the app launcher in its own style:
+
+| | |
+|---|---|
+| ![Stark](media/themes/stark.gif)<br>**Stark** | ![Arcane](media/themes/arcane.gif)<br>**Arcane** |
+| ![Neon](media/themes/neon.gif)<br>**Neon** | ![Eclipse](media/themes/eclipse.gif)<br>**Eclipse** |
+| ![Abyss](media/themes/abyss.gif)<br>**Abyss** | ![Forge](media/themes/forge.gif)<br>**Forge** |
+| ![Frost](media/themes/frost.gif)<br>**Frost** | ![Phosphor](media/themes/phosphor.gif)<br>**Phosphor** |
+| ![Sakura](media/themes/sakura.gif)<br>**Sakura** | ![Tempest](media/themes/tempest.gif)<br>**Tempest** |
+
 Each is a whole look of its own, not just colours. It has its own panel shape
 and motion — how menus open and close — and its own menu chrome, frame, bar
 trim, pointer trail, switch-in animation and music card. Each has a live

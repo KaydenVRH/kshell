@@ -43,6 +43,8 @@ frame's thickness.
 
 ## Switching workspaces
 
+![Switching from Neovim and btop to lazygit and back, over the live Eclipse wallpaper](media/workspace-switch.gif)
+
 The old workspace slides out to one side and the new one comes in from the
 other, both moving together — towards the right for a higher workspace, left
 for a lower one. Windows lean into the motion and their edges glow in the
@@ -52,6 +54,8 @@ top. Clicking or scrolling the bar's `workspaces` widget switches the same way.
 Motion starts about 75 ms after the key and lasts about half a second.
 
 ## Moving a window
+
+![btop flies off to workspace 6 and Neovim grows into the room](media/window-move.gif)
 
 `kshell move 3` (`alt-shift-3`) sends the focused window to workspace 3. It
 flies off towards that workspace, shrinking into the distance, and the windows
