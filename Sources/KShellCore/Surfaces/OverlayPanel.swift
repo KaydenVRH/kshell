@@ -290,14 +290,18 @@ public final class OverlayPanel: NSPanel {
             room = (max(room.out, extra.out), max(room.side, extra.side))
         }
         var frame = shownFrame
+        // A floating panel swells about its centre rather than out of its
+        // edge, so it overshoots toward the edge too: without room there its
+        // near side is clipped by the window until it settles back.
+        let back = PanelTimelines.floating ? room.out : 0
         switch edge {
         case .bottom, .top:
-            frame.size.height += room.out
-            if edge == .top { frame.origin.y -= room.out }
+            frame.size.height += room.out + back
+            frame.origin.y -= edge == .top ? room.out : back
             frame = frame.insetBy(dx: -room.side, dy: 0)
         case .leading, .trailing:
-            frame.size.width += room.out
-            if edge == .trailing { frame.origin.x -= room.out }
+            frame.size.width += room.out + back
+            frame.origin.x -= edge == .trailing ? room.out : back
             frame = frame.insetBy(dx: 0, dy: -room.side)
         }
         return frame

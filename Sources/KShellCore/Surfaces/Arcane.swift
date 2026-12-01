@@ -185,8 +185,9 @@ extension HudChromeView: ThemeChrome {}
 // MARK: - menus
 
 /// Over an Arcane menu: a soft violet outline that breathes, motes drifting up
-/// from its foot, a slow shimmer across it, and a burst of sparks off its
-/// outline as it opens.
+/// from its foot, a slow shimmer across it, a burst of sparks off its outline
+/// as it opens, and a rune of light tracing the outline once it has arrived
+/// and with each gust.
 ///
 /// The bar's plate wears this too, so it is on screen all the time: the motes
 /// and the shimmer come in gusts on the wall clock, and only the breath runs
@@ -196,6 +197,9 @@ final class ArcaneChromeView: NSView, ThemeChrome {
     private let motes = CAEmitterLayer()
     private let burst = CAEmitterLayer()
     private let shimmer = CAGradientLayer()
+    /// A short comet of light running round the outline. Its stroke is empty
+    /// at rest, so it costs nothing between passes.
+    private let trace = CAShapeLayer()
     private var recurring: [Recurring] = []
     /// The motes come every half gust period, so a menu open a while still has
     /// them often, and every other one lands with the bar's and the frame's.
@@ -239,6 +243,13 @@ final class ArcaneChromeView: NSView, ThemeChrome {
         outline.shadowOpacity = 1
         outline.shadowOffset = .zero
         layer?.addSublayer(outline)
+
+        trace.fillColor = nil
+        trace.strokeColor = Arcane.rose.blended(withFraction: 0.45, of: .white)?.cgColor ?? Arcane.rose.cgColor
+        trace.lineWidth = 1.6
+        trace.lineCap = .round
+        trace.strokeEnd = 0
+        layer?.addSublayer(trace)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -253,6 +264,8 @@ final class ArcaneChromeView: NSView, ThemeChrome {
         outline.path = style.map { PanelGeometry.path(in: bounds.insetBy(dx: 0.6, dy: 0.6), style: $0) }
             ?? CGPath(roundedRect: bounds.insetBy(dx: 0.6, dy: 0.6), cornerWidth: 16, cornerHeight: 16, transform: nil)
         outline.bakeGlow(shape: outline.path, width: outline.lineWidth)
+        trace.frame = bounds
+        trace.path = outline.path
         motes.frame = bounds
         motes.emitterPosition = CGPoint(x: size.width / 2, y: 0)
         motes.emitterSize = CGSize(width: size.width * 0.9, height: 1)
@@ -282,9 +295,12 @@ final class ArcaneChromeView: NSView, ThemeChrome {
         // repeating group: a group holds the display compositing through the
         // idle part of its cycle too, and redraws the gradient every frame.
         shimmer.add(glide, forKey: "shimmer")
+        // the rune traces the outline as the panel lands, then with each pass
+        traceOnce(after: 0.45)
         recurring = [
-            Recurring(every: Self.motePeriod, after: Recurring.untilNext(Self.motePeriod)) { [weak shimmer] in
-                shimmer?.add(glide, forKey: "shimmer")
+            Recurring(every: Self.motePeriod, after: Recurring.untilNext(Self.motePeriod)) { [weak self] in
+                self?.shimmer.add(glide, forKey: "shimmer")
+                self?.traceOnce(after: 0.8)
             },
             motes.gusting(every: Self.motePeriod, for: 4, now: true),
         ]
@@ -293,6 +309,36 @@ final class ArcaneChromeView: NSView, ThemeChrome {
     func powerOff() {
         recurring.removeAll()
         motes.birthRate = 0
+        trace.removeAnimation(forKey: "trace")
+    }
+
+    /// One lap of the comet: its head runs the outline and its tail follows a
+    /// beat behind, fading in and out at the ends of the lap.
+    private func traceOnce(after delay: CFTimeInterval) {
+        let lap: CFTimeInterval = 1.3, tail: CFTimeInterval = 0.22
+        let head = CABasicAnimation(keyPath: "strokeEnd")
+        head.fromValue = 0
+        head.toValue = 1
+        head.duration = lap
+        let follow = CABasicAnimation(keyPath: "strokeStart")
+        follow.fromValue = 0
+        follow.toValue = 1
+        follow.beginTime = tail
+        follow.duration = lap
+        follow.fillMode = .backwards
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        fade.values = [0, 1, 1, 0]
+        fade.keyTimes = [0, 0.12, 0.8, 1]
+        fade.duration = lap + tail
+        let run = CAAnimationGroup()
+        run.animations = [head, follow, fade]
+        run.duration = lap + tail
+        run.beginTime = CACurrentMediaTime() + delay
+        run.fillMode = .backwards
+        run.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        // it travels, so not ambient; 60 is plenty
+        run.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        trace.add(run, forKey: "trace")
     }
 }
 
@@ -496,7 +542,8 @@ final class ParticleCursorTrail: CursorTrail {
 // MARK: - the bar
 
 /// Sparkles that wink in along the bar and float up off it, over a soft glow
-/// line that drifts from violet to rose.
+/// line that drifts from violet to rose, with a glint of light running along
+/// it each gust.
 struct ArcaneBarTrim: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView { ArcaneBarTrimView() }
     func updateNSView(_ view: NSView, context: Context) {}
@@ -505,11 +552,15 @@ struct ArcaneBarTrim: NSViewRepresentable {
 final class ArcaneBarTrimView: NSView {
     private let glow = CAGradientLayer()
     private let sparkles = CAEmitterLayer()
+    /// Parked off the bar's end between runs.
+    private let glint = CAGradientLayer()
+    private static let glintSize = CGSize(width: 90, height: 5)
     private var recurring: [Recurring] = []
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
+        layer?.masksToBounds = false
         glow.colors = [
             Arcane.violet.withAlphaComponent(0).cgColor,
             Arcane.violet.withAlphaComponent(0.7).cgColor,
@@ -531,12 +582,26 @@ final class ArcaneBarTrimView: NSView {
         for cell in cells { cell.yAcceleration = 3 }
         sparkles.emitterCells = cells
         layer?.addSublayer(sparkles)
+
+        glint.type = .radial
+        glint.colors = [
+            NSColor.white.withAlphaComponent(0.95).cgColor,
+            Arcane.rose.withAlphaComponent(0.6).cgColor,
+            Arcane.rose.withAlphaComponent(0).cgColor,
+        ]
+        glint.locations = [0, 0.3, 1]
+        glint.startPoint = CGPoint(x: 0.5, y: 0.5)
+        glint.endPoint = CGPoint(x: 1, y: 1)
+        glint.bounds = CGRect(origin: .zero, size: Self.glintSize)
+        glint.opacity = 0
+        layer?.addSublayer(glint)
         // the glow drifts and the sparkles rise in a gust now and then, in step
         // with the frame's motes, and the bar rests in between
         recurring = [
             sparkles.gusting(every: Arcane.gustPeriod, for: 2.5),
             Recurring(every: Arcane.gustPeriod, after: Recurring.untilNext(Arcane.gustPeriod)) { [weak self] in
                 self?.drift()
+                self?.run()
             },
         ]
     }
@@ -554,6 +619,7 @@ final class ArcaneBarTrimView: NSView {
         sparkles.frame = bounds
         sparkles.emitterPosition = CGPoint(x: bounds.midX, y: 2)
         sparkles.emitterSize = CGSize(width: bounds.width * 0.95, height: 1)
+        glint.position = CGPoint(x: -Self.glintSize.width, y: 0.5)
         CATransaction.commit()
 
     }
@@ -565,7 +631,26 @@ final class ArcaneBarTrimView: NSView {
         drift.duration = 3.5
         drift.autoreverses = true
         drift.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        glow.add(drift, forKey: "drift")
+        glow.add(drift.ambient(), forKey: "drift")
+    }
+
+    /// The glint runs the bar end to end, brightening in the middle — moved
+    /// by its position, so nothing is redrawn on the way.
+    private func run() {
+        guard bounds.width > 0 else { return }
+        let w = Self.glintSize.width
+        let move = CABasicAnimation(keyPath: "position.x")
+        move.fromValue = -w / 2
+        move.toValue = bounds.width + w / 2
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        fade.values = [0, 1, 1, 0]
+        fade.keyTimes = [0, 0.15, 0.85, 1]
+        let group = CAAnimationGroup()
+        group.animations = [move, fade]
+        group.duration = 1.8
+        group.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        group.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        glint.add(group, forKey: "run")
     }
 }
 

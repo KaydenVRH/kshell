@@ -208,8 +208,11 @@ public final class MediaIslandPanel: NSPanel {
             room = (max(room.out, extra.out), max(room.side, extra.side))
         }
         var frame = expanded.insetBy(dx: -room.side, dy: 0)
-        frame.size.height += room.out
-        if growsDown { frame.origin.y -= room.out }
+        // A floating theme's island swells about its centre, overshooting
+        // toward the bar as well (see `OverlayPanel.slackFrame`).
+        let back = PanelTimelines.floating ? room.out : 0
+        frame.size.height += room.out + back
+        frame.origin.y -= growsDown ? room.out : back
         return frame
     }
 
