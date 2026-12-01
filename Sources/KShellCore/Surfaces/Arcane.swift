@@ -165,14 +165,14 @@ func breathing(from low: Float, period: CFTimeInterval) -> CABasicAnimation {
     breathe.autoreverses = true
     breathe.repeatCount = .infinity
     breathe.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-    return breathe
+    return breathe.ambient()
 }
 
 /// A menu's chrome, for whichever theme draws one over its content.
 protocol ThemeChrome: NSView {
     func fit(size: NSSize, style: PanelStyle?)
     func powerOn()
-    /// The panel has started closing. Only Neon does anything with it.
+    /// The panel has started closing.
     func powerOff()
 }
 
@@ -187,11 +187,19 @@ extension HudChromeView: ThemeChrome {}
 /// Over an Arcane menu: a soft violet outline that breathes, motes drifting up
 /// from its foot, a slow shimmer across it, and a burst of sparks off its
 /// outline as it opens.
+///
+/// The bar's plate wears this too, so it is on screen all the time: the motes
+/// and the shimmer come in gusts on the wall clock, and only the breath runs
+/// on, at an ambient frame rate.
 final class ArcaneChromeView: NSView, ThemeChrome {
     private let outline = CAShapeLayer()
     private let motes = CAEmitterLayer()
     private let burst = CAEmitterLayer()
     private let shimmer = CAGradientLayer()
+    private var recurring: [Recurring] = []
+    /// The motes come every half gust period, so a menu open a while still has
+    /// them often, and every other one lands with the bar's and the frame's.
+    private static let motePeriod = Arcane.gustPeriod / 2
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -211,6 +219,7 @@ final class ArcaneChromeView: NSView, ThemeChrome {
         motes.emitterShape = .line
         motes.renderMode = .additive
         motes.emitterCells = Arcane.cells(rate: 2.2, velocity: 22, lifetime: 4, scale: 0.26)
+        motes.birthRate = 0
         layer?.addSublayer(motes)
 
         burst.emitterShape = .rectangle
@@ -268,11 +277,22 @@ final class ArcaneChromeView: NSView, ThemeChrome {
         glide.toValue = [1.0, 1.2, 1.4]
         glide.duration = 3.2
         glide.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        let group = CAAnimationGroup()
-        group.animations = [glide]
-        group.duration = 7
-        group.repeatCount = .infinity
-        shimmer.add(group, forKey: "shimmer")
+        glide.ambient()
+        // Once as it opens, then a pass now and then. A one-shot, not a
+        // repeating group: a group holds the display compositing through the
+        // idle part of its cycle too, and redraws the gradient every frame.
+        shimmer.add(glide, forKey: "shimmer")
+        recurring = [
+            Recurring(every: Self.motePeriod, after: Recurring.untilNext(Self.motePeriod)) { [weak shimmer] in
+                shimmer?.add(glide, forKey: "shimmer")
+            },
+            motes.gusting(every: Self.motePeriod, for: 4, now: true),
+        ]
+    }
+
+    func powerOff() {
+        recurring.removeAll()
+        motes.birthRate = 0
     }
 }
 
@@ -400,10 +420,20 @@ final class ParticleCursorTrail: CursorTrail {
             return (panel, emitter)
         }
         let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now(), repeating: 1.0 / 60)
+        timer.schedule(deadline: .now(), repeating: Self.restingRate)
         timer.setEventHandler { [weak self] in self?.follow() }
         timer.resume()
         self.timer = timer
+    }
+
+    /// How often the pointer is sampled: at the display's pace while it moves,
+    /// and a few times a second while it rests — sixty wake-ups a second for a
+    /// still pointer kept the CPU from ever idling.
+    private static let movingRate = 1.0 / 60
+    private static let restingRate = 1.0 / 12
+
+    private func sample(every interval: TimeInterval) {
+        timer?.schedule(deadline: .now() + interval, repeating: interval, leeway: .milliseconds(interval > 0.05 ? 20 : 2))
     }
 
     private func follow() {
@@ -416,6 +446,7 @@ final class ParticleCursorTrail: CursorTrail {
         if moved < 0.5 {
             if resting { return }
             resting = true
+            sample(every: Self.restingRate)
             for (_, emitter) in panels { emitter.birthRate = 0 }
             let stamp = UUID()
             restStamp = stamp
@@ -426,6 +457,7 @@ final class ParticleCursorTrail: CursorTrail {
             return
         }
         if resting {
+            sample(every: Self.movingRate)
             for (panel, _) in panels where !hiddenScreens.contains(panel.frame) { panel.orderFrontRegardless() }
         }
         resting = false
@@ -562,28 +594,117 @@ struct StarPolygon: Shape {
 
 /// A small magic circle: a ring, a dashed rune ring turning one way, a star
 /// turning the other, glowing.
-struct MagicCircle: View {
+///
+/// Drawn in Core Animation rather than SwiftUI. A forever-repeating SwiftUI
+/// animation is stepped on the main thread, and every step lays out the whole
+/// hosting view it sits in — a menu's header circle re-laid the menu (the
+/// Claude panel's whole transcript) every frame it was open. Layers turning
+/// on their own cost the shell nothing; they also turn at an ambient rate.
+struct MagicCircle: NSViewRepresentable {
     let violet: Color
     let rose: Color
     var lineWidth: CGFloat = 1.2
     var period: Double = 14
 
-    var body: some View {
-        ZStack {
-            // The glow is a still, blurred ring under the moving parts: a shadow
-            // on the spinning layers would be re-rendered every frame.
-            Circle().stroke(violet.opacity(0.7), lineWidth: lineWidth * 4).blur(radius: 5)
-            Circle().stroke(violet.opacity(0.85), lineWidth: lineWidth)
-            SpinningRing(colour: rose.opacity(0.8), dash: [1.5, 3, 5, 3], width: lineWidth * 1.6, period: period)
-                .padding(lineWidth * 4)
-            SpinningRing(colour: violet.opacity(0.5), dash: [1, 2], width: lineWidth, period: period * 0.7, clockwise: false)
-                .padding(lineWidth * 8)
-            Spinning(period: period * 1.6, clockwise: false) {
-                StarPolygon(points: 7, skip: 3)
-                    .stroke(violet.opacity(0.75), lineWidth: lineWidth)
-                    .padding(lineWidth * 8)
-            }
+    func makeNSView(context: Context) -> MagicCircleView { MagicCircleView() }
+
+    func updateNSView(_ view: MagicCircleView, context: Context) {
+        view.configure(violet: NSColor(violet), rose: NSColor(rose), lineWidth: lineWidth, period: period)
+    }
+}
+
+final class MagicCircleView: NSView {
+    private let glow = CAShapeLayer()
+    private let ring = CAShapeLayer()
+    private let runes = CAShapeLayer()
+    private let inner = CAShapeLayer()
+    private let star = CAShapeLayer()
+    private var lineWidth: CGFloat = 1.2
+    private var period: Double = 0
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        for shape in [glow, ring, runes, inner, star] {
+            shape.fillColor = nil
+            layer?.addSublayer(shape)
         }
+        // the glow: a still, blurred ring under the moving parts
+        glow.strokeColor = nil
+        glow.shadowOffset = .zero
+        glow.shadowRadius = 5
+        glow.shadowOpacity = 0.7
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func configure(violet: NSColor, rose: NSColor, lineWidth: CGFloat, period: Double) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        glow.shadowColor = violet.cgColor
+        ring.strokeColor = violet.withAlphaComponent(0.85).cgColor
+        runes.strokeColor = rose.withAlphaComponent(0.8).cgColor
+        runes.lineDashPattern = [1.5, 3, 5, 3]
+        inner.strokeColor = violet.withAlphaComponent(0.5).cgColor
+        inner.lineDashPattern = [1, 2]
+        star.strokeColor = violet.withAlphaComponent(0.75).cgColor
+        CATransaction.commit()
+        if lineWidth != self.lineWidth {
+            self.lineWidth = lineWidth
+            needsLayout = true
+        }
+        if period != self.period {
+            self.period = period
+            turn(runes, period: period, clockwise: true)
+            turn(inner, period: period * 0.7, clockwise: false)
+            turn(star, period: period * 1.6, clockwise: false)
+        }
+    }
+
+    /// Turn forever, carrying on from wherever it has got to, so a change of
+    /// pace (the music pausing) doesn't snap it back.
+    private func turn(_ shape: CALayer, period: Double, clockwise: Bool) {
+        let from = (shape.presentation()?.value(forKeyPath: "transform.rotation.z") as? CGFloat) ?? 0
+        let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+        spin.fromValue = from
+        // SwiftUI's clockwise is CA's negative, y being flipped
+        spin.toValue = from + (clockwise ? -1 : 1) * 2 * .pi
+        spin.duration = period
+        spin.repeatCount = .infinity
+        shape.add(spin.ambient(), forKey: "turn")
+    }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        let side = min(bounds.width, bounds.height)
+        let square = CGRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
+        let w = lineWidth
+        func place(_ shape: CAShapeLayer, _ path: CGPath, width: CGFloat) {
+            // each layer the whole square, so it turns about the centre
+            shape.frame = square
+            shape.path = path
+            shape.lineWidth = width
+        }
+        let local = CGRect(origin: .zero, size: square.size)
+        let outer = CGPath(ellipseIn: local, transform: nil)
+        place(ring, outer, width: w)
+        glow.frame = square
+        glow.shadowPath = outer.copy(strokingWithWidth: w * 4, lineCap: .round, lineJoin: .round, miterLimit: 4)
+        place(runes, CGPath(ellipseIn: local.insetBy(dx: w * 4, dy: w * 4), transform: nil), width: w * 1.6)
+        place(inner, CGPath(ellipseIn: local.insetBy(dx: w * 8, dy: w * 8), transform: nil), width: w)
+        let starRect = local.insetBy(dx: w * 8, dy: w * 8)
+        place(star, StarPolygon(points: 7, skip: 3).path(in: starRect).cgPath, width: w)
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        let scale = window?.backingScaleFactor ?? 2
+        for shape in [glow, ring, runes, inner, star] { shape.contentsScale = scale }
     }
 }
 
@@ -604,42 +725,126 @@ struct Spinning<Content: View>: View {
     }
 }
 
-/// A few sparkles twinkling at random around their parent.
-struct Twinkles: View {
+/// A few sparkles twinkling at random around their parent — Core Animation,
+/// for the same reason as `MagicCircle`.
+struct Twinkles: NSViewRepresentable {
     let colours: [Color]
     var count = 6
 
-    var body: some View {
-        GeometryReader { geo in
-            ForEach(0..<count, id: \.self) { index in
-                Twinkle(colour: colours[index % colours.count], delay: Double(index) * 0.37)
-                    .position(
-                        x: geo.size.width * CGFloat((index * 37 + 11) % 100) / 100,
-                        y: geo.size.height * CGFloat((index * 61 + 23) % 100) / 100
-                    )
-            }
-        }
-        .allowsHitTesting(false)
+    func makeNSView(context: Context) -> TwinklesView { TwinklesView() }
+
+    func updateNSView(_ view: TwinklesView, context: Context) {
+        view.configure(colours: colours.map { NSColor($0) }, count: count)
     }
 }
 
-private struct Twinkle: View {
-    let colour: Color
-    let delay: Double
+final class TwinklesView: NSView {
+    private var sparkles: [CALayer] = []
+    private var colours: [NSColor] = []
+    private var scale: CGFloat = 2
 
-    @State private var lit = false
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+    }
 
-    var body: some View {
-        Image(systemName: "sparkle")
-            .font(.system(size: 8))
-            .foregroundColor(colour)
-            .shadow(color: colour, radius: 3)
-            .scaleEffect(lit ? 1 : 0.2)
-            .opacity(lit ? 1 : 0)
-            .rotationEffect(.degrees(lit ? 45 : 0))
-            .onAppear {
-                withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true).delay(delay)) { lit = true }
-            }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func configure(colours: [NSColor], count: Int) {
+        guard colours != self.colours || count != sparkles.count, !colours.isEmpty else { return }
+        self.colours = colours
+        rebuild(count: count)
+    }
+
+    private func rebuild(count: Int) {
+        for sparkle in sparkles { sparkle.removeFromSuperlayer() }
+        let start = CACurrentMediaTime()
+        sparkles = (0..<count).map { index in
+            let sparkle = CALayer()
+            let image = Self.sparkle(colours[index % colours.count], scale: scale)
+            sparkle.contents = image
+            sparkle.contentsScale = scale
+            sparkle.bounds = CGRect(x: 0, y: 0, width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale)
+            sparkle.opacity = 0
+
+            // in and out, swelling and turning a quarter as it lights
+            let grow = CABasicAnimation(keyPath: "transform.scale")
+            grow.fromValue = 0.2
+            grow.toValue = 1
+            let tilt = CABasicAnimation(keyPath: "transform.rotation.z")
+            tilt.fromValue = 0
+            tilt.toValue = -CGFloat.pi / 4
+            let show = CABasicAnimation(keyPath: "opacity")
+            show.fromValue = 0
+            show.toValue = 1
+            let group = CAAnimationGroup()
+            group.animations = [grow, tilt, show]
+            group.duration = 1.1
+            group.autoreverses = true
+            group.repeatCount = .infinity
+            group.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            group.beginTime = start + Double(index) * 0.37
+            group.fillMode = .backwards
+            sparkle.add(group.ambient(), forKey: "twinkle")
+            layer?.addSublayer(sparkle)
+            return sparkle
+        }
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (index, sparkle) in sparkles.enumerated() {
+            sparkle.position = CGPoint(
+                x: bounds.width * CGFloat((index * 37 + 11) % 100) / 100,
+                // SwiftUI's y runs down
+                y: bounds.height * (1 - CGFloat((index * 61 + 23) % 100) / 100)
+            )
+        }
+        CATransaction.commit()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        let scale = window?.backingScaleFactor ?? 2
+        guard scale != self.scale else { return }
+        self.scale = scale
+        if !sparkles.isEmpty { rebuild(count: sparkles.count) }
+    }
+
+    /// The `sparkle` symbol at 8 points in `colour`, its glow baked in.
+    private static var images: [String: CGImage] = [:]
+
+    static func sparkle(_ colour: NSColor, scale: CGFloat) -> CGImage {
+        let rgb = colour.usingColorSpace(.sRGB) ?? colour
+        let key = "\(rgb.redComponent) \(rgb.greenComponent) \(rgb.blueComponent) \(rgb.alphaComponent) \(scale)"
+        if let image = images[key] { return image }
+        let symbol = NSImage(systemSymbolName: "sparkle", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 8, weight: .regular)) ?? NSImage()
+        let pad: CGFloat = 5
+        let size = CGSize(width: symbol.size.width + pad * 2, height: symbol.size.height + pad * 2)
+        let ctx = CGContext(
+            data: nil, width: Int(ceil(size.width * scale)), height: Int(ceil(size.height * scale)),
+            bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        ctx.scaleBy(x: scale, y: scale)
+        let glyph = CGRect(x: pad, y: pad, width: symbol.size.width, height: symbol.size.height)
+        if let mask = symbol.cgImage(forProposedRect: nil, context: nil, hints: [.ctm: AffineTransform(scale: scale)]) {
+            ctx.setShadow(offset: .zero, blur: 3, color: colour.cgColor)
+            ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+            ctx.clip(to: glyph, mask: mask)
+            ctx.setFillColor(colour.cgColor)
+            ctx.fill(glyph)
+            ctx.endTransparencyLayer()
+        }
+        let image = ctx.makeImage()!
+        images[key] = image
+        return image
     }
 }
 

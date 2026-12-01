@@ -279,15 +279,26 @@ final class PlainFocusChrome: FocusChrome {
 /// each corner, the two diagonals against each other; motes rising off the
 /// window's foot; a spark running round now and then. Focus landing on a
 /// window throws sparks off its outline and flares the line.
+///
+/// The border is on screen all the time, and its layers are the size of the
+/// window — often the whole display — so nothing here may move every frame
+/// for good: the breath and the sigils run at an ambient frame rate, and the
+/// colours' drift, the motes and the spark come in the shared gusts.
 final class ArcaneFocusChrome: FocusChrome {
     private let halo = CAShapeLayer()
+    /// A wider glow, baked once, that flashes as focus lands: animating the
+    /// halo's own shadow radius re-blurred the whole outline every frame.
+    private let flare = CAShapeLayer()
     private let line = CAGradientLayer()
     private let lineMask = CAShapeLayer()
     private let runner = CAShapeLayer()
+    /// The outline glowing spectral while the spark runs. Its own baked layer,
+    /// so the moving spark isn't re-rasterised with a window-sized shadow.
+    private let runnerGlow = CAShapeLayer()
     private var sigils: [CAShapeLayer] = []
     private let motes = CAEmitterLayer()
     private let burst = CAEmitterLayer()
-    private var running: Recurring?
+    private var recurring: [Recurring] = []
 
     override init(config: WindowBorderConfig) {
         super.init(config: config)
@@ -300,6 +311,15 @@ final class ArcaneFocusChrome: FocusChrome {
         halo.add(breathing(from: 0.5, period: 2.6), forKey: "breathe")
         layer?.addSublayer(halo)
 
+        flare.fillColor = nil
+        flare.strokeColor = nil
+        flare.shadowColor = Arcane.violet.cgColor
+        flare.shadowRadius = halo.shadowRadius * 2.2
+        flare.shadowOpacity = min(1, glow)
+        flare.shadowOffset = .zero
+        flare.opacity = 0
+        layer?.addSublayer(flare)
+
         line.colors = [Arcane.violet.cgColor, Arcane.rose.cgColor, Arcane.violet.cgColor]
         line.locations = [0, 0.5, 1]
         line.startPoint = CGPoint(x: 0, y: 1)
@@ -307,15 +327,6 @@ final class ArcaneFocusChrome: FocusChrome {
         lineMask.fillColor = nil
         lineMask.strokeColor = NSColor.black.cgColor
         line.mask = lineMask
-        // the colours drift round the outline
-        let drift = CABasicAnimation(keyPath: "locations")
-        drift.fromValue = [0, 0.5, 1]
-        drift.toValue = [0, 0.15, 1]
-        drift.duration = 5
-        drift.autoreverses = true
-        drift.repeatCount = .infinity
-        drift.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        line.add(drift, forKey: "drift")
         layer?.addSublayer(line)
 
         motes.emitterShape = .line
@@ -340,18 +351,23 @@ final class ArcaneFocusChrome: FocusChrome {
             turn.toValue = (index == 0 || index == 3 ? 1 : -1) * CGFloat.pi * 2
             turn.duration = 14
             turn.repeatCount = .infinity
-            sigil.add(turn, forKey: "turn")
+            sigil.add(turn.ambient(), forKey: "turn")
             sigils.append(sigil)
             layer?.addSublayer(sigil)
         }
 
+        runnerGlow.fillColor = nil
+        runnerGlow.strokeColor = nil
+        runnerGlow.shadowColor = Arcane.spark.cgColor
+        runnerGlow.shadowRadius = 8
+        runnerGlow.shadowOpacity = 1
+        runnerGlow.shadowOffset = .zero
+        runnerGlow.opacity = 0
+        layer?.addSublayer(runnerGlow)
+
         runner.fillColor = nil
         runner.strokeColor = NSColor.white.cgColor
         runner.lineCap = .round
-        runner.shadowColor = Arcane.spark.cgColor
-        runner.shadowRadius = 8
-        runner.shadowOpacity = 1
-        runner.shadowOffset = .zero
         runner.strokeStart = 0
         runner.strokeEnd = 0
         runner.opacity = 0
@@ -366,7 +382,14 @@ final class ArcaneFocusChrome: FocusChrome {
         burst.emitterCells = cells
         layer?.addSublayer(burst)
 
-        running = Recurring(every: 6, after: 2) { [weak self] in self?.run() }
+        // In step with the bar's and the menus' gusts, so every display rests
+        // between them.
+        let period = Arcane.gustPeriod
+        recurring = [
+            motes.gusting(every: period, for: 3.5),
+            Recurring(every: period, after: Recurring.untilNext(period)) { [weak self] in self?.drift() },
+            Recurring(every: period / 2, after: Recurring.untilNext(period / 2) + 0.6) { [weak self] in self?.run() },
+        ]
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -392,14 +415,17 @@ final class ArcaneFocusChrome: FocusChrome {
         halo.path = path
         halo.lineWidth = width
         halo.bakeGlow(shape: path, width: width)
+        flare.frame = bounds
+        flare.bakeGlow(shape: path, width: width)
         line.frame = bounds
         lineMask.frame = bounds
         lineMask.path = path
         lineMask.lineWidth = width
+        runnerGlow.frame = bounds
+        runnerGlow.bakeGlow(shape: path, width: width)
         runner.frame = bounds
         runner.path = path
         runner.lineWidth = width + 1.2
-        runner.bakeGlow(shape: path, width: width)
         // the sigils sit on the corners' curves
         let inset = min(radius, min(ring.width, ring.height) / 2) * 0.29
         let corners = [CGPoint(x: ring.minX + inset, y: ring.maxY - inset), CGPoint(x: ring.maxX - inset, y: ring.maxY - inset),
@@ -415,11 +441,24 @@ final class ArcaneFocusChrome: FocusChrome {
 
     override func arrived() {
         Arcane.burst(burst, strength: 1, for: 0.22)
-        let flare = CAKeyframeAnimation(keyPath: "shadowRadius")
-        flare.values = [halo.shadowRadius * 2.2, halo.shadowRadius]
-        flare.duration = 0.6
-        halo.add(flare, forKey: "flare")
+        let flash = CABasicAnimation(keyPath: "opacity")
+        flash.fromValue = 1
+        flash.toValue = 0
+        flash.duration = 0.6
+        flash.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        flare.add(flash, forKey: "flare")
         run()
+    }
+
+    /// The colours drift round the outline and back, once a gust.
+    private func drift() {
+        let drift = CABasicAnimation(keyPath: "locations")
+        drift.fromValue = [0, 0.5, 1]
+        drift.toValue = [0, 0.15, 1]
+        drift.duration = 3.5
+        drift.autoreverses = true
+        drift.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        line.add(drift.ambient(), forKey: "drift")
     }
 
     /// A spark racing once round the outline.
@@ -436,7 +475,14 @@ final class ArcaneFocusChrome: FocusChrome {
         group.animations = [start, end, show]
         group.duration = 1.4
         group.timingFunction = CAMediaTimingFunction(controlPoints: 0.45, 0, 0.3, 1)
+        // fast enough to want more than the ambient rate, not the full 120
+        group.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         runner.add(group, forKey: "run")
+        let glow = show.copy() as! CAKeyframeAnimation
+        glow.duration = group.duration
+        glow.timingFunction = group.timingFunction
+        glow.preferredFrameRateRange = group.preferredFrameRateRange
+        runnerGlow.add(glow, forKey: "run")
     }
 }
 

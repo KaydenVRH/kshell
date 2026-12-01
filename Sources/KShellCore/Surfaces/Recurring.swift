@@ -65,13 +65,32 @@ extension CAEmitterLayer {
     /// particle of each has faded.
     /// Gusts start on the wall clock's multiples of `period`, in step with
     /// every other surface gusting on that period.
-    func gusting(every period: TimeInterval, for gust: TimeInterval) -> Recurring {
+    /// `now` plays one gust straight away as well, for a surface that has just
+    /// appeared and shouldn't sit bare until the clock comes round.
+    func gusting(every period: TimeInterval, for length: TimeInterval, now: Bool = false) -> Recurring {
         birthRate = 0
+        if now { gust(for: length) }
         return Recurring(every: period, after: Recurring.untilNext(period)) { [weak self] in
-            guard let self else { return }
-            self.beginTime = CACurrentMediaTime()
-            self.birthRate = 1
-            DispatchQueue.main.asyncAfter(deadline: .now() + gust) { [weak self] in self?.birthRate = 0 }
+            self?.gust(for: length)
         }
+    }
+
+    /// One gust: emitting for `length` seconds, then still.
+    func gust(for length: TimeInterval) {
+        beginTime = CACurrentMediaTime()
+        birthRate = 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + length) { [weak self] in self?.birthRate = 0 }
+    }
+}
+
+extension CAAnimation {
+    /// For slow ambient motion — a breath, a sigil turning, a band drifting:
+    /// played at 30 frames a second instead of the display's 60–120. It looks
+    /// the same, and the window server recomposites what's under it a quarter
+    /// as often. Not for anything that travels fast.
+    @discardableResult
+    func ambient() -> Self {
+        preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+        return self
     }
 }
