@@ -13,6 +13,7 @@ public final class ShellController {
     private var powerMenu: PowerMenu?
     private var calendarPanel: CalendarPanel?
     private var dashboard: DashboardPanel?
+    private var fleetPanel: FleetPanel?
     private var wallpaperLauncher: WallpaperLauncher?
     private var themeLauncher: ThemeLauncher?
     private var mediaCenter: MediaIsland?
@@ -192,6 +193,9 @@ public final class ShellController {
         eventTokens.append(bus.observe("dashboard_toggle") { [weak self] _ in self?.dashboard?.toggle() })
         eventTokens.append(bus.observe("dashboard_open") { [weak self] _ in self?.dashboard?.show() })
         eventTokens.append(bus.observe("dashboard_close") { [weak self] _ in self?.dashboard?.hide() })
+        eventTokens.append(bus.observe("fleet_toggle") { [weak self] _ in self?.fleetPanel?.toggle() })
+        eventTokens.append(bus.observe("fleet_open") { [weak self] _ in self?.fleetPanel?.show() })
+        eventTokens.append(bus.observe("fleet_close") { [weak self] _ in self?.fleetPanel?.hide() })
         eventTokens.append(bus.observe("wallpaper_launcher_toggle") { [weak self] _ in self?.wallpaperLauncher?.toggle() })
         eventTokens.append(bus.observe("wallpaper_launcher_open") { [weak self] _ in self?.wallpaperLauncher?.show() })
         eventTokens.append(bus.observe("wallpaper_launcher_close") { [weak self] _ in self?.wallpaperLauncher?.hide() })
@@ -565,6 +569,7 @@ public final class ShellController {
             powerMenu?.hide()
             calendarPanel?.hide()
             dashboard?.hide()
+            fleetPanel?.hide()
             claudeMenu?.hide()
             wallpaperLauncher?.hide()
             themeLauncher?.hide(animated: false)
@@ -587,6 +592,8 @@ public final class ShellController {
         claudeMenu = ClaudeMenu(viewModel: viewModel)
         dashboard?.hide()
         dashboard = DashboardPanel(viewModel: viewModel, margin: panelMargin, config: loader.config.dashboard)
+        fleetPanel?.hide()
+        fleetPanel = FleetPanel(viewModel: viewModel)
     }
 
     private func makeWallpaperLauncher() {

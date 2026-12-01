@@ -181,7 +181,7 @@ public enum AeroSpaceConfig {
 
     static let menus = [
         ("alt-r", "app_launcher_toggle"), ("alt-s", "script_launcher_toggle"), ("alt-v", "clipboard_toggle"),
-        ("alt-d", "dashboard_toggle"), ("alt-c", "claude_toggle"), ("alt-t", "theme_launcher_toggle"),
+        ("alt-d", "dashboard_toggle"), ("alt-f", "fleet_toggle"), ("alt-c", "claude_toggle"), ("alt-t", "theme_launcher_toggle"),
         ("alt-w", "wallpaper_launcher_toggle"), ("alt-a", "music_launcher_toggle"), ("alt-n", "notification_center_toggle"),
         ("alt-x", "power_menu_toggle"), ("alt-b", "border_toggle"), ("alt-shift-b", "bluetooth_menu_toggle"),
         ("alt-shift-m", "music_play_pause"), ("alt-ctrl-m", "music_next"), ("alt-ctrl-shift-m", "music_previous"),
