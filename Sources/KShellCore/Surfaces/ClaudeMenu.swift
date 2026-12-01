@@ -17,6 +17,12 @@ import SwiftUI
 /// the permission mode, usage — and Remote Control, which puts this same
 /// conversation on claude.ai/code and the Claude app, so it can be carried on
 /// from the phone. What's said there arrives here too.
+///
+/// Every turn re-reads the whole conversation, so a long one costs more each
+/// time. It's kept small: Claude Code compacts it at 200k tokens rather than
+/// near the top of a 1M window, it's compacted while idle before the prompt
+/// cache runs out (as the terminal does), and one left for hours makes way for
+/// a fresh conversation when the menu next opens.
 final class ClaudeSession: ObservableObject {
     static let shared = ClaudeSession()
 
@@ -58,6 +64,9 @@ final class ClaudeSession: ObservableObject {
     /// Percentages: the context window, and the five-hour and weekly limits.
     struct Usage: Equatable {
         var context: Int?
+        /// Tokens in the context, and where it compacts.
+        var tokens: Int?
+        var compactsAt: Int?
         var fiveHour: Int?
         var week: Int?
     }
@@ -72,6 +81,16 @@ final class ClaudeSession: ObservableObject {
     }
 
     static let models = ["opus", "sonnet", "haiku", "fable"]
+    /// Where Claude Code compacts: past this, every turn re-reads the lot.
+    static let compactWindow = 200_000
+    /// Idle this long, the conversation is compacted before the hour-long
+    /// prompt cache runs out — or the next message would pay for it all again.
+    static let idleCompactAfter: TimeInterval = 54 * 60
+    static let idleCompactMin = 60_000
+    /// Left this long and this big, a conversation makes way for a fresh one
+    /// when the menu opens.
+    static let staleAfter: TimeInterval = 6 * 3600
+    static let staleMin = 100_000
     /// The modes worth cycling through here. `default` would ask before each
     /// tool, and nothing here can answer.
     static let modes = ["auto", "acceptEdits", "plan"]
@@ -106,6 +125,10 @@ final class ClaudeSession: ObservableObject {
     /// (anything else it echoes was said through Remote Control).
     private var echoes: [String] = []
     private var stopping = false
+    /// The last turn's end, and the idle compaction waiting on it.
+    private var lastActive = Date()
+    private var idleCompact: DispatchWorkItem?
+    private var compacting = false
 
     private init() {
         let state = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/state/kshell")
@@ -134,6 +157,7 @@ final class ClaudeSession: ObservableObject {
         let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !message.isEmpty else { return }
         entries.append(Entry(id: UUID().uuidString, role: .user, text: message))
+        idleCompact?.cancel()
         ensureRunning()
         guard write(["type": "user", "message": ["role": "user", "content": message]]) else {
             note("Couldn't reach Claude Code.")
@@ -186,11 +210,67 @@ final class ClaudeSession: ObservableObject {
         streaming = [:]
         usage = Usage()
         finishTurn()
+        idleCompact?.cancel()
         if saved.remote { ensureRunning() }
     }
 
     /// The title of the conversation on now, once it has one.
     var title: String? { past.first { $0.id == sessionID }?.title }
+
+    /// Opening the menu on a conversation left for hours, and big: start a
+    /// fresh one rather than pay to re-read it all. It's still under ⌃O.
+    func freshenIfStale() {
+        guard !busy else { return }
+        let file = transcript, id = sessionID, running = process?.isRunning == true
+        let idle = running ? lastActive : (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        guard let idle, Date().timeIntervalSince(idle) > Self.staleAfter else { return }
+        let known = usage.tokens
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let size = known ?? Self.contextSize(in: file), size >= Self.staleMin else { return }
+            DispatchQueue.main.async {
+                guard let self, self.sessionID == id, !self.busy else { return }
+                let hours = Int(Date().timeIntervalSince(idle) / 3600)
+                self.startOver()
+                self.note("New conversation — the last one sat \(hours)h at \(size / 1000)k tokens, and picking it up would re-read it all. ⌃O to go back to it.")
+            }
+        }
+    }
+
+    /// How big the conversation was at its last turn, from the transcript:
+    /// what that turn's request carried. Unknown once it's been compacted since.
+    private static func contextSize(in file: URL) -> Int? {
+        for line in lines(of: file, from: .end, bytes: 1 << 20).reversed() {
+            if line.contains(#""compact_boundary""#) { return nil }
+            guard line.contains(#""type":"assistant""#), line.contains(#""usage""#),
+                  let event = json(line), event["isSidechain"] as? Bool != true,
+                  let usage = (event["message"] as? [String: Any])?["usage"] as? [String: Any] else { continue }
+            return ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"]
+                .reduce(0) { $0 + ((usage[$1] as? NSNumber)?.intValue ?? 0) }
+        }
+        return nil
+    }
+
+    /// After a turn: if nothing more is said for a while, compact before the
+    /// cache runs out.
+    private func scheduleIdleCompact() {
+        idleCompact?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.compactIfIdle() }
+        idleCompact = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.idleCompactAfter, execute: work)
+    }
+
+    private func compactIfIdle() {
+        guard process?.isRunning == true, !busy else { return }
+        request(["subtype": "get_context_usage", "detail": "summary"]) { [weak self] response, _ in
+            guard let self, !self.busy, self.process?.isRunning == true,
+                  let tokens = response["totalTokens"] as? Int, tokens >= Self.idleCompactMin else { return }
+            guard self.write(["type": "user", "message": ["role": "user", "content": "/compact"]]) else { return }
+            self.echoes.append("/compact")
+            self.compacting = true
+            self.busy = true
+            self.status = "compacting…"
+        }
+    }
 
     /// Look again at the conversations Claude Code has filed for this
     /// directory. Only the ends of each are read: a long one runs to hundreds
@@ -347,8 +427,12 @@ final class ClaudeSession: ObservableObject {
     /// a process that's already running; it doesn't start one for this.
     func refreshUsage() {
         guard process?.isRunning == true else { return }
-        request(["subtype": "get_context_usage"]) { [weak self] response, _ in
+        // the summary is worked out locally; the full breakdown counts each
+        // part with the API
+        request(["subtype": "get_context_usage", "detail": "summary"]) { [weak self] response, _ in
             if let percent = response["percentage"] as? Int { self?.usage.context = percent }
+            if let tokens = response["totalTokens"] as? Int { self?.usage.tokens = tokens }
+            if let at = response["autoCompactThreshold"] as? Int { self?.usage.compactsAt = at }
         }
         request(["subtype": "get_usage"]) { [weak self] response, _ in
             let limits = response["rate_limits"] as? [String: Any]
@@ -420,11 +504,12 @@ final class ClaudeSession: ObservableObject {
             resume ? "--resume" : "--session-id", sessionID,
         ]
         if let model = saved.model { flags += ["--model", model] }
-        let command = flags.map(Shell.quote).joined(separator: " ")
+        // compact at a size that's cheap to carry, not near the top of the window
+        let command = "CLAUDE_CODE_AUTO_COMPACT_WINDOW=\(Self.compactWindow) claude " + flags.map(Shell.quote).joined(separator: " ")
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/zsh")
         // a login shell, for the PATH and environment a terminal would have
-        process.arguments = ["-lc", "exec claude \(command)"]
+        process.arguments = ["-lc", "exec env \(command)"]
         process.currentDirectoryURL = directory
         let stdin = Pipe(), stdout = Pipe()
         process.standardInput = stdin
@@ -508,6 +593,12 @@ final class ClaudeSession: ObservableObject {
                 if busy { status = "thinking…" } else if status == "starting…" { status = "ready" }
             case "status":
                 if let mode = event["permissionMode"] as? String { self.mode = mode }
+                if event["status"] as? String == "compacting" { status = "compacting…" }
+            case "compact_boundary":
+                let meta = event["compact_metadata"] as? [String: Any] ?? event["compactMetadata"] as? [String: Any]
+                let before = (meta?["pre_tokens"] ?? meta?["preTokens"]) as? Int
+                let why = compacting ? "while idle, before the cache ran out" : "to keep each turn cheap"
+                note("Compacted \(why)" + (before.map { " — \($0 / 1000)k tokens summarized." } ?? "."))
             case "bridge_state":
                 if saved.remote, let state = event["state"] as? String { remote.state = state }
             default:
@@ -576,7 +667,9 @@ final class ClaudeSession: ObservableObject {
                 status = "thinking…"
             }
         case "result":
-            if stopping {
+            if compacting {
+                // the idle compaction's own result: nothing more to say
+            } else if stopping {
                 note("Stopped.")
             } else if event["is_error"] as? Bool == true, let message = event["result"] as? String, !message.isEmpty {
                 note(message)
@@ -589,8 +682,11 @@ final class ClaudeSession: ObservableObject {
     }
 
     private func finishTurn() {
+        if process?.isRunning == true { scheduleIdleCompact() }
+        lastActive = Date()
         busy = false
         stopping = false
+        compacting = false
         status = "ready"
         streaming = [:]
         for index in entries.indices where entries[index].running { entries[index].running = false }
@@ -687,6 +783,7 @@ final class ClaudeMenu {
         // conversation must be reachable from the phone from the start.
         let session = ClaudeSession.shared
         overlay.onShow = {
+            session.freshenIfStale()
             session.refreshUsage()
             session.refreshPast()
         }
@@ -758,7 +855,7 @@ struct ClaudeMenuView: View {
                     .buttonStyle(.plain)
                     .help("Permission mode — ⌃X for the next")
                     if let context = session.usage.context {
-                        Meter(label: "ctx", value: context, palette: palette).help("Context window used")
+                        Meter(label: "ctx", value: context, palette: palette).help(contextHelp)
                     }
                     if let hours = session.usage.fiveHour {
                         Meter(label: "5h", value: hours, palette: palette).help("Five-hour limit used")
@@ -808,6 +905,12 @@ struct ClaudeMenuView: View {
         .onExitCommand { back() }
         .onAppear { refocus() }
         .onPanelKey { refocus() }
+    }
+
+    private var contextHelp: String {
+        guard let tokens = session.usage.tokens else { return "Context window used" }
+        let at = session.usage.compactsAt.map { ", compacts at \($0 / 1000)k" } ?? ""
+        return "Context: \(tokens / 1000)k tokens\(at)"
     }
 
     private var subtitle: String {

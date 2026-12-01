@@ -11,7 +11,7 @@
   `launchctl bootout`) kills the session mid-reply. Check first:
 
   ```sh
-  pid=$$; while [ "$pid" -gt 1 ]; do ps -o comm= -p "$pid"; pid=$(ps -o ppid= -p "$pid" | tr -d ' '); done | grep -qx kshell && echo inside
+  pid=$$; while [ "$pid" -gt 1 ]; do ps -o comm= -p "$pid"; pid=$(ps -o ppid= -p "$pid" | tr -d ' '); done | grep -qE "(^|/)kshell$" && echo inside
   ```
 
   Inside, finish everything else first, then ask the user to restart from a
