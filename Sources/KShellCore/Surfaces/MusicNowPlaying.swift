@@ -113,6 +113,11 @@ private func prefersDarkText(on colour: NSColor) -> Bool {
 /// the cover breathes on the bass, a spectrum ripples under the controls, and
 /// the progress line is a wave that runs while the song plays and lies flat
 /// when it is paused.
+///
+/// Arcane wears its own colours instead of the cover's, like the rest of its
+/// menus: violet lines running into rose, a dark glass orb to play, italic
+/// lettering, and a still violet glow behind the circle in place of the
+/// turning, blurred cover (which redrew every frame).
 struct NowPlayingCard: View {
     @ObservedObject var player: MusicPlayer
     let theme: Theme
@@ -122,8 +127,12 @@ struct NowPlayingCard: View {
     private var foreground: Color { theme.foreground?.color ?? .white }
     private var dim: Color { (theme.dim ?? theme.foreground)?.color ?? .gray }
     private var path: String? { player.current?.artworkPath }
-    private var tintColour: NSColor? { ArtworkCache.shared.tint(path) }
+    private var arcane: Bool { Arcane.isArcane(theme) }
+    private var tintColour: NSColor? { arcane ? theme.accent?.nsColor : ArtworkCache.shared.tint(path) }
     private var tint: Color { tintColour.map(Color.init(nsColor:)) ?? fallbackAccent }
+    private var rose: Color { theme.highlight?.color ?? tint }
+    /// Where a line or slider runs to: rose for Arcane, the tint otherwise.
+    private var glow: Color? { arcane ? rose : nil }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -133,9 +142,8 @@ struct NowPlayingCard: View {
                 } else if Neon.isNeon(theme) {
                     NeonCover(player: player, path: path, magenta: theme.accent?.color ?? tint,
                               cyan: theme.highlight?.color ?? tint, yellow: theme.mid?.color ?? .yellow)
-                } else if Arcane.isArcane(theme) {
-                    ArcaneCover(player: player, path: path, tint: tint,
-                                rose: theme.highlight?.color ?? tint)
+                } else if arcane {
+                    ArcaneCover(player: player, path: path, tint: tint, rose: rose)
                 } else if Eclipse.isEclipse(theme) {
                     EclipseCover(player: player, path: path, gold: theme.accent?.color ?? tint,
                                  silver: theme.highlight?.color ?? tint)
@@ -153,14 +161,14 @@ struct NowPlayingCard: View {
             .padding(.top, 20)
             titles
                 .padding(.top, 18)
-            WaveProgress(player: player, tint: tint, dim: dim, font: bar.fontFamily)
+            WaveProgress(player: player, tint: tint, glow: glow, dim: dim, font: bar.fontFamily)
                 .padding(.top, 12)
             transport
                 .padding(.top, 8)
-            SpectrumRibbon(spectrum: player.spectrum, tint: tint, playing: player.isPlaying)
+            SpectrumRibbon(spectrum: player.spectrum, tint: tint, heart: glow, playing: player.isPlaying)
                 .frame(height: 26)
                 .padding(.top, 12)
-            VolumeSlider(player: player, tint: tint, dim: dim)
+            VolumeSlider(player: player, tint: tint, glow: glow, dim: dim)
                 .padding(.top, 10)
             Spacer(minLength: 8)
             upNext
@@ -168,7 +176,13 @@ struct NowPlayingCard: View {
         }
         .padding(.horizontal, 20)
         .frame(maxHeight: .infinity)
-        .background { AmbientArt(path: path, tint: tint, playing: player.isPlaying) }
+        .background {
+            if arcane {
+                ArcaneAmbient(violet: tint, rose: rose)
+            } else {
+                AmbientArt(path: path, tint: tint, playing: player.isPlaying)
+            }
+        }
         .clipped()
         .animation(.kLayout, value: path)
     }
@@ -176,14 +190,17 @@ struct NowPlayingCard: View {
     private var titles: some View {
         VStack(spacing: 3) {
             Text(player.current?.displayTitle ?? "Nothing playing")
-                .font(.custom(bar.fontFamily, size: 16))
-                .foregroundColor(player.current == nil ? dim : foreground)
+                .font(arcane ? .custom(bar.fontFamily, size: 17).italic() : .custom(bar.fontFamily, size: 16))
+                .foregroundStyle(player.current == nil ? AnyShapeStyle(dim)
+                    : arcane ? AnyShapeStyle(LinearGradient(colors: [foreground, rose], startPoint: .leading, endPoint: .trailing))
+                    : AnyShapeStyle(foreground))
+                .shadow(color: arcane ? tint.opacity(0.8) : .clear, radius: 8)
                 .lineLimit(1)
                 .id("title-\(player.current?.path ?? "")")
                 .transition(.blurSwap)
-            Text(subtitle)
-                .font(.custom(bar.fontFamily, size: 11.5))
-                .foregroundColor(player.current == nil ? dim.opacity(0.7) : tint)
+            Text(arcane && player.current != nil ? "✦ " + subtitle : subtitle)
+                .font(arcane ? .custom(bar.fontFamily, size: 11.5).italic() : .custom(bar.fontFamily, size: 11.5))
+                .foregroundColor(player.current == nil ? dim.opacity(0.7) : arcane ? foreground.opacity(0.6) : tint)
                 .lineLimit(1)
                 .id("artist-\(player.current?.path ?? "")")
                 .transition(.blurSwap)
@@ -204,15 +221,15 @@ struct NowPlayingCard: View {
             }
             .help(player.shuffle ? "shuffle on" : "shuffle off")
             Spacer(minLength: 0)
-            SkipButton(symbol: "backward.fill", colour: foreground) { player.previous() }
+            SkipButton(symbol: "backward.fill", colour: arcane ? tint : foreground, glow: arcane) { player.previous() }
                 .disabled(!player.hasTrack)
             Spacer(minLength: 0)
             PlayButton(playing: player.isPlaying, tint: tint, tintColour: tintColour,
-                       hud: Hud.isHud(theme), arcane: Arcane.isArcane(theme),
+                       hud: Hud.isHud(theme), arcane: arcane, rose: rose,
                        neon: Neon.isNeon(theme), eclipse: Eclipse.isEclipse(theme),
                        abyss: Abyss.isAbyss(theme), flagship: Flagship(theme: theme)) { player.toggle() }
             Spacer(minLength: 0)
-            SkipButton(symbol: "forward.fill", colour: foreground) { player.next() }
+            SkipButton(symbol: "forward.fill", colour: arcane ? tint : foreground, glow: arcane) { player.next() }
                 .disabled(!player.hasTrack)
             Spacer(minLength: 0)
             ToggleGlyph(
@@ -242,10 +259,10 @@ struct NowPlayingCard: View {
                     .frame(width: 30, height: 30)
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("UP NEXT")
-                            .font(.system(size: 8.5, weight: .bold))
-                            .tracking(1.2)
-                            .foregroundColor(tint.opacity(0.9))
+                        Text(arcane ? "✦ up next" : "UP NEXT")
+                            .font(arcane ? .custom(bar.fontFamily, size: 9.5).italic() : .system(size: 8.5, weight: .bold))
+                            .tracking(arcane ? 0.4 : 1.2)
+                            .foregroundColor(arcane ? rose.opacity(0.85) : tint.opacity(0.9))
                         Text(next.displayTitle)
                             .font(.custom(bar.fontFamily, size: 11))
                             .foregroundColor(foreground.opacity(0.85))
@@ -257,7 +274,17 @@ struct NowPlayingCard: View {
                         .foregroundColor(dim)
                 }
                 .padding(8)
-                .background(RoundedRectangle(cornerRadius: 11).fill(Color.white.opacity(0.05)))
+                .background {
+                    if arcane {
+                        // like an Arcane launcher's tile
+                        RoundedRectangle(cornerRadius: 11)
+                            .fill(LinearGradient(colors: [tint.opacity(0.16), rose.opacity(0.06)],
+                                                 startPoint: .leading, endPoint: .trailing))
+                            .overlay(RoundedRectangle(cornerRadius: 11).stroke(tint.opacity(0.35), lineWidth: 0.8))
+                    } else {
+                        RoundedRectangle(cornerRadius: 11).fill(Color.white.opacity(0.05))
+                    }
+                }
                 .contentShape(Rectangle())
             }
             .pressBounce()
@@ -411,6 +438,33 @@ struct AmbientArt: View {
     }
 }
 
+/// Arcane's card background: the circle's light spilling down the card, violet
+/// with a breath of rose. Still — the cover-wash it replaces re-blurred a
+/// turning image every frame the song played.
+private struct ArcaneAmbient: View {
+    let violet: Color
+    let rose: Color
+
+    var body: some View {
+        ZStack {
+            violet.opacity(0.05)
+            RadialGradient(colors: [violet.opacity(0.26), violet.opacity(0.08), .clear],
+                           center: UnitPoint(x: 0.5, y: 0.2), startRadius: 20, endRadius: 260)
+            RadialGradient(colors: [rose.opacity(0.10), .clear],
+                           center: UnitPoint(x: 0.5, y: 0.62), startRadius: 0, endRadius: 170)
+        }
+        .mask(LinearGradient(
+            stops: [
+                .init(color: .black, location: 0),
+                .init(color: .black, location: 0.45),
+                .init(color: .clear, location: 0.92),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        ))
+    }
+}
+
 // MARK: - progress
 
 /// The progress line: a running wave over the part already played, a flat line
@@ -419,6 +473,8 @@ struct AmbientArt: View {
 private struct WaveProgress: View {
     @ObservedObject var player: MusicPlayer
     let tint: Color
+    /// What the wave runs into at its head (Arcane's rose); the tint if nil.
+    var glow: Color? = nil
     let dim: Color
     let font: String
 
@@ -439,13 +495,16 @@ private struct WaveProgress: View {
                             .frame(width: max(0, width - x - 6), height: 3)
                             .offset(x: x + 6)
                         Wave(progress: fraction, amplitude: player.isPlaying && scrub == nil ? 3.2 : 0, phase: phase)
-                            .stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .stroke(LinearGradient(colors: [tint, glow ?? tint],
+                                                   startPoint: .leading, endPoint: UnitPoint(x: max(0.01, fraction), y: 0.5)),
+                                    style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .shadow(color: glow == nil ? .clear : tint.opacity(0.7), radius: 4)
                             .animation(.kBouncy, value: player.isPlaying)
                             .animation(.kBouncy, value: scrub == nil)
                         Capsule()
-                            .fill(tint)
+                            .fill(glow ?? tint)
                             .frame(width: scrub != nil ? 7 : (hovering ? 5 : 4), height: scrub != nil ? 22 : (hovering ? 18 : 14))
-                            .shadow(color: tint.opacity(0.6), radius: scrub != nil ? 8 : 3)
+                            .shadow(color: (glow ?? tint).opacity(0.6), radius: scrub != nil ? 8 : 3)
                             .offset(x: x - 2)
                             .animation(.kHover, value: hovering)
                             .animation(.kHover, value: scrub != nil)
@@ -528,8 +587,9 @@ struct PlayButton: View {
     let tintColour: NSColor?
     /// Stark: a hexagon in a turning ring.
     var hud = false
-    /// Arcane: an orb of light with a halo.
+    /// Arcane: a dark glass orb lit violet from within, a rose halo round it.
     var arcane = false
+    var rose: Color = .pink
     /// Neon: a slanted magenta block with a cyan echo.
     var neon = false
     /// Eclipse: the moon's dark face, its corona blazing while it plays.
@@ -582,13 +642,15 @@ struct PlayButton: View {
                         .shadow(color: tint.opacity(hovering ? 1 : 0.7), radius: hovering ? 18 : 11)
                 } else if arcane {
                     Circle()
-                        .stroke(tint.opacity(playing ? 0.5 : 0.2), lineWidth: 1)
+                        .stroke(rose.opacity(playing ? 0.5 : 0.2), lineWidth: 1)
                         .frame(width: 70, height: 70)
                         .scaleEffect(playing ? 1.06 : 0.95)
                     Circle()
-                        .fill(RadialGradient(colors: [.white.opacity(0.9), tint, tint.opacity(0.6)],
-                                             center: .topLeading, startRadius: 2, endRadius: 60))
-                        .shadow(color: tint.opacity(hovering ? 1 : 0.75), radius: hovering ? 20 : 12)
+                        .fill(RadialGradient(colors: [tint.opacity(0.55), tint.opacity(0.22), tint.opacity(0.1)],
+                                             center: UnitPoint(x: 0.5, y: 0.35), startRadius: 2, endRadius: 36))
+                        .overlay(Circle().stroke(LinearGradient(colors: [rose, tint], startPoint: .top, endPoint: .bottom),
+                                                 lineWidth: 1.2))
+                        .shadow(color: tint.opacity(hovering ? 1 : 0.7), radius: hovering ? 18 : 10)
                         .frame(width: 56, height: 56)
                 } else if hud {
                     SpinningRing(colour: tint.opacity(playing ? 0.8 : 0.3), dash: [3, 4], width: 1.2, period: playing ? 3 : 12)
@@ -607,7 +669,7 @@ struct PlayButton: View {
                     .font(.system(size: 20, weight: .bold))
                     .foregroundColor(newer.map { NewerFlagshipPlayFace.glyph(for: $0, playing: playing, tint: tint) }
                                      ?? (hud && !playing || eclipse ? tint
-                                     : abyss ? .white
+                                     : abyss || arcane ? .white
                                      : (tintColour.map(prefersDarkText) ?? true ? .black.opacity(0.82) : .white)))
                     .contentTransition(.symbolEffect(.replace.downUp))
                     .offset(x: playing ? 0 : 1.5)
@@ -628,6 +690,8 @@ struct PlayButton: View {
 struct SkipButton: View {
     let symbol: String
     let colour: Color
+    /// Lit in its own colour (Arcane's glyphs glow, like its launchers' icons).
+    var glow = false
     let action: () -> Void
 
     @State private var kicks = 0
@@ -641,9 +705,10 @@ struct SkipButton: View {
             Image(systemName: symbol)
                 .font(.system(size: 17))
                 .foregroundColor(colour.opacity(hovering ? 1 : 0.8))
+                .shadow(color: glow ? colour.opacity(hovering ? 0.9 : 0.5) : .clear, radius: 5)
                 .symbolEffect(.bounce.down, value: kicks)
                 .frame(width: 36, height: 36)
-                .background(Circle().fill(Color.white.opacity(hovering ? 0.1 : 0)))
+                .background(Circle().fill((glow ? colour : Color.white).opacity(hovering ? (glow ? 0.14 : 0.1) : 0)))
                 .contentShape(Circle())
         }
         .pressBounce()
@@ -687,6 +752,8 @@ private struct ToggleGlyph: View {
 private struct VolumeSlider: View {
     @ObservedObject var player: MusicPlayer
     let tint: Color
+    /// What the fill runs into (Arcane's rose); the tint if nil.
+    var glow: Color? = nil
     let dim: Color
 
     @State private var dragging = false
@@ -706,7 +773,8 @@ private struct VolumeSlider: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(dim.opacity(0.22))
                     Capsule()
-                        .fill(LinearGradient(colors: [tint.opacity(0.6), tint], startPoint: .leading, endPoint: .trailing))
+                        .fill(LinearGradient(colors: [tint.opacity(0.6), glow ?? tint], startPoint: .leading, endPoint: .trailing))
+                        .shadow(color: glow == nil ? .clear : tint.opacity(0.6), radius: 4)
                         .frame(width: max(thick, geo.size.width * player.volume))
                 }
                 .frame(height: thick)
@@ -740,6 +808,9 @@ private struct VolumeSlider: View {
 private struct SpectrumRibbon: View {
     @ObservedObject var spectrum: AudioSpectrum
     let tint: Color
+    /// The colour of the middle bars, fading out to the tint at the edges
+    /// (Arcane's rose heart); all tint if nil.
+    var heart: Color? = nil
     let playing: Bool
 
     private let half = 22
@@ -770,9 +841,10 @@ private struct SpectrumRibbon: View {
                     height: height
                 )
                 let fade = 1 - Double(distance) / Double(half) * 0.65
+                let colour = heart.map { distance < half / 4 ? $0 : tint } ?? tint
                 context.fill(
                     Path(roundedRect: rect, cornerRadius: barWidth / 2),
-                    with: .color(tint.opacity((playing ? 0.85 : 0.3) * fade))
+                    with: .color(colour.opacity((playing ? 0.85 : 0.3) * fade))
                 )
             }
         }
@@ -949,16 +1021,9 @@ private struct ArcaneCover: View {
                 .opacity(0.8)
             MagicCircle(violet: tint, rose: rose, lineWidth: 1.2, period: player.isPlaying ? 16 : 40)
                 .frame(width: 210, height: 210)
-            ForEach(0..<3, id: \.self) { index in
-                Spinning(period: 4 + Double(index) * 1.7, clockwise: index != 1) {
-                    Image(systemName: "sparkle")
-                        .font(.system(size: 9 - CGFloat(index)))
-                        .foregroundColor(.white)
-                        .shadow(color: index == 1 ? rose : tint, radius: 5)
-                        .offset(y: -96 + CGFloat(index) * 8)
-                }
+            ArcaneOrbit(violet: NSColor(tint), rose: NSColor(rose))
+                .frame(width: 236, height: 236)
                 .opacity(player.isPlaying ? 1 : 0.25)
-            }
             disc
                 .id(path ?? "none")
                 .transition(.asymmetric(
@@ -992,6 +1057,90 @@ private struct ArcaneCover: View {
         .overlay(Circle().stroke(LinearGradient(colors: [rose, tint], startPoint: .top, endPoint: .bottom), lineWidth: 1.5))
         .shadow(color: tint, radius: 16)
         .shadow(color: rose.opacity(0.5), radius: 30)
+    }
+}
+
+/// Three sparks orbiting the Arcane cover at different speeds and heights.
+/// Core Animation rather than SwiftUI's repeating rotation, which re-laid-out
+/// the whole music panel on the main thread every frame.
+private struct ArcaneOrbit: NSViewRepresentable {
+    let violet: NSColor
+    let rose: NSColor
+
+    func makeNSView(context: Context) -> ArcaneOrbitView { ArcaneOrbitView() }
+
+    func updateNSView(_ view: ArcaneOrbitView, context: Context) {
+        view.configure(colours: [violet, rose, violet])
+    }
+}
+
+final class ArcaneOrbitView: NSView {
+    private var arms: [CALayer] = []
+    private var colours: [NSColor] = []
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.masksToBounds = false
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func configure(colours: [NSColor]) {
+        guard colours != self.colours else { return }
+        self.colours = colours
+        rebuild()
+    }
+
+    private func rebuild() {
+        arms.forEach { $0.removeFromSuperlayer() }
+        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+        arms = colours.enumerated().map { index, colour in
+            // an arm the size of the view, turning about its centre, with the
+            // spark near its top
+            let arm = CALayer()
+            let spark = CALayer()
+            let image = TwinklesView.sparkle(colour.blended(withFraction: 0.65, of: .white) ?? colour, scale: scale)
+            spark.contents = image
+            spark.contentsScale = scale
+            let size = CGFloat(image.width) / scale * (1 - CGFloat(index) * 0.12)
+            spark.bounds = CGRect(x: 0, y: 0, width: size, height: size)
+            spark.name = "\(index)"
+            arm.addSublayer(spark)
+
+            let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+            turn.fromValue = 0
+            turn.toValue = (index == 1 ? 1 : -1) * 2 * Double.pi
+            turn.duration = 4 + Double(index) * 1.7
+            turn.repeatCount = .infinity
+            // ~150 pt/s round the rim: too quick for the ambient 30 fps
+            turn.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+            arm.add(turn, forKey: "orbit")
+            layer?.addSublayer(arm)
+            return arm
+        }
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (index, arm) in arms.enumerated() {
+            arm.bounds = bounds
+            arm.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            // as before: 96, 88 and 80 points out from the centre
+            let radius = 96 - CGFloat(index) * 8
+            arm.sublayers?.first?.position = CGPoint(x: bounds.midX, y: bounds.midY + radius)
+        }
+        CATransaction.commit()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        if !colours.isEmpty { rebuild() }
     }
 }
 
