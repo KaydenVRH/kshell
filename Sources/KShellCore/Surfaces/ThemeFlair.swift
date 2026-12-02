@@ -253,8 +253,13 @@ struct FlagshipFlair: ViewModifier {
                 }
                 .overlay {
                     if open {
-                        RainStreaks(colour: accent.opacity(0.4), count: 8)
-                            .transition(.opacity)
+                        ZStack {
+                            SheetLightning(colour: accent, every: 31)
+                            RainStreaks(colour: accent.opacity(0.45), count: 10)
+                            LiveBorder(shape: RoundedRectangle(cornerRadius: 8), colour: accent, amplitude: 1.8, core: 0.8)
+                        }
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
                     }
                 }
         }

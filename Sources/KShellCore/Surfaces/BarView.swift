@@ -86,9 +86,9 @@ public struct BarView: View {
                             .frame(height: viewModel.appearance.height)
                             .allowsHitTesting(false)
                     } else if Tempest.isTempest(viewModel.theme) {
-                        // Tempest: current along the foot, sparking.
+                        // Tempest: current along the foot, surging.
                         TempestBarTrim()
-                            .frame(height: 6)
+                            .frame(height: 10)
                             .allowsHitTesting(false)
                     }
                 }

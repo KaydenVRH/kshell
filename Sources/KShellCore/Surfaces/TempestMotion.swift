@@ -5,9 +5,10 @@ import QuartzCore
 /// discharged.
 ///
 /// Opening: a bolt comes down out of the storm onto the panel's middle; where
-/// it lands there is a white flash, and the panel is there — a touch too big,
-/// snapping to size — flickering as the light dies, its edges crackling with
-/// what's left of the charge. Closing: the charge builds, arcs climb all over
+/// it lands there is a white flash and a shockwave rings out, and the panel
+/// is there — a touch too big, snapping to size — flickering as the light
+/// dies, its edges crackling with what's left of the charge, a thinner
+/// sister bolt forking down beside the first. Closing: the charge builds, arcs climb all over
 /// its edges and it glows white, then it flickers out and the bolt goes back
 /// up into the storm with a spit of sparks.
 final class TempestPanelMotion: PanelTimeline {
@@ -166,7 +167,10 @@ final class TempestPanelLights {
     let layer = CALayer()
     private let boltGlow: CAShapeLayer
     private let boltCore: CAShapeLayer
+    private let sisterGlow: CAShapeLayer
+    private let sisterCore: CAShapeLayer
     private let arcs = CAShapeLayer()
+    private let ring = CAShapeLayer()
     private let sparks = CAEmitterLayer()
     private var lastStrikes = -1
     private var sparked = false
@@ -176,9 +180,24 @@ final class TempestPanelLights {
         let bolt = Tempest.boltLayers(in: .zero, glow: 14, core: 2.4)
         boltGlow = bolt.glow
         boltCore = bolt.core
+        let sister = Tempest.boltLayers(in: .zero, glow: 8, core: 1.3)
+        sisterGlow = sister.glow
+        sisterCore = sister.core
         layer.masksToBounds = false
+        layer.addSublayer(sisterGlow)
+        layer.addSublayer(sisterCore)
         layer.addSublayer(boltGlow)
         layer.addSublayer(boltCore)
+
+        ring.fillColor = nil
+        ring.strokeColor = Tempest.flash.cgColor
+        ring.lineWidth = 2
+        ring.shadowColor = Tempest.volt.cgColor
+        ring.shadowRadius = 8
+        ring.shadowOpacity = 1
+        ring.shadowOffset = .zero
+        ring.opacity = 0
+        layer.addSublayer(ring)
 
         arcs.fillColor = nil
         arcs.strokeColor = Tempest.flash.cgColor
@@ -217,11 +236,18 @@ final class TempestPanelLights {
         if frame.strikes != lastStrikes {
             lastStrikes = frame.strikes
             sparked = false
-            let path = Tempest.lightning(from: from, to: target, seed: frame.strikes * 13 + 5, roughness: 0.3, forks: 2)
+            let path = Tempest.lightning(from: from, to: target, seed: frame.strikes * 13 + 5, roughness: 0.3, forks: 3)
             boltGlow.path = path
             boltCore.path = path
+            // the sister: off to one side, down onto a corner of the panel
+            let side: CGFloat = frame.strikes % 2 == 0 ? 1 : -1
+            let corner = CGPoint(x: rect.midX + side * rect.width * 0.32, y: rect.midY + (from.y > rect.midY ? 1 : -1) * rect.height * 0.3)
+            let sister = Tempest.lightning(from: CGPoint(x: from.x + side * 70, y: from.y), to: corner,
+                                           seed: frame.strikes * 17 + 9, roughness: 0.38, forks: 1)
+            sisterGlow.path = sister
+            sisterCore.path = sister
         }
-        for shape in [boltGlow, boltCore] {
+        for shape in [boltGlow, boltCore, sisterGlow, sisterCore] {
             shape.frame = layer.bounds
             if frame.closing {
                 // going back up: drawn from the panel outward
@@ -231,7 +257,8 @@ final class TempestPanelLights {
                 shape.strokeStart = 0
                 shape.strokeEnd = frame.bolt
             }
-            shape.opacity = Float(frame.boltLight)
+            let sister = shape === sisterGlow || shape === sisterCore
+            shape.opacity = Float(frame.boltLight) * (sister ? (frame.strikes % 3 == 0 ? 0.3 : 0.75) : 1)
         }
 
         // sparks where it lands, or where it leaves from
@@ -241,6 +268,7 @@ final class TempestPanelLights {
             sparks.beginTime = CACurrentMediaTime()
             sparks.birthRate = 1
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.07) { [sparks] in sparks.birthRate = 0 }
+            if !frame.closing { shockwave(at: target, size: max(rect.width, rect.height)) }
         }
 
         // arcs over the edges, redrawn every frame they show
@@ -255,11 +283,32 @@ final class TempestPanelLights {
         }
     }
 
+    /// A ring of light racing out from where the bolt landed.
+    private func shockwave(at point: CGPoint, size: CGFloat) {
+        let r = max(40, size * 0.35)
+        ring.bounds = CGRect(x: 0, y: 0, width: r * 2, height: r * 2)
+        ring.position = point
+        ring.path = CGPath(ellipseIn: ring.bounds.insetBy(dx: 2, dy: 2), transform: nil)
+        let grow = CABasicAnimation(keyPath: "transform.scale")
+        grow.fromValue = 0.1
+        grow.toValue = 1.6
+        grow.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        fade.values = [0.9, 0.6, 0]
+        fade.keyTimes = [0, 0.4, 1]
+        let group = CAAnimationGroup()
+        group.animations = [grow, fade]
+        group.duration = 0.45
+        ring.add(group, forKey: "shockwave")
+    }
+
     func clear() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         boltGlow.opacity = 0
         boltCore.opacity = 0
+        sisterGlow.opacity = 0
+        sisterCore.opacity = 0
         arcs.opacity = 0
         sparks.birthRate = 0
         CATransaction.commit()
