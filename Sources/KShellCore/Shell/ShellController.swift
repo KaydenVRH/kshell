@@ -193,9 +193,19 @@ public final class ShellController {
         eventTokens.append(bus.observe("dashboard_toggle") { [weak self] _ in self?.dashboard?.toggle() })
         eventTokens.append(bus.observe("dashboard_open") { [weak self] _ in self?.dashboard?.show() })
         eventTokens.append(bus.observe("dashboard_close") { [weak self] _ in self?.dashboard?.hide() })
-        eventTokens.append(bus.observe("fleet_toggle") { [weak self] _ in self?.fleetPanel?.toggle() })
-        eventTokens.append(bus.observe("fleet_open") { [weak self] _ in self?.fleetPanel?.show() })
+        // While the Fleet switch is off the panel can't open (and closes).
+        eventTokens.append(bus.observe("fleet_toggle") { [weak self] _ in
+            guard FleetSwitch.shared.isOn else { return }
+            self?.fleetPanel?.toggle()
+        })
+        eventTokens.append(bus.observe("fleet_open") { [weak self] _ in
+            guard FleetSwitch.shared.isOn else { return }
+            self?.fleetPanel?.show()
+        })
         eventTokens.append(bus.observe("fleet_close") { [weak self] _ in self?.fleetPanel?.hide() })
+        eventTokens.append(bus.observe("fleet_enabled_toggle") { [weak self] _ in self?.setFleetEnabled(!FleetSwitch.shared.isOn) })
+        eventTokens.append(bus.observe("fleet_enable") { [weak self] _ in self?.setFleetEnabled(true) })
+        eventTokens.append(bus.observe("fleet_disable") { [weak self] _ in self?.setFleetEnabled(false) })
         eventTokens.append(bus.observe("wallpaper_launcher_toggle") { [weak self] _ in self?.wallpaperLauncher?.toggle() })
         eventTokens.append(bus.observe("wallpaper_launcher_open") { [weak self] _ in self?.wallpaperLauncher?.show() })
         eventTokens.append(bus.observe("wallpaper_launcher_close") { [weak self] _ in self?.wallpaperLauncher?.hide() })
@@ -594,6 +604,11 @@ public final class ShellController {
         dashboard = DashboardPanel(viewModel: viewModel, margin: panelMargin, config: loader.config.dashboard)
         fleetPanel?.hide()
         fleetPanel = FleetPanel(viewModel: viewModel)
+    }
+
+    private func setFleetEnabled(_ on: Bool) {
+        FleetSwitch.shared.set(on)
+        if !on { fleetPanel?.hide() }
     }
 
     private func makeWallpaperLauncher() {
