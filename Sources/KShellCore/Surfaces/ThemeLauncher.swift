@@ -387,6 +387,10 @@ final class ThemeStore: ObservableObject {
     var config = ThemeLauncherConfig()
 
     func apply(_ theme: ThemeDefinition, then completion: () -> Void) {
+        // The cards keep the list they were drawn with (it's only republished
+        // when the names change), so apply the theme as the config has it now:
+        // an edited blur or colour would otherwise wait for a restart.
+        let theme = config.themes.first { $0.name == theme.name } ?? theme
         _ = ThemeApplier.apply(theme, config: config)
         activeName = theme.name
         completion()
