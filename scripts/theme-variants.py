@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Build Arcane's colour variants from Arcane's own theme files.
+"""Build the trademark themes' colour variants from the themes' own files.
 
-Each variant is Arcane recoloured: the kitty theme, the neovim colorscheme and
-the Claude Code theme are rewritten colour by colour from the table below, so
-they stay in step with Arcane whenever it changes. Run it after editing any of
-themes/*/arcane.*:
+Each variant is its family recoloured (Arcane Moonsteel is Arcane, Phosphor
+Ultraviolet is Phosphor): the kitty theme, the neovim colorscheme and the
+Claude Code theme are rewritten colour by colour from the tables below, so
+they stay in step with their family whenever it changes. Run it after editing
+any of themes/*/arcane.* or themes/*/phosphor.*:
 
-    scripts/arcane-variants.py
+    scripts/theme-variants.py
 
 Colours Arcane uses that the table doesn't name (Claude's shimmers, mostly)
 take the hue shift of the nearest named colour. Errors, successes, warnings,
 diffs and the terminal's red/green/yellow/blue/magenta/cyan keep their meaning
 and are left alone, unless a variant's `plain` table says otherwise. The
-wallpapers are lwp's `arcane-<variant>` shaders.
+wallpapers are lwp's `<family>-<variant>` shaders.
 """
 
 import colorsys
@@ -22,7 +23,7 @@ from pathlib import Path
 THEMES = Path(__file__).resolve().parent.parent / "themes"
 
 # Arcane's colours, and what each variant wears in their place.
-VARIANTS = {
+ARCANE = {
     "bloodmoon": {
         "title": "Bloodmoon",
         "blurb": "crimson spellfire on a wine-dark night, amber highlights, lilac sparks",
@@ -75,8 +76,34 @@ VARIANTS = {
     },
 }
 
-# Colours that mean something on their own: left as they are.
-KEEP = {"ff5c8a", "ff8aaa", "7dffc4", "a8ffd9", "ffd27d", "ffe4a8", "ffe2aa", "ffffff"}
+# Phosphor's.
+PHOSPHOR = {
+    "ultraviolet": {
+        "title": "Ultraviolet",
+        "blurb": "a hot-pink phosphor and its blush of afterglow on a violet-black tube, an ultraviolet lamp",
+        "words": {"green-screen": "pink-screen", "p1 phosphor": "hot-pink phosphor", "p1 green": "hot pink",
+                  "a cooler green": "orchid", "the amber warning lamp": "the ultraviolet lamp",
+                  "teal": "periwinkle"},
+        "map": {
+            "020a05": "0a0209", "010603": "060106", "0a1f12": "1f0a1c", "06140a": "14060f",
+            "0f2a18": "2a0f26", "0f3a1e": "3a0f34", "b4f5c6": "f5c6ec", "2e6b44": "6b2e63",
+            "4f8f66": "8f4f87", "3f8a5a": "8a3f80", "39ff7a": "ff4fd8", "8cffb0": "ff9ce8",
+            "c8ffd8": "ffd0f4", "e8fff0": "fdeaff", "e8ffef": "fdeaff", "7affc8": "c08cff",
+            "b8ffe2": "e0c8ff", "ffb000": "a070ff", "ffd066": "c9a8ff", "4ad6c2": "8c9cff",
+            "8aebdd": "b9c2ff",
+        },
+        # The terminal's colours keep their meaning, but its magenta (Phosphor
+        # wears lime there) turns pink.
+        "ansi": {"b4e85a": "ff4fd8", "d0f590": "ff9ce8"},
+    },
+}
+
+# Each family: its files' name, what it's called, the colours that mean
+# something on their own (left as they are), and its variants.
+FAMILIES = {
+    "arcane": ("Arcane", {"ff5c8a", "ff8aaa", "7dffc4", "a8ffd9", "ffd27d", "ffe4a8", "ffe2aa", "ffffff"}, ARCANE),
+    "phosphor": ("Phosphor", {"ff5f4a", "ff8a78", "ffffff"}, PHOSPHOR),
+}
 CLAUDE_KEEP = re.compile(r"^(error|success|warning|diff|.*_FOR_SUBAGENTS_ONLY)")
 # kitty's ANSI colours (not the blacks and whites, which carry the night)
 KITTY_ANSI = re.compile(r"^color(1|2|3|4|5|6|9|10|11|12|13|14)\s")
@@ -87,14 +114,14 @@ def hls(hex6):
     return colorsys.rgb_to_hls(r, g, b)
 
 
-def recolour(hex6, mapping, kept=None):
+def recolour(hex6, mapping, kept=None, keep=()):
     """A colour's stand-in: named, or shifted like the nearest named colour."""
     hex6 = hex6.lower()
     if kept and hex6 in kept:
         return kept[hex6]
     if hex6 in mapping:
         return mapping[hex6]
-    if hex6 in KEEP:
+    if hex6 in keep:
         return hex6
     h, l, s = hls(hex6)
     if s < 0.15:
@@ -114,7 +141,9 @@ def reword(text, words):
 
     def swap(m):
         new = words[m.group(0).lower()]
-        return new[0].upper() + new[1:] if m.group(0)[0].isupper() else new
+        # capitalised like the word it replaces (not like a code such as "P1")
+        was = m.group(0)
+        return new[0].upper() + new[1:] if was[0].isupper() and not was.split()[0].isupper() else new
     return pattern.sub(swap, text)
 
 
@@ -125,40 +154,43 @@ def plain(text, v):
                   lambda m: "#" + table.get(m.group(1).lower(), m.group(1).lower()), text)
 
 
-def hexes(text, mapping, kept=None):
+def hexes(text, mapping, kept=None, keep=()):
     return re.sub(r"#([0-9a-fA-F]{6})\b",
-                  lambda m: "#" + recolour(m.group(1), mapping, kept) if m.group(1).islower()
-                  else "#" + recolour(m.group(1), mapping, kept).upper(), text)
+                  lambda m: "#" + recolour(m.group(1), mapping, kept, keep) if m.group(1).islower()
+                  else "#" + recolour(m.group(1), mapping, kept, keep).upper(), text)
 
 
-def kitty(slug, v):
+def kitty(family, slug, v):
+    name, keep, _ = FAMILIES[family]
     lines = []
-    for line in (THEMES / "kitty/arcane.conf").read_text().split("\n"):
+    for line in (THEMES / f"kitty/{family}.conf").read_text().split("\n"):
         if line.startswith("## name:"):
-            line = f"## name: Arcane {v['title']}"
+            line = f"## name: {name} {v['title']}"
         elif line.startswith("## blurb:"):
-            line = f"## blurb: Arcane {v['title']} — {v['blurb']}"
+            line = f"## blurb: {name} {v['title']} — {v['blurb']}"
         elif line.startswith("#:"):
             line = reword(line, v["words"])
-        line = plain(line, v) if KITTY_ANSI.match(line) else hexes(line, v["map"], v.get("plain"))
+        line = plain(line, v) if KITTY_ANSI.match(line) else hexes(line, v["map"], v.get("plain"), keep)
         lines.append(line)
-    (THEMES / f"kitty/arcane-{slug}.conf").write_text("\n".join(lines))
+    (THEMES / f"kitty/{family}-{slug}.conf").write_text("\n".join(lines))
 
 
-def nvim(slug, v):
-    text = (THEMES / "nvim/colors/arcane.lua").read_text()
+def nvim(family, slug, v):
+    _, keep, _ = FAMILIES[family]
+    text = (THEMES / f"nvim/colors/{family}.lua").read_text()
     head, sep, body = text.partition('vim.cmd("hi clear")')
-    head = head.replace("arcane.lua", f"arcane-{slug}.lua")
+    head = head.replace(f"{family}.lua", f"{family}-{slug}.lua")
     text = reword(head, v["words"]) + sep + body
-    text = text.replace('colors_name = "arcane"', f'colors_name = "arcane-{slug}"')
+    text = text.replace(f'colors_name = "{family}"', f'colors_name = "{family}-{slug}"')
     # the palette's comments name the colours
     text = re.sub(r"(=\s*\"#[0-9a-f]{6}\",\s*-- )(.*)", lambda m: m.group(1) + reword(m.group(2), v["words"]), text)
-    (THEMES / f"nvim/colors/arcane-{slug}.lua").write_text(hexes(text, v["map"], v.get("plain")))
+    (THEMES / f"nvim/colors/{family}-{slug}.lua").write_text(hexes(text, v["map"], v.get("plain"), keep))
 
 
-def claude(slug, v):
+def claude(family, slug, v):
+    name, keep, _ = FAMILIES[family]
     lines = []
-    for line in (THEMES / "claude/arcane.json").read_text().split("\n"):
+    for line in (THEMES / f"claude/{family}.json").read_text().split("\n"):
         m = re.match(r'(\s*"([^"]+)":\s*"rgb\()(\d+),(\d+),(\d+)(\).*)', line)
         if m:
             old = "".join(f"{int(c):02x}" for c in m.group(3, 4, 5))
@@ -169,14 +201,15 @@ def claude(slug, v):
             if CLAUDE_KEEP.match(m.group(2)) and old not in kept:
                 lines.append(line)
                 continue
-            new = recolour(old, v["map"], kept)
+            new = recolour(old, v["map"], kept, keep)
             line = m.group(1) + ",".join(str(int(new[i:i + 2], 16)) for i in (0, 2, 4)) + m.group(6)
-        lines.append(line.replace('"name": "Arcane"', f'"name": "Arcane {v["title"]}"'))
-    (THEMES / f"claude/arcane-{slug}.json").write_text("\n".join(lines))
+        lines.append(line.replace(f'"name": "{name}"', f'"name": "{name} {v["title"]}"'))
+    (THEMES / f"claude/{family}-{slug}.json").write_text("\n".join(lines))
 
 
-for slug, variant in VARIANTS.items():
-    kitty(slug, variant)
-    nvim(slug, variant)
-    claude(slug, variant)
-    print(f"arcane-{slug}: kitty, nvim, claude")
+for family, (_, _, variants) in FAMILIES.items():
+    for slug, variant in variants.items():
+        kitty(family, slug, variant)
+        nvim(family, slug, variant)
+        claude(family, slug, variant)
+        print(f"{family}-{slug}: kitty, nvim, claude")

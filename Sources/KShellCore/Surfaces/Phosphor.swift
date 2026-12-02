@@ -24,8 +24,8 @@ public enum Phosphor {
     static var pale = NSColor(red: 0.78, green: 1, blue: 0.85, alpha: 1)
     /// The amber warning lamp (the theme's `mid`).
     static var amber = NSColor(red: 1, green: 0.69, blue: 0, alpha: 1)
-    /// The tube, switched off.
-    static let tube = NSColor(red: 0.004, green: 0.04, blue: 0.016, alpha: 1)
+    /// The tube, switched off (the theme's background, opaque).
+    static var tube = NSColor(red: 0.004, green: 0.04, blue: 0.016, alpha: 1)
 
     /// How far a resting panel's edges bow out (see `PanelStyle.bulge`).
     static let panelBulge: CGFloat = 5
@@ -46,6 +46,7 @@ public enum Phosphor {
         if let colour = theme.accent?.nsColor { green = colour }
         if let colour = theme.highlight?.nsColor { pale = colour }
         if let colour = theme.mid?.nsColor { amber = colour }
+        if let colour = theme.background?.nsColor { tube = colour.withAlphaComponent(1) }
         return active && !was
     }
 

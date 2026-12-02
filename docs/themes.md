@@ -78,8 +78,10 @@ is a frame of that same scene.
   freeze into being from a corner and shatter when they close; frost ferns grow
   in the frame's corners.
 - **Phosphor** — a green-screen terminal: P1 green and its afterglow, a warning
-  lamp's amber. Menus print a raster line at a time and degauss; titles type
-  after a `>` prompt; the armed row is inverse video.
+  lamp's amber (or, as Ultraviolet, hot pink and violet). Menus print a raster
+  line at a time through a bad signal — tears, dropouts, bands of corrupt
+  lines — and degauss, and lose the signal again to close; titles type after
+  a `>` prompt; the armed row is inverse video.
 - **Sakura** — a garden at dusk in blossom: petal pink, lantern gold, wisteria.
   Menus unroll like hanging scrolls between gilt rollers, shaking petals loose.
 - **Tempest** — a thunderstorm at sea: storm blue, the flash, bolt yellow. Menus
@@ -161,11 +163,14 @@ variant    = "Bloodmoon"          # default: the name without "Arcane"
 ```
 
 A variant wears its family's flagship look unless it sets its own `effects`.
-Arcane ships two: **Bloodmoon** (crimson spellfire on a wine-dark night, amber
-highlights, lilac sparks) and **Verdant** (fey jade on a forest night, gold
-highlights, rose sparks). Their kitty, neovim and Claude files are built from
-Arcane's by `scripts/arcane-variants.py`, and their wallpapers are lwp's
-`arcane-bloodmoon` and `arcane-verdant` shaders — the astrolabe recoloured.
+Arcane ships three: **Bloodmoon** (crimson spellfire on a wine-dark night,
+amber highlights, lilac sparks), **Verdant** (fey jade on a forest night, gold
+highlights, rose sparks) and **Moonsteel** (steel blue on graphite, nothing
+pink or purple). Phosphor ships **Ultraviolet**: a hot-pink phosphor on a
+violet-black tube, an ultraviolet lamp. Their kitty, neovim and Claude files
+are built from the family's by `scripts/theme-variants.py`, and their
+wallpapers are lwp's `arcane-*` and `phosphor-ultraviolet` shaders — the
+family's own shader recoloured.
 
 A good flagship still is a frame of its own shader:
 `lwp shader-check --builtin <name> --size 2940x1912 --out still.bmp`, then
