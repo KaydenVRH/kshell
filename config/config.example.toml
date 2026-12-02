@@ -360,23 +360,79 @@ mid            = "#A98BFF"
 background     = "#140A12AA"
 
 [[theme_launcher.themes]]
-# Tempest: a thunderstorm over a black sea. Storm blue, the white-violet of
-# a flash, bolt yellow. The wallpaper is a live storm (lwp's `tempest`
-# shader: clouds lit from inside, forking lightning, rain in sheets, a heaving
-# sea and a lighthouse); panels are struck in by lightning and discharge back
-# up, current crawls round the frame, and the pointer crackles.
+# Tempest: an electric storm at twilight. Electric blue, the white of a flash,
+# plasma violet, bolt yellow. The wallpaper is a live storm (lwp's `tempest`
+# shader: a cloud bank flickering with heat lightning, bolts forking down to
+# the sea, a rose afterglow on the horizon, rain and a lighthouse); panels are
+# struck in by lightning and discharge back up, every panel border and the
+# focus border are live twitching current, the frame and bar surge, and the
+# pointer crackles.
 name           = "Tempest"
+variant        = "Stormlight"     # its name in the variant menu
 kitty          = "tempest.conf"
 nvim           = "tempest"
 claude         = "tempest"
 wallpaper      = "wallpapers/tempest.png"
 shader         = "tempest"
-accent         = "#8FA3FF"
-highlight      = "#E6EBFF"
-foreground     = "#E1E8F5"
-dim            = "#56617A"
+accent         = "#5CA8FF"
+highlight      = "#EEF2FF"
+foreground     = "#E4ECFF"
+dim            = "#5A6A9E"
 mid            = "#FFE45C"
-background     = "#070910AA"
+background     = "#050816AA"
+
+# Tempest's colour variants, from the menu on its card (built by kshell's
+# scripts/theme-variants.py and lwp's tempest-* shaders).
+[[theme_launcher.themes]]
+# Supercell: a violet supercell: plasma violet charge, orchid rain, cyan bolts, a coral sunset.
+name           = "Tempest Supercell"
+variant_of     = "Tempest"
+variant        = "Supercell"
+kitty          = "tempest-supercell.conf"
+nvim           = "tempest-supercell"
+claude         = "tempest-supercell"
+wallpaper      = "wallpapers/tempest-supercell.png"
+shader         = "tempest-supercell"
+accent         = "#B27CFF"
+highlight      = "#F5EEFF"
+foreground     = "#EFE6FF"
+dim            = "#7A64A6"
+mid            = "#7FF0FF"
+background     = "#0C0618AA"
+
+[[theme_launcher.themes]]
+# Firestorm: dry lightning over a wildfire: ember orange, amber rain, ice-white bolts.
+name           = "Tempest Firestorm"
+variant_of     = "Tempest"
+variant        = "Firestorm"
+kitty          = "tempest-firestorm.conf"
+nvim           = "tempest-firestorm"
+claude         = "tempest-firestorm"
+wallpaper      = "wallpapers/tempest-firestorm.png"
+shader         = "tempest-firestorm"
+accent         = "#FF6A3D"
+highlight      = "#FFF1E6"
+foreground     = "#FFE9E0"
+dim            = "#A06A5A"
+mid            = "#9FDFFF"
+background     = "#140805AA"
+
+[[theme_launcher.themes]]
+# Aurora: a polar storm: aurora green, sky-blue rain, pink bolts, a violet glow.
+name           = "Tempest Aurora"
+variant_of     = "Tempest"
+variant        = "Aurora"
+kitty          = "tempest-aurora.conf"
+nvim           = "tempest-aurora"
+claude         = "tempest-aurora"
+wallpaper      = "wallpapers/tempest-aurora.png"
+shader         = "tempest-aurora"
+accent         = "#3DF5B5"
+highlight      = "#EEFFF8"
+foreground     = "#E2FFF5"
+dim            = "#5A9E8C"
+mid            = "#FF8FD8"
+background     = "#03120FAA"
 
 # The line drawn inside the screen edges — the bar's glass carried around the
 # screen, in the same style as the media centre's surface. It stops at the bar

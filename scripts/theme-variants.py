@@ -2,10 +2,10 @@
 """Build the trademark themes' colour variants from the themes' own files.
 
 Each variant is its family recoloured (Arcane Moonsteel is Arcane, Phosphor
-Ultraviolet is Phosphor): the kitty theme, the neovim colorscheme and the
+Ultraviolet is Phosphor, Tempest Supercell is Tempest): the kitty theme, the neovim colorscheme and the
 Claude Code theme are rewritten colour by colour from the tables below, so
 they stay in step with their family whenever it changes. Run it after editing
-any of themes/*/arcane.* or themes/*/phosphor.*:
+any of themes/*/arcane.*, themes/*/phosphor.* or themes/*/tempest.*:
 
     scripts/theme-variants.py
 
@@ -98,11 +98,55 @@ PHOSPHOR = {
     },
 }
 
+# Tempest's.
+TEMPEST = {
+    "supercell": {
+        "title": "Supercell",
+        "blurb": "a violet supercell: plasma violet charge, orchid rain, cyan bolts",
+        "words": {"electric blue": "plasma violet", "storm blue": "plasma violet", "rain cyan": "orchid",
+                  "bolt yellow": "bolt cyan", "plasma violet": "hot pink", "a black sea": "a violet sea"},
+        "map": {
+            "050816": "0c0618", "03040c": "07030e", "0e1630": "1a0f33", "1a2550": "2a1a55",
+            "0b1128": "120a26", "3a4a7a": "55407f", "1b2c5a": "33205e", "e4ecff": "efe6ff",
+            "5a6a9e": "7a64a6", "6a7ab0": "8b76bb", "7a849c": "8a7f9e", "eef2ff": "f5eeff",
+            "5ca8ff": "b27cff", "9ccbff": "d6b8ff", "7fd6ff": "ff8ad8", "b0e7ff": "ffc2ec",
+            "ffe45c": "7ff0ff", "fff09a": "c2f8ff", "a873ff": "ff6fd0", "dcc4ff": "ffc4ec",
+        },
+    },
+    "firestorm": {
+        "title": "Firestorm",
+        "blurb": "dry lightning over a wildfire: ember orange, amber rain, ice-white bolts",
+        "words": {"electric blue": "ember orange", "storm blue": "ember orange", "rain cyan": "amber",
+                  "bolt yellow": "ice blue", "plasma violet": "orchid", "a black sea": "a burning ridge"},
+        "map": {
+            "050816": "140805", "03040c": "0b0403", "0e1630": "2a120c", "1a2550": "3d1a12",
+            "0b1128": "1c0b07", "3a4a7a": "6b3a2c", "1b2c5a": "4a1f14", "e4ecff": "ffe9e0",
+            "5a6a9e": "a06a5a", "6a7ab0": "b07a6a", "7a849c": "9c847a", "eef2ff": "fff1e6",
+            "5ca8ff": "ff6a3d", "9ccbff": "ffaa85", "7fd6ff": "ffb86b", "b0e7ff": "ffe0a8",
+            "ffe45c": "9fdfff", "fff09a": "cdefff", "a873ff": "e07bff", "dcc4ff": "f2c4ff",
+        },
+    },
+    "aurora": {
+        "title": "Aurora",
+        "blurb": "a polar storm under the aurora: aurora green, sky-blue rain, pink bolts",
+        "words": {"electric blue": "aurora green", "storm blue": "aurora green", "rain cyan": "sky blue",
+                  "bolt yellow": "bolt pink", "plasma violet": "violet", "a black sea": "a polar sea"},
+        "map": {
+            "050816": "03120f", "03040c": "020a08", "0e1630": "0a2620", "1a2550": "123a32",
+            "0b1128": "06171a", "3a4a7a": "2f6a5c", "1b2c5a": "154238", "e4ecff": "e2fff5",
+            "5a6a9e": "5a9e8c", "6a7ab0": "6ab0a0", "7a849c": "7a9c94", "eef2ff": "eefff8",
+            "5ca8ff": "3df5b5", "9ccbff": "9cfbd8", "7fd6ff": "7fb8ff", "b0e7ff": "b0d4ff",
+            "ffe45c": "ff8fd8", "fff09a": "ffc4ec", "a873ff": "b98cff", "dcc4ff": "dcc8ff",
+        },
+    },
+}
+
 # Each family: its files' name, what it's called, the colours that mean
 # something on their own (left as they are), and its variants.
 FAMILIES = {
     "arcane": ("Arcane", {"ff5c8a", "ff8aaa", "7dffc4", "a8ffd9", "ffd27d", "ffe4a8", "ffe2aa", "ffffff"}, ARCANE),
     "phosphor": ("Phosphor", {"ff5f4a", "ff8a78", "ffffff"}, PHOSPHOR),
+    "tempest": ("Tempest", {"ff6b7a", "ff98a3", "7fd8a8", "a8eac8", "ffffff"}, TEMPEST),
 }
 CLAUDE_KEEP = re.compile(r"^(error|success|warning|diff|.*_FOR_SUBAGENTS_ONLY)")
 # kitty's ANSI colours (not the blacks and whites, which carry the night)

@@ -27,10 +27,11 @@ public enum Tempest {
     static var flash = NSColor(red: 0.93, green: 0.95, blue: 1, alpha: 1)
     /// Bolt yellow (the theme's `mid`).
     static var bolt = NSColor(red: 1, green: 0.88, blue: 0.3, alpha: 1)
-    /// Plasma violet: the haze round a strike.
-    static let plasma = NSColor(red: 0.66, green: 0.45, blue: 1, alpha: 1)
-    /// The storm, at night.
-    static let slate = NSColor(red: 0.02, green: 0.03, blue: 0.08, alpha: 1)
+    /// Plasma violet: the haze round a strike (the accent, turned a step
+    /// round the colour wheel, so a variant's haze follows its charge).
+    static var plasma = NSColor(red: 0.66, green: 0.45, blue: 1, alpha: 1)
+    /// The storm, at night (the theme's background, opaque).
+    static var slate = NSColor(red: 0.02, green: 0.03, blue: 0.08, alpha: 1)
 
     /// How deep a resting panel's bolt fracture is (see `PanelStyle.bolt`).
     static let panelBolt: CGFloat = 10
@@ -49,6 +50,11 @@ public enum Tempest {
         if let colour = theme.accent?.nsColor { volt = colour }
         if let colour = theme.highlight?.nsColor { flash = colour }
         if let colour = theme.mid?.nsColor { bolt = colour }
+        if let colour = theme.accent?.nsColor.usingColorSpace(.sRGB) {
+            let hue = (colour.hueComponent + 0.13).truncatingRemainder(dividingBy: 1)
+            plasma = NSColor(hue: hue, saturation: 0.55, brightness: 1, alpha: 1)
+        }
+        if let colour = theme.background?.nsColor { slate = colour.withAlphaComponent(1) }
         return active && !was
     }
 
@@ -294,8 +300,17 @@ public enum Tempest {
         return ctx.makeImage()!
     }()
 
-    /// An electrode: a hard white point in a blue halo.
-    static let node: CGImage = {
+    /// An electrode: a hard white point in a halo of the charge's colour
+    /// (drawn again when a variant changes it).
+    static var node: CGImage {
+        if let baked = nodeBaked, baked.colour == volt { return baked.image }
+        let image = drawNode()
+        nodeBaked = (volt, image)
+        return image
+    }
+    private static var nodeBaked: (colour: NSColor, image: CGImage)?
+
+    private static func drawNode() -> CGImage {
         let size: CGFloat = 32
         let ctx = CGContext(
             data: nil, width: Int(size), height: Int(size), bitsPerComponent: 8, bytesPerRow: 0,
@@ -308,7 +323,7 @@ public enum Tempest {
                               locations: [0, 0.18, 1])!
         ctx.drawRadialGradient(halo, startCenter: c, startRadius: 0, endCenter: c, endRadius: size / 2, options: [])
         return ctx.makeImage()!
-    }()
+    }
 
     /// A raindrop's streak.
     static let streak: CGImage = {

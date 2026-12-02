@@ -8,25 +8,25 @@ if vim.fn.exists("syntax_on") then vim.cmd("syntax reset") end
 vim.g.colors_name = "tempest"
 
 local c = {
-  bg        = "#080a11",
-  bg_dark   = "#05060b",
-  bg_light  = "#141a28",
-  text      = "#e1e8f5",
-  dim       = "#56617a",
-  accent    = "#8fa3ff",
-  accent_b  = "#b8c5ff",
-  type      = "#e6ebff",
+  bg        = "#050816",
+  bg_dark   = "#03040C",
+  bg_light  = "#0E1630",
+  text      = "#E4ECFF",
+  dim       = "#5A6A9E",
+  accent    = "#5CA8FF",
+  accent_b  = "#9CCBFF",
+  type      = "#EEF2FF",
   type_b    = "#ffffff",
   func      = "#ffffff",
   string    = "#7fd6ff",
   string_b  = "#b0e7ff",
   number    = "#ffe45c",
   number_b  = "#fff09a",
-  info      = "#56617a",
+  info      = "#5A6A9E",
   info_b    = "#7a849c",
   error     = "#ff6b7a",
   error_b   = "#ff98a3",
-  selection = "#232b48",
+  selection = "#1B2C5A",
 }
 
 local hi = vim.api.nvim_set_hl

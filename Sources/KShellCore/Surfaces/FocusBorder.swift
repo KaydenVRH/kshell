@@ -228,6 +228,7 @@ enum FocusChromes {
     static func make(for theme: Theme, config: WindowBorderConfig) -> FocusChrome {
         if Arcane.isArcane(theme) { return ArcaneFocusChrome(config: config) }
         if Eclipse.isEclipse(theme) { return EclipseFocusChrome(config: config) }
+        if Tempest.isTempest(theme) { return TempestFocusChrome(config: config) }
         return PlainFocusChrome(config: config, theme: theme)
     }
 }
@@ -483,6 +484,203 @@ final class ArcaneFocusChrome: FocusChrome {
         glow.timingFunction = group.timingFunction
         glow.preferredFrameRateRange = group.preferredFrameRateRange
         runnerGlow.add(glow, forKey: "run")
+    }
+}
+
+// MARK: - Tempest
+
+/// Tempest: a charged blue line round the window, humming, with an electrode
+/// at each corner. Focus landing on a window flares it and the whole outline
+/// bursts into live current — a jagged white-hot line twitching round it,
+/// arcs leaping off the edge with a spit of sparks — which crackles a moment
+/// and dies back down. The storm stirs it again on every gust.
+///
+/// The current is drawn for one size of window, a dozen shapes deep, so it
+/// is only redrawn once the border has settled; while the border is still
+/// moving, a surge waits for it.
+final class TempestFocusChrome: FocusChrome {
+    private let halo = CAShapeLayer()
+    /// A wider glow, baked once, that flashes as focus lands.
+    private let flare = CAShapeLayer()
+    private let line = CAShapeLayer()
+    private let current: ElectricRim
+    private let leapGlow: CAShapeLayer
+    private let leapCore: CAShapeLayer
+    private let sparks = CAEmitterLayer()
+    private var nodes: [CALayer] = []
+    private var recurring: [Recurring] = []
+    private var ring: CGRect = .zero
+    private var radius: CGFloat = 0
+    private var settling: DispatchWorkItem?
+    /// How long the current is to crackle once the border settles.
+    private var pending: TimeInterval?
+    private var surges = 0
+
+    override init(config: WindowBorderConfig) {
+        current = ElectricRim(amplitude: 2.4, core: max(1, CGFloat(config.width) * 0.8))
+        let bolt = Tempest.boltLayers(in: .zero, glow: 7, core: 1.3)
+        leapGlow = bolt.glow
+        leapCore = bolt.core
+        super.init(config: config)
+
+        halo.fillColor = nil
+        halo.strokeColor = Tempest.volt.withAlphaComponent(0.55).cgColor
+        halo.shadowColor = Tempest.volt.cgColor
+        halo.shadowRadius = 8 + 6 * CGFloat(glow)
+        halo.shadowOpacity = min(1, glow)
+        halo.shadowOffset = .zero
+        halo.add(breathing(from: 0.55, period: 3.1), forKey: "breathe")
+        layer?.addSublayer(halo)
+
+        flare.fillColor = nil
+        flare.strokeColor = nil
+        flare.shadowColor = Tempest.flash.cgColor
+        flare.shadowRadius = halo.shadowRadius * 2.2
+        flare.shadowOpacity = min(1, glow)
+        flare.shadowOffset = .zero
+        flare.opacity = 0
+        layer?.addSublayer(flare)
+
+        line.fillColor = nil
+        line.strokeColor = Tempest.volt.blended(withFraction: 0.35, of: Tempest.flash)?.cgColor ?? Tempest.volt.cgColor
+        layer?.addSublayer(line)
+
+        layer?.addSublayer(current.layer)
+
+        for index in 0..<4 {
+            let node = CALayer()
+            node.contents = Tempest.node
+            node.bounds = CGRect(x: 0, y: 0, width: 14, height: 14)
+            node.compositingFilter = "screenBlendMode"
+            node.opacity = 0.45
+            node.add(breathing(from: 0.25, period: 2.3 + Double(index) * 0.4), forKey: "breathe")
+            nodes.append(node)
+            layer?.addSublayer(node)
+        }
+
+        layer?.addSublayer(leapGlow)
+        layer?.addSublayer(leapCore)
+        sparks.emitterShape = .point
+        sparks.renderMode = .additive
+        sparks.birthRate = 0
+        sparks.emitterCells = Tempest.crackle(rate: 220, velocity: 95, lifetime: 0.4, scale: 0.28)
+        layer?.addSublayer(sparks)
+
+        // In step with the frame's and the bar's gusts, a beat behind them.
+        let period = Tempest.gustPeriod
+        recurring = [
+            Recurring(every: period, after: Recurring.untilNext(period) + 1.1) { [weak self] in self?.charge(for: 2.2) },
+        ]
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func fit(ring: CGRect, radius: CGFloat) {
+        let path = Self.outline(ring, radius)
+        halo.frame = bounds
+        halo.path = path
+        halo.lineWidth = width
+        halo.bakeGlow(shape: path, width: width)
+        flare.frame = bounds
+        flare.bakeGlow(shape: path, width: width)
+        line.frame = bounds
+        line.path = path
+        line.lineWidth = width
+        for shape in [leapGlow, leapCore] { shape.frame = bounds }
+        sparks.frame = bounds
+        // the electrodes sit on the corners' curves
+        let inset = min(radius, min(ring.width, ring.height) / 2) * 0.29
+        let corners = [CGPoint(x: ring.minX + inset, y: ring.maxY - inset), CGPoint(x: ring.maxX - inset, y: ring.maxY - inset),
+                       CGPoint(x: ring.minX + inset, y: ring.minY + inset), CGPoint(x: ring.maxX - inset, y: ring.minY + inset)]
+        for (node, corner) in zip(nodes, corners) { node.position = corner }
+
+        guard ring != self.ring || radius != self.radius else { return }
+        self.ring = ring
+        self.radius = radius
+        // the current's shapes belong to the old size: put it out until the
+        // border settles, then redraw it and let any waiting surge go
+        if current.live {
+            surges += 1
+            current.stop()
+            pending = max(pending ?? 0, 0.8)
+        }
+        settle()
+    }
+
+    override func arrived() {
+        let flash = CABasicAnimation(keyPath: "opacity")
+        flash.fromValue = 1
+        flash.toValue = 0
+        flash.duration = 0.5
+        flash.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        flare.add(flash, forKey: "flare")
+        charge(for: 1.3)
+    }
+
+    private func settle() {
+        settling?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.settled() }
+        settling = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+    }
+
+    private func settled() {
+        settling = nil
+        guard ring.width > 4, ring.height > 4 else { return }
+        current.fit(path: Self.outline(ring, radius), bounds: bounds, seed: Int(ring.width) &* 7 &+ Int(ring.height))
+        if let pending {
+            self.pending = nil
+            surge(for: pending)
+        }
+    }
+
+    /// Current round the outline for `duration`, once the border is still.
+    private func charge(for duration: TimeInterval) {
+        guard !Motion.reduced else { return }
+        pending = max(pending ?? 0, duration)
+        if settling == nil { settled() }
+    }
+
+    private func surge(for duration: TimeInterval) {
+        surges += 1
+        let surge = surges
+        current.start()
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self] in
+            guard let self, self.surges == surge else { return }
+            self.current.stop(fade: 0.45)
+        }
+        for (i, node) in nodes.enumerated() {
+            let levels: [Float] = [[1, 0.5, 1, 1, 0.2, 0.9, 1], [0.8, 1, 0.3, 1, 1, 0.6], [1, 1, 0.4, 0.8, 1, 0.1, 1, 0.7]][i % 3]
+            let stutter = Tempest.stutter(levels, duration: 0.6 + Double(i) * 0.13)
+            stutter.repeatCount = Float(duration / stutter.duration)
+            node.add(stutter, forKey: "stutter")
+        }
+        // arcs leap off the edge, one more for a longer surge
+        let arcs = duration > 2 ? 3 : 2
+        for k in 0..<arcs {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12 + Double(k) * duration / Double(arcs + 1)) { [weak self] in
+                guard let self, self.surges == surge else { return }
+                self.leap(seed: surge &* 13 &+ k &+ Int(self.ring.width))
+            }
+        }
+    }
+
+    private func leap(seed: Int) {
+        guard let arc = Tempest.leap(current.points, seed: seed) else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        leapGlow.path = arc.path
+        leapCore.path = arc.path
+        sparks.emitterPosition = arc.ends.1
+        CATransaction.commit()
+        let flicker = CAKeyframeAnimation(keyPath: "opacity")
+        flicker.values = [0, 1, 0.2, 1, 0.4, 0]
+        flicker.keyTimes = [0, 0.1, 0.25, 0.4, 0.6, 1]
+        flicker.duration = 0.4
+        flicker.calculationMode = .discrete
+        leapGlow.add(flicker, forKey: "flicker")
+        leapCore.add(flicker, forKey: "flicker")
+        Arcane.burst(sparks, strength: 1, for: 0.06)
     }
 }
 
