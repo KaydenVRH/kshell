@@ -412,7 +412,7 @@ final class ThemeStore: ObservableObject {
 /// palette, what it dresses. Applying a theme re-colours kitty, neovim,
 /// kshell and the wallpaper, and the menu stays open so themes can be tried
 /// one after another. A theme's colour variants (`variant_of`) share its card
-/// and are picked from a small menu that opens off it.
+/// and are picked from a row of chips under the preview.
 public final class ThemeLauncher {
     private let store = ThemeStore()
     private let overlay: OverlayLauncher
@@ -461,7 +461,7 @@ struct ThemeLauncherView: View {
 
     @State private var selectedIndex: Int
     @State private var hovered: String?
-    /// The armed card's variant menu, and the variant armed in it.
+    /// Stepped into the armed card's variants, and the variant armed there.
     @State private var variantMenu = false
     @State private var variantIndex = 0
     @State private var hoveredVariant: String?
@@ -551,8 +551,8 @@ struct ThemeLauncherView: View {
         .modifier(VimListKeys(move: vimMove, jump: jump))
         .onKeyPress(.upArrow) { vimMove(-columns) }
         .onKeyPress(.downArrow) { vimMove(columns) }
-        .onKeyPress(.leftArrow) { variantMenu ? .handled : vimMove(-1) }
-        .onKeyPress(.rightArrow) { variantMenu ? .handled : vimMove(1) }
+        .onKeyPress(.leftArrow) { vimMove(-1) }
+        .onKeyPress(.rightArrow) { vimMove(1) }
         .onKeyPressOnce(.return) { applySelection(); return .handled }
         .onKeyPress(.escape) { back(); return .handled }
         .onExitCommand { back() }
@@ -569,58 +569,56 @@ struct ThemeLauncherView: View {
         KitHeader(
             icon: "paintpalette.fill",
             title: "Themes",
-            subtitle: activeName.map { "Wearing \($0)" } ?? "\(families.count) themes",
+            subtitle: [activeName.map { "Wearing \($0)" }, "\(families.count) themes"]
+                .compactMap { $0 }.joined(separator: " · "),
             palette: palette
         )
     }
 
     // MARK: - the cards
 
+    /// Cards share out the height, so a short list fills the pane rather than
+    /// stopping halfway; a long one scrolls.
     private var grid: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.vertical, showsIndicators: false) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns),
-                          spacing: 10) {
-                    ForEach(Array(families.enumerated()), id: \.element.name) { index, item in
-                        let members = Self.members(of: item, in: themes)
-                        card(item, selected: index == selectedIndex,
-                             active: members.contains { $0.name == activeName })
-                            .id(item.name)
-                            .anchorPreference(key: ArmedCardKey.self, value: .bounds) {
-                                index == selectedIndex ? $0 : nil
-                            }
-                            .onTapGesture {
-                                if selectedIndex == index {
-                                    if members.count > 1 { toggleVariants() } else { applySelection() }
-                                } else {
-                                    withAnimation(.kSelect) { selectedIndex = index }
+        GeometryReader { geo in
+            let rows = max(1, (families.count + columns - 1) / columns)
+            let fit = (geo.size.height - 24 - CGFloat(rows - 1) * 10) / CGFloat(rows)
+            let height = min(max(fit, 82), 112)
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns),
+                              spacing: 10) {
+                        ForEach(Array(families.enumerated()), id: \.element.name) { index, item in
+                            let members = Self.members(of: item, in: themes)
+                            card(item, selected: index == selectedIndex,
+                                 active: members.contains { $0.name == activeName }, height: height)
+                                .id(item.name)
+                                .onTapGesture {
+                                    if selectedIndex == index {
+                                        if members.count > 1 { toggleVariants() } else { applySelection() }
+                                    } else {
+                                        withAnimation(.kSelect) { selectedIndex = index }
+                                    }
                                 }
-                            }
-                            .cascade(index, from: .top)
+                                .cascade(index, from: .top)
+                        }
                     }
+                    .padding(.leading, 16)
+                    .padding(.trailing, 8)
+                    .padding(.vertical, 12)
                 }
-                .padding(.leading, 16)
-                .padding(.trailing, 8)
-                .padding(.vertical, 12)
-            }
-            .overlayPreferenceValue(ArmedCardKey.self) { anchor in
-                GeometryReader { geo in
-                    if variantMenu, let anchor, let family {
-                        variantMenuView(family, card: geo[anchor], in: geo.size)
+                .onChange(of: selectedIndex) { _, newValue in
+                    withAnimation(.kSelect) { variantMenu = false }
+                    guard families.indices.contains(newValue) else { return }
+                    withAnimation(.kLayout) {
+                        proxy.scrollTo(families[newValue].name, anchor: .center)
                     }
-                }
-            }
-            .onChange(of: selectedIndex) { _, newValue in
-                withAnimation(.kSelect) { variantMenu = false }
-                guard families.indices.contains(newValue) else { return }
-                withAnimation(.kLayout) {
-                    proxy.scrollTo(families[newValue].name, anchor: .center)
                 }
             }
         }
     }
 
-    private func card(_ family: ThemeDefinition, selected: Bool, active: Bool) -> some View {
+    private func card(_ family: ThemeDefinition, selected: Bool, active: Bool, height: CGFloat) -> some View {
         let item = face(family)
         let members = Self.members(of: family, in: themes)
         let open = selected || hovered == family.name
@@ -628,16 +626,24 @@ struct ThemeLauncherView: View {
         // a flagship is dressed in its own colours, not the picker's
         let ownAccent = colour(item.accent) ?? accent
         let ownHighlight = colour(item.highlight) ?? accent
+        let thumbHeight = height - 22
         return HStack(spacing: 12) {
             thumbnail(item)
-                .frame(width: 84, height: 54)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .stroke(ownAccent.opacity(open ? 0.9 : 0.25), lineWidth: open ? 1.4 : 1))
-                .shadow(color: ownAccent.opacity(open ? 0.5 : 0), radius: 8)
-                .scaleEffect(open ? 1.04 : 1)
+                .frame(width: thumbHeight * 1.45, height: thumbHeight)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(ownAccent.opacity(open ? 0.9 : 0.22), lineWidth: open ? 1.4 : 1))
+                .overlay(alignment: .topLeading) {
+                    if active {
+                        wornBadge(ownAccent)
+                            .padding(5)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
+                .shadow(color: ownAccent.opacity(open ? 0.5 : 0), radius: 9)
+                .scaleEffect(open ? 1.03 : 1)
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 if let flagship {
                     FlagshipName(flagship: flagship, name: family.name, family: bar.fontFamily,
                                  accent: ownAccent, highlight: ownHighlight,
@@ -647,22 +653,15 @@ struct ThemeLauncherView: View {
                         .font(.custom(bar.fontFamily, size: 14.5))
                         .foregroundColor(selected ? foreground : foreground.opacity(0.78))
                 }
-                HStack(spacing: 8) {
-                    orbs(item, fanned: open)
-                    if members.count > 1 {
-                        variantPips(members, worn: item.name, open: open)
-                    }
+                paletteStrip(item, open: open)
+                if members.count > 1 {
+                    variantChip(members, worn: item.name, open: open)
                 }
-                .frame(height: 16, alignment: .leading)
             }
             Spacer(minLength: 0)
-            if active {
-                StatusPill(text: "Active", lit: true, palette: palette)
-                    .transition(.scale.combined(with: .opacity))
-            }
         }
-        .padding(10)
-        .frame(minHeight: 78)
+        .padding(11)
+        .frame(height: height)
         .flagshipFlair(flagship, accent: ownAccent, highlight: ownHighlight, open: open)
         .kitCard(selected: selected, hovered: hovered == family.name, palette: palette, highlight: highlight)
         .contentShape(Rectangle())
@@ -671,99 +670,58 @@ struct ThemeLauncherView: View {
         .animation(.kBouncy, value: active)
     }
 
-    /// The theme's colours as overlapping discs that fan out when the card is
-    /// armed or under the pointer — the background disc carries the others.
-    private func orbs(_ item: ThemeDefinition, fanned: Bool) -> some View {
-        let colours = [item.background, item.accent, item.highlight, item.mid, item.dim]
-        return HStack(spacing: fanned ? 3 : -6) {
-            ForEach(Array(colours.enumerated()), id: \.offset) { index, hex in
-                Circle()
+    /// The worn theme's mark: a tick on its picture's corner.
+    private func wornBadge(_ tint: Color) -> some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 8.5, weight: .heavy))
+            .foregroundColor(.black.opacity(0.8))
+            .frame(width: 17, height: 17)
+            .background(Circle().fill(tint))
+            .overlay(Circle().stroke(Color.white.opacity(0.5), lineWidth: 1))
+            .shadow(color: tint.opacity(0.8), radius: 5)
+            .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
+    }
+
+    /// The theme's colours as one bar, which comes apart into its pieces when
+    /// the card is armed or under the pointer.
+    private func paletteStrip(_ item: ThemeDefinition, open: Bool) -> some View {
+        let colours = [item.background, item.accent, item.highlight, item.mid, item.dim, item.foreground]
+        return HStack(spacing: open ? 2.5 : 0) {
+            ForEach(Array(colours.enumerated()), id: \.offset) { _, hex in
+                RoundedRectangle(cornerRadius: open ? 2.5 : 0, style: .continuous)
                     .fill(colour(hex) ?? Color.white.opacity(0.08))
-                    .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 1))
-                    .frame(width: 14, height: 14)
-                    .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
-                    .zIndex(Double(colours.count - index))
-                    .offset(y: fanned ? (index % 2 == 0 ? -2 : 2) : 0)
+                    .frame(width: 14, height: open ? 9 : 7)
             }
         }
+        .clipShape(RoundedRectangle(cornerRadius: open ? 3 : 3.5, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+            .stroke(Color.white.opacity(open ? 0 : 0.14), lineWidth: 0.8))
+        .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
     }
 
-    /// A family's variants as a row of small accent dots, the worn one ringed:
-    /// the card's hint that it opens a menu.
-    private func variantPips(_ members: [ThemeDefinition], worn: String, open: Bool) -> some View {
-        HStack(spacing: open ? 4 : 2.5) {
-            ForEach(members, id: \.name) { member in
-                let tint = colour(member.accent) ?? accent
-                Circle()
-                    .fill(tint)
-                    .frame(width: 6, height: 6)
-                    .padding(2)
-                    .overlay(Circle().stroke(tint.opacity(member.name == worn ? 0.9 : 0), lineWidth: 1))
-                    .shadow(color: tint.opacity(open ? 0.8 : 0), radius: 3)
+    /// A family's variants: a dot in each one's accent, the worn one ringed,
+    /// and how many there are.
+    private func variantChip(_ members: [ThemeDefinition], worn: String, open: Bool) -> some View {
+        HStack(spacing: 5) {
+            HStack(spacing: open ? 3.5 : 2) {
+                ForEach(members, id: \.name) { member in
+                    let tint = colour(member.accent) ?? accent
+                    Circle()
+                        .fill(tint)
+                        .frame(width: 5.5, height: 5.5)
+                        .padding(1.5)
+                        .overlay(Circle().stroke(tint.opacity(member.name == worn ? 0.9 : 0), lineWidth: 1))
+                        .shadow(color: tint.opacity(open ? 0.8 : 0), radius: 3)
+                }
             }
+            Text("\(members.count) variants")
+                .font(.custom(bar.fontFamily, size: 9.5))
+                .foregroundColor(foreground.opacity(open ? 0.7 : 0.45))
         }
-        .padding(.horizontal, 5)
-        .padding(.vertical, 1)
+        .padding(.leading, 4)
+        .padding(.trailing, 7)
+        .padding(.vertical, 2)
         .background(Capsule().fill(foreground.opacity(0.06)))
-    }
-
-    /// The armed card's variants, in a small menu hung under it (or over it,
-    /// when the card sits too low): each with its colours, the worn one
-    /// ticked. ↑↓ arm one — the preview follows — and ⏎ wears it.
-    private func variantMenuView(_ family: ThemeDefinition, card: CGRect, in size: CGSize) -> some View {
-        let list = Self.members(of: family, in: themes)
-        let rowHeight: CGFloat = 34, spacing: CGFloat = 3, pad: CGFloat = 6
-        let height = CGFloat(list.count) * rowHeight + CGFloat(list.count - 1) * spacing + pad * 2
-        let width = max(min(card.width - 24, 260), 180)
-        let below = card.maxY + 6 + height <= size.height
-        let y = below ? card.maxY + 6 + height / 2 : card.minY - 6 - height / 2
-        return VStack(spacing: spacing) {
-            ForEach(Array(list.enumerated()), id: \.element.name) { index, item in
-                let armed = index == variantIndex
-                let tint = colour(item.accent) ?? accent
-                HStack(spacing: 10) {
-                    orbs(item, fanned: armed || hoveredVariant == item.name)
-                        .frame(width: 80, alignment: .leading)
-                    Text(item.variantLabel)
-                        .font(.custom(bar.fontFamily, size: 12.5))
-                        .foregroundColor(armed ? foreground : foreground.opacity(0.7))
-                        .shadow(color: tint.opacity(armed ? 0.8 : 0), radius: 5)
-                    Spacer(minLength: 0)
-                    if item.name == activeName {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 10.5, weight: .bold))
-                            .foregroundColor(tint)
-                    }
-                }
-                .padding(.horizontal, 10)
-                .frame(height: rowHeight)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(tint.opacity(armed ? 0.2 : (hoveredVariant == item.name ? 0.08 : 0))))
-                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .stroke(tint.opacity(armed ? 0.75 : 0), lineWidth: 1))
-                .shadow(color: tint.opacity(armed ? 0.45 : 0), radius: 7)
-                .contentShape(Rectangle())
-                .onHover { inside in
-                    hoveredVariant = inside ? item.name : (hoveredVariant == item.name ? nil : hoveredVariant)
-                }
-                .onTapGesture {
-                    if armed { applySelection() } else { withAnimation(.kSelect) { variantIndex = index } }
-                }
-            }
-        }
-        .padding(pad)
-        .frame(width: width)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(.ultraThickMaterial)
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.black.opacity(0.45)))
-        )
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .stroke((selected.flatMap { colour($0.accent) } ?? accent).opacity(0.45), lineWidth: 1))
-        .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
-        .animation(.kSelect, value: variantIndex)
-        .position(x: card.midX, y: y)
-        .transition(.scale(scale: 0.85, anchor: below ? .top : .bottom).combined(with: .opacity))
     }
 
     /// The theme's wallpaper, or its colours washed together until it loads.
@@ -802,10 +760,10 @@ struct ThemeLauncherView: View {
                                                         removal: .opacity))
                         }
                         .clipped()
-                    LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+                    LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
                         .allowsHitTesting(false)
                     HStack(alignment: .bottom) {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 5) {
                             if let flagship = Flagship(item) {
                                 FlagshipName(flagship: flagship, name: item.name, family: bar.fontFamily,
                                              accent: ownAccent, highlight: ownHighlight, foreground: .white, open: true)
@@ -814,9 +772,13 @@ struct ThemeLauncherView: View {
                             } else {
                                 Text(item.name).font(.custom(bar.fontFamily, size: 20)).foregroundColor(.white)
                             }
-                            Text(item.shader.map { "live wallpaper · \($0)" } ?? "still wallpaper")
-                                .font(.custom(bar.fontFamily, size: 10.5))
-                                .foregroundColor(.white.opacity(0.7))
+                            HStack(spacing: 5) {
+                                Image(systemName: wallpaperKind(item).symbol)
+                                    .font(.system(size: 9, weight: .semibold))
+                                Text(wallpaperKind(item).label)
+                                    .font(.custom(bar.fontFamily, size: 10.5))
+                            }
+                            .foregroundColor(.white.opacity(0.72))
                         }
                         .id("label-\(item.name)")
                         .transition(.blurSwap)
@@ -827,25 +789,37 @@ struct ThemeLauncherView: View {
                 }
                 .frame(maxHeight: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(ownAccent.opacity(0.4), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(LinearGradient(colors: [ownAccent.opacity(0.6), ownHighlight.opacity(0.25)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
                 .shadow(color: ownAccent.opacity(0.35), radius: 16)
 
-                swatches(item)
-                    .id("swatches-\(item.name)")
-                    .transition(.opacity)
+                if variants.count > 1 {
+                    section("Variants") { variantStrip }
+                }
 
-                HStack(spacing: 6) {
-                    Text("Dresses")
-                        .font(.custom(bar.fontFamily, size: 10.5))
-                        .foregroundColor(foreground.opacity(0.5))
-                    ForEach(targets(item), id: \.self) { target in
-                        Text(target)
-                            .font(.custom(bar.fontFamily, size: 10))
-                            .foregroundColor(foreground.opacity(0.75))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(Capsule().fill(ownAccent.opacity(0.14)))
-                            .overlay(Capsule().stroke(ownAccent.opacity(0.35), lineWidth: 0.8))
+                section("Palette") {
+                    swatches(item)
+                        .id("swatches-\(item.name)")
+                        .transition(.opacity)
+                }
+
+                section("Dresses") {
+                    HStack(spacing: 6) {
+                        ForEach(targets(item), id: \.name) { target in
+                            HStack(spacing: 4) {
+                                Image(systemName: target.symbol)
+                                    .font(.system(size: 8.5, weight: .semibold))
+                                    .foregroundColor(ownAccent)
+                                Text(target.name)
+                                    .font(.custom(bar.fontFamily, size: 10))
+                                    .foregroundColor(foreground.opacity(0.78))
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(ownAccent.opacity(0.1)))
+                            .overlay(Capsule().stroke(ownAccent.opacity(0.28), lineWidth: 0.8))
+                        }
                     }
                 }
             }
@@ -857,26 +831,85 @@ struct ThemeLauncherView: View {
         }
     }
 
-    /// The palette as named discs with their values.
+    /// A labelled part of the preview.
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title.uppercased())
+                .font(.system(size: 8.5, weight: .semibold))
+                .tracking(1.4)
+                .foregroundColor(foreground.opacity(0.4))
+            content()
+        }
+    }
+
+    /// The armed family's variants as chips: the one shown is lit, the worn
+    /// one ticked. ⏎ on the card steps into them — ←→ arm one, the preview
+    /// follows, and ⏎ wears it.
+    private var variantStrip: some View {
+        HStack(spacing: 6) {
+            ForEach(Array(variants.enumerated()), id: \.element.name) { index, item in
+                let armed = variantMenu && index == variantIndex
+                let shown = item.name == selected?.name
+                let tint = colour(item.accent) ?? accent
+                let tint2 = colour(item.highlight) ?? tint
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(LinearGradient(colors: [tint, tint2], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: 10, height: 10)
+                        .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 0.8))
+                    Text(item.variantLabel)
+                        .font(.custom(bar.fontFamily, size: 11))
+                        .foregroundColor(shown ? foreground : foreground.opacity(0.6))
+                    if item.name == activeName {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundColor(tint)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(tint.opacity(shown ? 0.18 : (hoveredVariant == item.name ? 0.1 : 0.05))))
+                .overlay(Capsule().stroke(tint.opacity(armed ? 0.95 : (shown ? 0.45 : 0.15)), lineWidth: armed ? 1.3 : 0.8))
+                .shadow(color: tint.opacity(armed ? 0.55 : 0), radius: 7)
+                .contentShape(Capsule())
+                .onHover { inside in
+                    hoveredVariant = inside ? item.name : (hoveredVariant == item.name ? nil : hoveredVariant)
+                }
+                .onTapGesture {
+                    if armed { applySelection() } else {
+                        withAnimation(.kSelect) {
+                            variantMenu = true
+                            variantIndex = index
+                        }
+                    }
+                }
+            }
+        }
+        .animation(.kSelect, value: variantIndex)
+        .animation(.kSelect, value: variantMenu)
+    }
+
+    /// The palette as named tiles with their values.
     private func swatches(_ item: ThemeDefinition) -> some View {
         let named: [(String, String?)] = [("accent", item.accent), ("highlight", item.highlight), ("mid", item.mid),
                                           ("text", item.foreground), ("dim", item.dim), ("glass", item.background)]
-        return HStack(spacing: 0) {
+        return HStack(spacing: 6) {
             ForEach(Array(named.enumerated()), id: \.offset) { _, entry in
-                VStack(spacing: 5) {
-                    Circle()
+                VStack(alignment: .leading, spacing: 4) {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(colour(entry.1) ?? .clear)
-                        .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1))
-                        .frame(width: 26, height: 26)
-                        .shadow(color: (colour(entry.1) ?? .clear).opacity(0.6), radius: 5)
+                        .frame(height: 26)
+                        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .stroke(Color.white.opacity(0.16), lineWidth: 1))
+                        .shadow(color: (colour(entry.1) ?? .clear).opacity(0.45), radius: 5)
                     Text(entry.0)
                         .font(.custom(bar.fontFamily, size: 9.5))
-                        .foregroundColor(foreground.opacity(0.65))
+                        .foregroundColor(foreground.opacity(0.7))
                     Text((entry.1 ?? "—").uppercased().prefix(7))
                         .font(.system(size: 8.5, design: .monospaced))
                         .foregroundColor(foreground.opacity(0.4))
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -898,14 +931,21 @@ struct ThemeLauncherView: View {
         .pressBounce()
     }
 
+    /// What's behind the desktop with this theme on.
+    private func wallpaperKind(_ item: ThemeDefinition) -> (label: String, symbol: String) {
+        if let shader = item.shader, !shader.isEmpty { return ("live wallpaper · \(shader)", "sparkles") }
+        if item.liveWallpaper?.isEmpty == false { return ("video wallpaper", "play.rectangle") }
+        return ("still wallpaper", "photo")
+    }
+
     /// Which tools this theme touches.
-    private func targets(_ item: ThemeDefinition) -> [String] {
-        var parts: [String] = []
-        if item.kitty?.isEmpty == false { parts.append("kitty") }
-        if item.nvim?.isEmpty == false { parts.append("nvim") }
-        if item.claude?.isEmpty == false { parts.append("claude") }
-        if item.wallpaper?.isEmpty == false || item.shader?.isEmpty == false { parts.append("wallpaper") }
-        parts += ["tmux", "kshell"]
+    private func targets(_ item: ThemeDefinition) -> [(name: String, symbol: String)] {
+        var parts: [(name: String, symbol: String)] = []
+        if item.kitty?.isEmpty == false { parts.append(("kitty", "terminal")) }
+        if item.nvim?.isEmpty == false { parts.append(("nvim", "chevron.left.forwardslash.chevron.right")) }
+        if item.claude?.isEmpty == false { parts.append(("claude", "sparkle")) }
+        if item.wallpaper?.isEmpty == false || item.shader?.isEmpty == false { parts.append(("wallpaper", "photo")) }
+        parts += [("tmux", "rectangle.split.2x1"), ("kshell", "menubar.rectangle")]
         return parts
     }
 
@@ -914,13 +954,15 @@ struct ThemeLauncherView: View {
     }
 
     private var footer: some View {
-        let hints: [(String, String)] = variantMenu ? [("↑↓", "variant"), ("⏎", "wear"), ("esc", "back")]
-            : variants.count > 1 ? [("↑↓←→", "browse"), ("⏎", "variants")]
-            : [("↑↓←→", "browse"), ("⏎", "wear")]
+        let hints: [(String, String)] = variantMenu ? [("←→", "variant"), ("⏎", "wear"), ("esc", "back")]
+            : variants.count > 1 ? [("↑↓←→", "browse"), ("⏎", "variants"), ("esc", "close")]
+            : [("↑↓←→", "browse"), ("⏎", "wear"), ("esc", "close")]
         return KitFooter(hints: hints, palette: palette) {
-            Text("\(families.count) themes")
-                .font(.custom(bar.fontFamily, size: 10.5))
-                .foregroundColor(foreground.opacity(0.5))
+            Text(families.isEmpty ? "" : "\(selectedIndex + 1) / \(families.count)")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundColor(foreground.opacity(0.45))
+                .contentTransition(.numericText())
+                .animation(.kSelect, value: selectedIndex)
         }
     }
 
@@ -950,7 +992,7 @@ struct ThemeLauncherView: View {
 
     private func move(_ delta: Int) {
         if variantMenu {
-            // the menu is a column: any step is one row
+            // the chips are a row: any step is one along
             withAnimation(.kSelect) { variantIndex = max(0, min(variants.count - 1, variantIndex + delta.signum())) }
             return
         }
@@ -958,7 +1000,7 @@ struct ThemeLauncherView: View {
         withAnimation(.kSelect) { selectedIndex = max(0, min(families.count - 1, selectedIndex + delta)) }
     }
 
-    /// ⏎: wear the armed variant; on a card with variants, open its menu on
+    /// ⏎: wear the armed variant; on a card with variants, step into them on
     /// the one being worn; otherwise wear the card's theme.
     private func applySelection() {
         if variantMenu {
@@ -978,7 +1020,7 @@ struct ThemeLauncherView: View {
         withAnimation(.kBouncy) { variantMenu.toggle() }
     }
 
-    /// Esc closes the variant menu first, then the picker.
+    /// Esc steps out of the variants first, then closes the picker.
     private func back() {
         if variantMenu {
             withAnimation(.kSelect) { variantMenu = false }
@@ -990,13 +1032,5 @@ struct ThemeLauncherView: View {
     private func refocus() {
         DispatchQueue.main.async { focused = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { focused = true }
-    }
-}
-
-/// Where the armed card sits, for the variant menu to hang off it.
-private struct ArmedCardKey: PreferenceKey {
-    static var defaultValue: Anchor<CGRect>?
-    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
-        value = value ?? nextValue()
     }
 }

@@ -146,9 +146,10 @@ theme goes on).
 
 A theme can be a colour variant of another: same look, other colours. A
 variant doesn't get a card of its own: its family's card carries a row of
-dots, one per variant, and ⏎ (or a click on the armed card) opens a small menu
-of them off the card. ↑↓ arm one — the preview follows — ⏎ wears it, esc
-closes the menu. The card wears whichever variant you have on.
+dots, one per variant, and the preview shows them as a row of chips. ⏎ (or a
+click on the armed card) steps into the chips: ←→ arm one — the preview
+follows — ⏎ wears it, esc steps back out. The card wears whichever variant
+you have on.
 
 ```toml
 [[theme_launcher.themes]]
