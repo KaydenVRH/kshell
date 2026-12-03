@@ -12,7 +12,11 @@ enum ArcaneSky {
     /// The shader's code for a summoning in `/tmp/lwp/pull`.
     static let layer = 9
 
-    static func clock() -> SlateSky.Clock? { SlateSky.clock(named: ["arcane"]) }
+    /// The astrolabe and its colourways: lwp builds each variant from the
+    /// `arcane` source, so they all answer a summoning the same way.
+    static let shaders: Set<String> = ["arcane", "arcane-bloodmoon", "arcane-verdant", "arcane-moonsteel"]
+
+    static func clock() -> SlateSky.Clock? { SlateSky.clock(named: shaders) }
 
     static var available: Bool { clock() != nil }
 
