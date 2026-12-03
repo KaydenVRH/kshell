@@ -128,11 +128,15 @@ format = "EEE h:mm a"
 Every widget also takes `icon`, `icon_hex`, `icon_color`, `label_color`,
 `color` (both at once), `padding`, `spacing`, `icon_font`, and `action` — a
 shell command run on click (or for `apple`, `clock` and the now-playing widget,
-instead of what they open by default).
+instead of what they open by default). Give a widget a `name` to switch it off
+and on with `kshell trigger widget_toggle <name>` (also `widget_hide`,
+`widget_show`).
 
 The example config's now-playing widget is a `script` widget running
 `scripts/widgets/now_playing.sh`, which shows kshell's own player, termusic, or
-whatever macOS says is playing.
+whatever macOS says is playing. It's named `now_playing`, so
+`kshell trigger widget_toggle now_playing` (alt-p in the suggested AeroSpace
+bindings) hides and shows it.
 
 ## `[border]` — the frame
 

@@ -150,7 +150,7 @@ private struct WidgetItemView: View {
     }
 
     var body: some View {
-        if !model.hidden {
+        if !model.hidden && !model.switchedOff {
             if model.flexible {
                 Spacer(minLength: 0)
             } else {

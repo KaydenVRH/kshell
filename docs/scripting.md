@@ -64,6 +64,7 @@ instead; the others say so and exit with status 1.
 | `bar_hide`, `bar_show`, `bar_toggle` | | The bars |
 | `border_hide`, `border_show`, `border_toggle` | | The frame |
 | `visualiser_hide`, `visualiser_show`, `visualiser_toggle` | | The visualiser |
+| `widget_hide`, `widget_show`, `widget_toggle` | a widget's `name` | A bar widget |
 | `config_reload` | | Reload the config (what `kshell reload` sends) |
 | `hud_boot`, `arcane_cast`, `neon_boot` | | Replay Stark's, Arcane's or Neon's switch-in |
 | `aerospace_workspace_change` | `FOCUSED_WORKSPACE=<name>` | What AeroSpace's hook sends |

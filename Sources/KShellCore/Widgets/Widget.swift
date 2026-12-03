@@ -15,6 +15,9 @@ public final class WidgetModel: ObservableObject {
     /// When true the widget takes no space in the bar (like sketchybar's
     /// `drawing=off`), e.g. a workspace with no windows that isn't focused.
     @Published public var hidden: Bool
+    /// Switched off by `widget_toggle <name>`. Kept apart from `hidden`, which
+    /// the widget itself drives (a workspace hiding when it empties).
+    @Published public var switchedOff = false
     /// The one item of its kind that is current — the focused workspace. The bar
     /// draws a pill behind it that glides from item to item.
     @Published public var active = false
@@ -44,6 +47,9 @@ public final class WidgetModel: ObservableObject {
         self.spacing = spacing
         self.hidden = false
     }
+
+    /// The widget's `name`, which `widget_toggle` and friends address it by.
+    public var name: String? { spec.string("name") }
 
     public var isEmpty: Bool {
         (icon?.isEmpty ?? true) && label.isEmpty && !flexible

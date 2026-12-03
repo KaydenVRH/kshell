@@ -234,6 +234,14 @@ public final class ShellController {
             guard let self else { return }
             self.setBarsHidden(!self.manualHidden)
         })
+        // A bar widget by its `name`: `kshell trigger widget_toggle now_playing`.
+        for (event, on) in [("widget_toggle", nil), ("widget_show", true), ("widget_hide", false)] as [(String, Bool?)] {
+            eventTokens.append(bus.observe(event) { [weak self] payload in
+                let name = payload.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !name.isEmpty else { return }
+                self?.viewModel.setWidget(name, on: on)
+            })
+        }
         eventTokens.append(bus.observe("border_toggle") { [weak self] _ in
             guard let self else { return }
             self.setBorderEnabled(!self.borderEnabled)

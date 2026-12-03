@@ -89,6 +89,7 @@ label_color = "$foreground"
 
 [[bar.left]]
 type      = "script"
+name      = "now_playing"            # `kshell trigger widget_toggle now_playing` hides/shows it
 command   = "scripts/widgets/now_playing.sh"
 action    = "kshell trigger media_center_toggle"   # click to open the media centre
 interval  = 3

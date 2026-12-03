@@ -18,6 +18,10 @@ public final class BarViewModel: ObservableObject {
     /// The audio visualiser, when it is drawn inside the bar (behind the
     /// widgets) rather than along the bottom of the screen.
 
+    /// Names of the widgets switched off with `widget_toggle`. Held here, not
+    /// on the widgets, so it outlives a config reload rebuilding them.
+    private var switchedOff: Set<String> = []
+
     public init(config: ShellConfig) {
         appearance = config.bar
         theme = config.theme
@@ -87,7 +91,22 @@ public final class BarViewModel: ObservableObject {
         left = config.left.flatMap { WidgetFactory.make(spec: $0, theme: config.theme, bar: config.bar) }
         center = config.center.flatMap { WidgetFactory.make(spec: $0, theme: config.theme, bar: config.bar) }
         right = config.right.flatMap { WidgetFactory.make(spec: $0, theme: config.theme, bar: config.bar) }
+        applySwitchedOff()
         startAll()
+    }
+
+    /// Switch the widgets named `name` on or off; nil flips them.
+    public func setWidget(_ name: String, on: Bool?) {
+        let on = on ?? switchedOff.contains(name)
+        if on { switchedOff.remove(name) } else { switchedOff.insert(name) }
+        applySwitchedOff()
+    }
+
+    private func applySwitchedOff() {
+        for runtime in left + center + right {
+            let off = runtime.model.name.map(switchedOff.contains) ?? false
+            if runtime.model.switchedOff != off { runtime.model.switchedOff = off }
+        }
     }
 
     private func startAll() {
