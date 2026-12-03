@@ -174,7 +174,10 @@ window as the tiling changes. Arcane's is a violet line running into rose with a
 heptagram turning at each corner, motes rising off the window's foot and sparks
 thrown off it as focus lands; Eclipse's is the slates' moonlit hairline warming
 to gold, with a small eclipse on the top corner, a bead of sunlight racing round
-and the diamond ring flashing now and then. Other themes get their accent
+and the diamond ring flashing now and then. Neon's is the menus' doubled tube — magenta,
+and cyan a hair off it — with chamfered sign tubes bracketing two corners;
+focus landing strikes it up and jolts the colours out of register, and now and
+then the brackets flicker and a band of it tears sideways like bad tape. Other themes get their accent
 running into their highlight. It's hidden during workspace switches and for
 full-screen windows, and needs no extra permission. It pairs well with the
 frame off (`[border] enabled = false`): the bar, cut as a panel, then floats

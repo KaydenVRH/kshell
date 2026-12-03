@@ -230,6 +230,7 @@ enum FocusChromes {
         if Eclipse.isEclipse(theme) { return EclipseFocusChrome(config: config) }
         if Tempest.isTempest(theme) { return TempestFocusChrome(config: config) }
         if Obsidian.isObsidian(theme) { return ObsidianFocusChrome(config: config) }
+        if Neon.isNeon(theme) { return NeonFocusChrome(config: config) }
         return PlainFocusChrome(config: config, theme: theme)
     }
 }
@@ -682,6 +683,173 @@ final class TempestFocusChrome: FocusChrome {
         leapGlow.add(flicker, forKey: "flicker")
         leapCore.add(flicker, forKey: "flicker")
         Arcane.burst(sparks, strength: 1, for: 0.06)
+    }
+}
+
+// MARK: - Neon
+
+/// Neon: the menus' doubled outline — a magenta tube, and a cyan one a couple
+/// of points off it like a misregistered tape — with a chamfered sign tube
+/// bracketing the top leading and bottom trailing corners. Focus landing on a
+/// window strikes the tubes up with a stutter while the two colours jolt apart
+/// and snap back into register. Now and then the brackets flicker like a
+/// failing sign, and a bad patch of tape tears a band of the outline sideways.
+///
+/// The tubes are the size of the window, so they are baked and only ever play
+/// one-shots; everything recurring is on the small layers.
+final class NeonFocusChrome: FocusChrome {
+    private let tubeA = CAShapeLayer()
+    private let tubeB = CAShapeLayer()
+    /// Top leading and bottom trailing.
+    private let brackets = [CAShapeLayer(), CAShapeLayer()]
+    /// Two tears, each a band across both sides.
+    private var tears: [CALayer] = []
+    private var recurring: [Recurring] = []
+    private var ring: CGRect = .zero
+    private var radius: CGFloat = 0
+    private var moved = Date.distantPast
+    private var torn = 0
+
+    /// Where the cyan tube sits off the magenta one.
+    static let register = CGSize(width: 2, height: -1.5)
+    static let arm: CGFloat = 30
+    static let chamfer: CGFloat = 11
+
+    override init(config: WindowBorderConfig) {
+        super.init(config: config)
+        let glowRadius = 5 + 3 * CGFloat(glow)
+        for (tube, colour, alpha) in [(tubeB, Neon.cyan, 0.6), (tubeA, Neon.magenta, 0.92)] {
+            tube.fillColor = nil
+            tube.strokeColor = colour.withAlphaComponent(alpha).cgColor
+            tube.shadowColor = colour.cgColor
+            tube.shadowRadius = glowRadius
+            tube.shadowOpacity = min(1, glow)
+            tube.shadowOffset = .zero
+            layer?.addSublayer(tube)
+        }
+
+        // One corner's tube, arms running right and down from the corner; the
+        // other corner is the same shape turned round.
+        let box = Self.arm + 12
+        let shape = CGMutablePath()
+        shape.move(to: CGPoint(x: 6 + Self.arm, y: box - 6))
+        shape.addLine(to: CGPoint(x: 6 + Self.chamfer, y: box - 6))
+        shape.addLine(to: CGPoint(x: 6, y: box - 6 - Self.chamfer))
+        shape.addLine(to: CGPoint(x: 6, y: box - 6 - Self.arm))
+        for (index, bracket) in brackets.enumerated() {
+            let colour = index == 0 ? Neon.yellow : Neon.cyan
+            bracket.bounds = CGRect(x: 0, y: 0, width: box, height: box)
+            bracket.anchorPoint = CGPoint(x: 6 / box, y: (box - 6) / box)
+            bracket.path = shape
+            bracket.fillColor = nil
+            bracket.strokeColor = colour.cgColor
+            bracket.lineWidth = 2
+            bracket.lineCap = .round
+            bracket.lineJoin = .round
+            bracket.shadowColor = colour.cgColor
+            bracket.shadowRadius = 5
+            bracket.shadowOpacity = 1
+            bracket.shadowOffset = .zero
+            if index == 1 { bracket.setAffineTransform(CGAffineTransform(rotationAngle: .pi)) }
+            bracket.bakeGlow(shape: shape, width: 2)
+            layer?.addSublayer(bracket)
+
+            let flicker = CAKeyframeAnimation(keyPath: "opacity")
+            flicker.values = [1, 1, 0.15, 1, 0.35, 0.9, 1, 1]
+            flicker.keyTimes = [0, 0.84, 0.845, 0.86, 0.87, 0.885, 0.9, 1]
+            flicker.duration = 6.1 + Double(index) * 2.3
+            recurring.append(Recurring(replaying: flicker, on: bracket, forKey: "flicker"))
+        }
+
+        for index in 0..<4 {
+            let tear = CALayer()
+            tear.backgroundColor = (index % 2 == 0 ? Neon.magenta : Neon.cyan).withAlphaComponent(0.85).cgColor
+            tear.shadowColor = tear.backgroundColor
+            tear.shadowRadius = 3
+            tear.shadowOpacity = 1
+            tear.shadowOffset = .zero
+            tear.opacity = 0
+            tears.append(tear)
+            layer?.addSublayer(tear)
+        }
+        recurring.append(Recurring(every: 8.7, after: 3.4) { [weak self] in self?.tear() })
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func fit(ring: CGRect, radius: CGFloat) {
+        let path = Self.outline(ring, radius)
+        for tube in [tubeA, tubeB] {
+            tube.path = path
+            tube.lineWidth = width
+            tube.bakeGlow(shape: path, width: width)
+        }
+        tubeA.frame = bounds
+        tubeB.frame = bounds.offsetBy(dx: Self.register.width, dy: Self.register.height)
+        // just outside the line, the chamfer across the window's rounded corner
+        let out: CGFloat = 4 + width / 2
+        brackets[0].position = CGPoint(x: ring.minX - out, y: ring.maxY + out)
+        brackets[1].position = CGPoint(x: ring.maxX + out, y: ring.minY - out)
+        let small = ring.width < Self.arm * 3 || ring.height < Self.arm * 3
+        for bracket in brackets { bracket.isHidden = small }
+
+        if ring != self.ring || radius != self.radius { moved = Date() }
+        self.ring = ring
+        self.radius = radius
+    }
+
+    override func arrived() {
+        guard !Motion.reduced else { return }
+        Neon.strike(tubeA)
+        Neon.strike(tubeB, delay: 0.05)
+        for (index, bracket) in brackets.enumerated() { Neon.strike(bracket, delay: 0.12 + Double(index) * 0.08) }
+
+        // the colours jolt out of register and snap back
+        for (tube, sign) in [(tubeA, CGFloat(-1)), (tubeB, CGFloat(1))] {
+            let split = CAKeyframeAnimation(keyPath: "transform.translation")
+            split.values = [CGSize(width: 6, height: -3), CGSize(width: -3, height: 1.5), CGSize(width: 4, height: -2),
+                            CGSize(width: 1, height: 0), .zero]
+                .map { NSValue(size: NSSize(width: $0.width * sign, height: $0.height * sign)) }
+            split.keyTimes = [0, 0.25, 0.45, 0.7, 1]
+            split.duration = 0.34
+            split.calculationMode = .discrete
+            tube.add(split, forKey: "split")
+        }
+        tear(strength: 1.4)
+    }
+
+    /// A band of the outline torn sideways across both sides for a moment, the
+    /// way a bad patch of tape shifts a few lines of the picture.
+    private func tear(strength: CGFloat = 1) {
+        // not while the border is gliding: the tear would be left behind
+        guard !Motion.reduced, Date().timeIntervalSince(moved) > 0.3,
+              ring.width > 120, ring.height > 120 else { return }
+        torn += 1
+        var dice = Tempest.Dice(torn &* 31 &+ Int(ring.height))
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for band in 0..<2 {
+            let height = (6 + 14 * dice.next()) * strength
+            let y = ring.minY + radius + dice.next() * max(0, ring.height - 2 * radius - height)
+            let shift = (dice.next() < 0.5 ? -1 : 1) * (5 + 7 * dice.next()) * strength
+            for (side, x) in [ring.minX, ring.maxX].enumerated() {
+                let tear = tears[band * 2 + side]
+                tear.frame = CGRect(x: x - width / 2, y: y, width: max(width, 1.5), height: height)
+                let flash = CAKeyframeAnimation(keyPath: "opacity")
+                flash.values = [0, 1, 0, 0.8, 0]
+                flash.keyTimes = [0, 0.15, 0.45, 0.6, 1]
+                flash.duration = 0.26
+                flash.beginTime = CACurrentMediaTime() + Double(band) * 0.07
+                tear.add(flash, forKey: "flash")
+                let slide = CAKeyframeAnimation(keyPath: "transform.translation.x")
+                slide.values = [shift, -shift * 0.4, shift * 0.6]
+                slide.duration = flash.duration
+                slide.beginTime = flash.beginTime
+                slide.calculationMode = .discrete
+                tear.add(slide, forKey: "slide")
+            }
+        }
+        CATransaction.commit()
     }
 }
 
