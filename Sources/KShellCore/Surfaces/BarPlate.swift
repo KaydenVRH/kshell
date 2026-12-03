@@ -57,7 +57,8 @@ enum BarPlate {
 
 /// The bar cut as a panel, dressed as the theme's menus are: the same chrome
 /// view on its plate — Arcane's breathing outline and motes, Eclipse's moonlit
-/// hairline, corona, constellation and beads of sunlight — and, for Eclipse
+/// hairline, corona, constellation and beads of sunlight, Neon's doubled tube,
+/// scanlines and tape glitches — and, for Eclipse
 /// with its sky up, the sky's ring of sunlight washing across it as it rolls
 /// past (`SunSweep`).
 struct BarChrome: NSViewRepresentable {
@@ -66,7 +67,9 @@ struct BarChrome: NSViewRepresentable {
     let theme: Theme
 
     /// Whether the theme has menu chrome for the plate (and so no bar trim).
-    static func dresses(_ theme: Theme) -> Bool { Arcane.isArcane(theme) || Eclipse.isEclipse(theme) }
+    static func dresses(_ theme: Theme) -> Bool {
+        Arcane.isArcane(theme) || Eclipse.isEclipse(theme) || Neon.isNeon(theme)
+    }
 
     func makeNSView(context: Context) -> NSView { BarChromeView(style: style, edge: edge, theme: theme) }
     func updateNSView(_ view: NSView, context: Context) {}
@@ -89,6 +92,11 @@ final class BarChromeView: NSView {
             sweep = SunSweep()
         } else if Arcane.isArcane(theme) {
             chrome = ArcaneChromeView(frame: .zero)
+            sweep = nil
+        } else if Neon.isNeon(theme) {
+            let neon = NeonChromeView(frame: .zero)
+            neon.compact = true
+            chrome = neon
             sweep = nil
         } else {
             chrome = nil

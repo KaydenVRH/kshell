@@ -62,7 +62,9 @@ is a frame of that same scene.
 - **Neon** — a cyberpunk city on tape: magenta, cyan, sunset yellow. Menus
   strike up like neon tubes with a stutter, extrude out of a line of light and
   close like an old CRT switching off. Everything leans forward; tape glitches
-  tear across now and then. Street signs glow behind the windows. Switching
+  tear across now and then. The bar, cut as a panel, wears the menus' doubled
+  tube and scanlines, a glint running its foot and its tubes jolting out of
+  register now and then. Street signs glow behind the windows. Switching
   glitches it in (`neon_boot`).
 - **Eclipse** — the sky at totality: gold, moonlight, corona ember. Its
   wallpaper is a sky of floating slates of glass round a crescent sun, and

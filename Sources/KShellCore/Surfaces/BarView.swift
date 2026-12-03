@@ -48,7 +48,7 @@ public struct BarView: View {
                     } else if Neon.isNeon(viewModel.theme) {
                         // Neon: a tube along the bar's foot with a glint running it.
                         NeonBarTrim()
-                            .frame(height: 2)
+                            .frame(height: 4)
                             .allowsHitTesting(false)
                     } else if Arcane.isArcane(viewModel.theme) {
                         // Arcane: sparkles winking along the bar's foot.

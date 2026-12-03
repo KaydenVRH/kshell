@@ -53,14 +53,20 @@ public enum Neon {
 /// Over a Neon menu: the outline doubled — magenta, and cyan a couple of points
 /// off it — striking up like tubes; glitch slices that flash across it as it
 /// opens; scanlines; and a tracking band that rolls down it now and then.
+///
+/// `compact`, for the bar's plate: the scanlines fainter, the tracking band
+/// rolling across rather than down, a glint running the foot of the tube, and
+/// now and then the two tubes jolt out of register and snap back.
 final class NeonChromeView: NSView, ThemeChrome {
     private let tubeA = CAShapeLayer()
     private let tubeB = CAShapeLayer()
     private let scanlines = CAReplicatorLayer()
     private let scanline = CALayer()
     private let tracking = CAGradientLayer()
+    private let glint = CAGradientLayer()
     private var slices: [CALayer] = []
     private var recurring: [Recurring] = []
+    var compact = false
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -102,6 +108,20 @@ final class NeonChromeView: NSView, ThemeChrome {
             layer?.addSublayer(slice)
             slices.append(slice)
         }
+
+        glint.colors = [
+            NSColor.white.withAlphaComponent(0).cgColor,
+            NSColor.white.withAlphaComponent(0.95).cgColor,
+            NSColor.white.withAlphaComponent(0).cgColor,
+        ]
+        glint.startPoint = CGPoint(x: 0, y: 0.5)
+        glint.endPoint = CGPoint(x: 1, y: 0.5)
+        glint.shadowColor = Neon.cyan.cgColor
+        glint.shadowRadius = 4
+        glint.shadowOpacity = 1
+        glint.shadowOffset = .zero
+        glint.isHidden = true
+        layer?.addSublayer(glint)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -124,7 +144,14 @@ final class NeonChromeView: NSView, ThemeChrome {
         scanline.frame = CGRect(x: 0, y: 0, width: size.width, height: 1)
         scanlines.frame = bounds
         scanlines.instanceCount = Int(size.height / 3) + 1
+        scanline.backgroundColor = NSColor.black.withAlphaComponent(compact ? 0.08 : 0.16).cgColor
         tracking.frame = bounds
+        if compact {
+            tracking.startPoint = CGPoint(x: 0, y: 0.5)
+            tracking.endPoint = CGPoint(x: 1, y: 0.5)
+        }
+        glint.isHidden = !compact
+        glint.frame = CGRect(x: -140, y: 0.75, width: 140, height: 1.6)
         for (index, slice) in slices.enumerated() {
             let y = CGFloat((index * 37 + 13) % 100) / 100 * size.height
             let width = size.width * CGFloat(0.25 + Double((index * 53) % 60) / 100)
@@ -159,7 +186,14 @@ final class NeonChromeView: NSView, ThemeChrome {
         roll.toValue = [1.1, 1.15, 1.2, 1.25, 1.3]
         roll.duration = 1.8
         roll.timingFunction = CAMediaTimingFunction(name: .linear)
-        recurring = [Recurring(every: 6.5, after: 1.2) { [weak tracking] in tracking?.add(roll, forKey: "roll") }]
+        roll.duration = compact ? 2.6 : 1.8
+        recurring = [Recurring(every: compact ? 9.5 : 6.5, after: compact ? 4 : 1.2) { [weak tracking] in
+            tracking?.add(roll, forKey: "roll")
+        }]
+        if compact {
+            recurring.append(Recurring(every: 7, after: 1.5) { [weak self] in self?.runGlint() })
+            recurring.append(Recurring(every: 13.3, after: 8) { [weak self] in self?.jolt() })
+        }
 
         // While it's open, a bad patch of tape now and then: two slices tear
         // across for a moment. Small layers, so it costs only their strips.
@@ -169,6 +203,36 @@ final class NeonChromeView: NSView, ThemeChrome {
             tear.keyTimes = [0, 0.9, 0.905, 0.915, 0.92, 0.93, 1]
             tear.duration = index == 2 ? 7.3 : 9.1
             recurring.append(Recurring(replaying: tear, on: slice, forKey: "tear"))
+        }
+    }
+
+    /// A glint running the foot of the tube, end to end.
+    private func runGlint() {
+        let run = CABasicAnimation(keyPath: "position.x")
+        run.fromValue = -70
+        run.toValue = bounds.width + 70
+        run.duration = 1.6
+        run.timingFunction = CAMediaTimingFunction(name: .easeIn)
+        glint.add(run, forKey: "run")
+    }
+
+    /// The tubes jolting out of register and snapping back, a tear with them.
+    private func jolt() {
+        for (tube, sign) in [(tubeA, CGFloat(-1)), (tubeB, CGFloat(1))] {
+            let split = CAKeyframeAnimation(keyPath: "transform.translation.x")
+            split.values = [5, -2.5, 3, 0.8, 0].map { $0 * sign }
+            split.keyTimes = [0, 0.25, 0.45, 0.7, 1]
+            split.duration = 0.3
+            split.calculationMode = .discrete
+            tube.add(split, forKey: "split")
+        }
+        for (index, slice) in slices.enumerated() where index % 3 == 1 {
+            let flash = CAKeyframeAnimation(keyPath: "opacity")
+            flash.values = [0, 0.9, 0, 0.7, 0]
+            flash.keyTimes = [0, 0.2, 0.45, 0.6, 1]
+            flash.duration = 0.26
+            flash.beginTime = CACurrentMediaTime() + Double(index) * 0.03
+            slice.add(flash, forKey: "flash")
         }
     }
 
@@ -497,8 +561,9 @@ final class NeonCursorTrail: CursorTrail {
 
 // MARK: - the bar
 
-/// The bar's Neon trim: a tube along its foot running magenta into cyan, and a
-/// glint that runs along it every so often.
+/// The bar's Neon trim: a tube along its foot running magenta into cyan, a
+/// cyan ghost of it a hair off like a misregistered tape, and a glint that runs
+/// along it every so often.
 struct NeonBarTrim: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView { NeonBarTrimView() }
     func updateNSView(_ view: NSView, context: Context) {}
@@ -506,6 +571,7 @@ struct NeonBarTrim: NSViewRepresentable {
 
 final class NeonBarTrimView: NSView {
     private let tube = CAGradientLayer()
+    private let ghost = CALayer()
     private let glint = CAGradientLayer()
     private var glinting: Recurring?
 
@@ -521,6 +587,12 @@ final class NeonBarTrimView: NSView {
         tube.shadowRadius = 4
         tube.shadowOpacity = 1
         tube.shadowOffset = .zero
+        ghost.backgroundColor = Neon.cyan.withAlphaComponent(0.5).cgColor
+        ghost.shadowColor = Neon.cyan.cgColor
+        ghost.shadowRadius = 3
+        ghost.shadowOpacity = 0.8
+        ghost.shadowOffset = .zero
+        layer?.addSublayer(ghost)
         layer?.addSublayer(tube)
 
         glint.colors = [
@@ -544,6 +616,8 @@ final class NeonBarTrimView: NSView {
         CATransaction.setDisableActions(true)
         tube.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 1.5)
         tube.shadowPath = CGPath(rect: tube.bounds, transform: nil)
+        ghost.frame = CGRect(x: 2, y: 2.5, width: max(0, bounds.width - 2), height: 1)
+        ghost.shadowPath = CGPath(rect: ghost.bounds, transform: nil)
         glint.frame = CGRect(x: -120, y: 0, width: 120, height: 1.5)
         CATransaction.commit()
 
