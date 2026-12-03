@@ -22,7 +22,7 @@ can stay live under all of it.
 - **Menus** for apps (with a calculator), scripts, the clipboard history,
   power, a calendar, a dashboard, Bluetooth, wallpapers, themes, music,
   notifications, and a running conversation with Claude Code.
-- **Ten themes** that each restyle everything — how menus open and close,
+- **Eleven themes** that each restyle everything — how menus open and close,
   their shapes, the frame, the bar, the pointer trail — and dress kitty,
   neovim, tmux, Claude Code, window borders and the wallpaper to match.
 - **Animated workspaces.** `alt-1…9` slide one workspace out and the next in;
@@ -79,7 +79,7 @@ If Homebrew says the tap isn't trusted: `brew trust --formula kaydenvrh/tap/kshe
 |---|---|
 | [Configuration](docs/configuration.md) | The config file, section by section: the bar, widgets, colours, the frame, every menu's settings |
 | [Menus and features](docs/features.md) | What each menu does and how to drive it: launchers, clipboard, calendar, dashboard, Claude, music, notifications… |
-| [Themes](docs/themes.md) | The ten themes, what switching one changes, and writing your own |
+| [Themes](docs/themes.md) | The eleven flagship themes, what switching one changes, and writing your own |
 | [Workspaces](docs/workspaces.md) | AeroSpace, animated switches and moves, live wallpapers behind them |
 | [Scripting](docs/scripting.md) | The `kshell` command, every event, JavaScript and shell widgets, notifications from scripts and agents |
 | [How it fits together](docs/ecosystem.md) | kshell with AeroSpace, lwp, yt-tui and the dotfiles |

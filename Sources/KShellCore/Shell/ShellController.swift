@@ -37,7 +37,7 @@ public final class ShellController {
     /// The Neon theme's tubes over the frame.
     private var neonFrames: [NeonFramePanel] = []
     /// The Eclipse sky, the Abyss rim, or one of the newer flagships' frames
-    /// (Forge, Frost, Phosphor, Sakura, Tempest) over each frame.
+    /// (Forge, Frost, Phosphor, Sakura, Tempest, Obsidian) over each frame.
     private var themeFrames: [FrameOverlayPanel] = []
     private var visualisers: [VisualiserPanel] = []
     private var playingObserver: AnyCancellable?
@@ -306,6 +306,7 @@ public final class ShellController {
         if Phosphor.active { return .phosphor }
         if Sakura.active { return .sakura }
         if Tempest.active { return .tempest }
+        if Obsidian.active { return .obsidian }
         return nil
     }
 
@@ -867,7 +868,8 @@ public final class ShellController {
         // Forge: a rim of hot metal, sparks off the pointer. Frost: ferns in
         // the corners, glitter and snow after it. Phosphor: a bezel with hex
         // dumps, glyphs after it. Sakura: flowering branches, petals after
-        // it. Tempest: a charged rim, crackle after it.
+        // it. Tempest: a charged rim, crackle after it. Obsidian: black glass
+        // the light slides along, splinters after it.
         if let flagship = newerFlagship {
             if usesSurface {
                 let inset = CGFloat(borderConfig.inset + borderConfig.thickness)
@@ -879,6 +881,7 @@ public final class ShellController {
                     case .frost: frame = FrostFramePanel(screen: screen, inset: inset, radius: radius)
                     case .phosphor: frame = PhosphorFramePanel(screen: screen, inset: inset, radius: radius)
                     case .sakura: frame = SakuraFramePanel(screen: screen, inset: inset, radius: radius)
+                    case .obsidian: frame = ObsidianFramePanel(screen: screen, inset: inset, radius: radius)
                     default: frame = TempestFramePanel(screen: screen, inset: inset, radius: radius)
                     }
                     frame.orderFrontRegardless()
@@ -899,6 +902,8 @@ public final class ShellController {
                     return Phosphor.glyphs(rate: 18, velocity: 8, lifetime: 0.8, scale: 0.42)
                 case .sakura:
                     return Sakura.petals(rate: 14, velocity: 18, lifetime: 1.6, scale: 0.26, wind: 6)
+                case .obsidian:
+                    return Obsidian.chips(rate: 10, velocity: 30, lifetime: 0.55, scale: 0.2)
                 default:
                     return Tempest.crackle(rate: 26, velocity: 40, lifetime: 0.28, scale: 0.22)
                 }

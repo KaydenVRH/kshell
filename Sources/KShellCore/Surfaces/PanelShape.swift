@@ -88,6 +88,11 @@ public struct PanelStyle: Equatable, Sendable {
     /// Tempest: a lightning-bolt fracture this deep cut into the far edge,
     /// toward the big corner. 0 is a straight edge.
     public var bolt: CGFloat
+    /// Obsidian: each free corner knapped away in a curved, shell-like
+    /// scoop this big, the big corner's with flake scars running on along
+    /// the far edge — glass broken the way volcanic glass breaks. 0 is the
+    /// usual panel.
+    public var fracture: CGFloat
 
     public init(
         radius: CGFloat = SheetShape.defaultRadius,
@@ -109,7 +114,8 @@ public struct PanelStyle: Equatable, Sendable {
         shatter: CGFloat = 0,
         bulge: CGFloat = 0,
         petal: CGFloat = 0,
-        bolt: CGFloat = 0
+        bolt: CGFloat = 0,
+        fracture: CGFloat = 0
     ) {
         self.radius = radius
         self.filletRadius = filletRadius
@@ -131,6 +137,7 @@ public struct PanelStyle: Equatable, Sendable {
         self.bulge = bulge
         self.petal = petal
         self.bolt = bolt
+        self.fracture = fracture
     }
 
     /// The big cut's corner: the one a reader's eye lands on first. The other
@@ -263,6 +270,7 @@ public enum PanelGeometry {
         if style.bulge > 0 { return bulgePath(in: rect, style: style) }
         if style.petal > 0 { return petalPath(in: rect, style: style) }
         if style.bolt > 0 { return boltPath(in: rect, style: style) }
+        if style.fracture > 0 { return fracturePath(in: rect, style: style) }
         if style.hud > 0 { return hudPath(in: rect, style: style) }
         if style.cut > 0 { return cutPath(in: rect, style: style) }
         if style.notch > 0 { return notchPath(in: rect, style: style) }
@@ -760,6 +768,63 @@ public enum PanelGeometry {
             points += [CGPoint(x: w - c, y: h), CGPoint(x: w, y: h - c)]
             if floating {
                 points += [CGPoint(x: w, y: c), CGPoint(x: w - c, y: 0)]
+            } else {
+                points.append(CGPoint(x: w, y: 0))
+            }
+            return points
+        }
+    }
+
+    /// The Obsidian outline: every free corner knapped away in a conchoidal
+    /// scoop — a curve sunk into the glass between two sharp ridges — the big
+    /// corner's deepest, with two shallower flake scars running on from it
+    /// along the far edge. Straight flanges where it meets the frame.
+    private static func fracturePath(in rect: CGRect, style: PanelStyle) -> CGPath {
+        // the big corner is the far edge's start for a floating or bottom
+        // panel, and its end for the others (see `boltPath`)
+        let mirrored = style.attachment != .none && style.attachment != .bottom
+        return oriented(in: rect, style: style, flanges: true) { w, h, floating in
+            let f = max(0, min(style.fracture, min(w, h) / 4))
+            let big = f * 1.35, small = f * 0.8, near = f * 0.55
+            // a scoop from `a` to `b`, sunk into the panel (on the right of
+            // the way the outline runs), sharp where it meets the edge
+            func scoop(_ a: CGPoint, _ b: CGPoint, _ depth: CGFloat, steps: Int = 10) -> [CGPoint] {
+                let dx = b.x - a.x, dy = b.y - a.y
+                let length = max(0.001, hypot(dx, dy))
+                let inward = CGPoint(x: dy / length, y: -dx / length)
+                return (1...steps).map { i in
+                    let t = CGFloat(i) / CGFloat(steps)
+                    // a shell's curve: deepest a little past the middle
+                    let sink = depth * sin(.pi * pow(t, 1.25))
+                    return CGPoint(x: a.x + dx * t + inward.x * sink, y: a.y + dy * t + inward.y * sink)
+                }
+            }
+            var points: [CGPoint] = []
+            if floating && near > 0 {
+                points.append(CGPoint(x: near, y: 0))
+                points += scoop(CGPoint(x: near, y: 0), CGPoint(x: 0, y: near), near * 0.3, steps: 6)
+            } else {
+                points.append(CGPoint(x: 0, y: 0))
+            }
+            let left = mirrored ? small : big, right = mirrored ? big : small
+            points.append(CGPoint(x: 0, y: h - left))
+            points += scoop(CGPoint(x: 0, y: h - left), CGPoint(x: left, y: h), left * 0.36)
+            // the flake scars beside the big corner, smaller as they go
+            let span = w - left - right
+            let scars: [(length: CGFloat, depth: CGFloat)] = [(f * 2.6, f * 0.3), (f * 1.6, f * 0.14)]
+            let room = scars.reduce(0) { $0 + $1.length }
+            if f > 0, span > room * 1.6 {
+                var x = mirrored ? w - right - room : left
+                for scar in (mirrored ? scars.reversed() : scars) {
+                    points += scoop(CGPoint(x: x, y: h), CGPoint(x: x + scar.length, y: h), scar.depth, steps: 8)
+                    x += scar.length
+                }
+            }
+            points.append(CGPoint(x: w - right, y: h))
+            points += scoop(CGPoint(x: w - right, y: h), CGPoint(x: w, y: h - right), right * 0.36)
+            if floating && near > 0 {
+                points.append(CGPoint(x: w, y: near))
+                points += scoop(CGPoint(x: w, y: near), CGPoint(x: w - near, y: 0), near * 0.3, steps: 6)
             } else {
                 points.append(CGPoint(x: w, y: 0))
             }

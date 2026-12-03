@@ -12,11 +12,12 @@ import SwiftUI
 /// Frost's freezes in from a corner under a ribbon of aurora; Phosphor's is
 /// typed out after a prompt on a strip of scanlines; Sakura's sits under a
 /// flowering sprig with petals falling past; Tempest's flickers like a
-/// failing light with current running beneath it.
+/// failing light with current running beneath it; Obsidian's is cut in
+/// black glass, a glint crossing the letters and a hairline beneath them.
 /// Quiet at rest, alive when the row is armed or under the pointer.
 enum Flagship {
     case neon, arcane, stark, eclipse, abyss
-    case forge, frost, phosphor, sakura, tempest
+    case forge, frost, phosphor, sakura, tempest, obsidian
 
     init?(_ theme: ThemeDefinition) {
         self.init(name: theme.effects ?? theme.name)
@@ -40,6 +41,7 @@ enum Flagship {
         case "phosphor": self = .phosphor
         case "sakura": self = .sakura
         case "tempest": self = .tempest
+        case "obsidian": self = .obsidian
         default: return nil
         }
     }
@@ -121,6 +123,10 @@ struct FlagshipName: View {
             FlickeringText(text: name.uppercased(), font: .system(size: 14.5, weight: .heavy).italic().width(.condensed),
                            colours: [.white, highlight, accent], glow: accent)
                 .tracking(1.2)
+        case .obsidian:
+            GlassText(text: name.uppercased(), font: .system(size: 13.5, weight: .light).width(.expanded),
+                      sheen: accent, glint: highlight, period: nil, live: open)
+                .tracking(2.4)
         }
     }
 }
@@ -257,6 +263,31 @@ struct FlagshipFlair: ViewModifier {
                             SheetLightning(colour: accent, every: 31)
                             RainStreaks(colour: accent.opacity(0.45), count: 10)
                             LiveBorder(shape: RoundedRectangle(cornerRadius: 8), colour: accent, amplitude: 1.8, core: 0.8)
+                        }
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                    }
+                }
+        case .obsidian:
+            content
+                .overlay(alignment: .bottom) {
+                    GlassLine(sheen: accent, glint: highlight)
+                        .overlay { GlintSweep(colour: .white, strength: 1, period: 5, duration: 1.1, live: open) }
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 2)
+                        .opacity(open ? 1 : 0.3)
+                        .allowsHitTesting(false)
+                }
+                .overlay {
+                    if open {
+                        ZStack {
+                            ChippedRect(chip: 9, radius: 6)
+                                .stroke(LinearGradient(colors: [highlight.opacity(0.6), accent.opacity(0.12)],
+                                                       startPoint: .top, endPoint: .bottom), lineWidth: 0.8)
+                            RisingEmbers(colours: [Color(nsColor: Obsidian.ember)], count: 3)
+                                .frame(width: 60)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .padding(.trailing, 20)
                         }
                         .allowsHitTesting(false)
                         .transition(.opacity)

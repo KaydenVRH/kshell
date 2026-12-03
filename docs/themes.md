@@ -1,6 +1,6 @@
 # Themes
 
-A theme is a palette and, for the ten flagships, a whole look. Putting one on
+A theme is a palette and, for the eleven flagships, a whole look. Putting one on
 re-colours kshell and dresses the rest of the setup to match, all at once.
 
 ```sh
@@ -20,13 +20,13 @@ kshell trigger theme_launcher_toggle   # or pick one from the menu (alt-t)
 | **tmux** | Whatever `[theme_launcher] tmux_theme` points at is run with the theme's name and palette. |
 | **Window borders** | JankyBorders' `active_color` (the accent running into the highlight) and `inactive_color`, in its rc file and in the running `borders`. |
 | **The wallpaper** | A still image on every display, and the theme's live wallpaper — an lwp shader (`shader`) or a video (`live_wallpaper`). A theme with neither stops any live wallpaper. |
-| **yt-tui** | Follows the theme by itself within a second, for the ten flagships. |
+| **yt-tui** | Follows the theme by itself within a second, for the eleven flagships. |
 
 Only the values change: comments and layout in every file are left as they
 were. Anything a theme doesn't name is skipped, and a target whose file isn't
 there is reported in the menu rather than created.
 
-## The ten flagships
+## The eleven flagships
 
 Each one switching in, then opening the app launcher in its own style:
 
@@ -86,6 +86,13 @@ is a frame of that same scene.
   Menus unroll like hanging scrolls between gilt rollers, shaking petals loose.
 - **Tempest** — a thunderstorm at sea: storm blue, the flash, bolt yellow. Menus
   are struck in by lightning and flicker out as the bolt goes back up.
+- **Obsidian** — polished volcanic glass: near-black with a violet-grey sheen,
+  cold white glints and one ember orange. Panels are knapped glass, their
+  corners broken away in curved conchoidal scoops; they crack into being from
+  their big corner, the cracks glowing with heat as they fuse shut, and cleave
+  away with chips flying. A glint slides along the frame, the bar and the
+  focus border together now and then, and rests in between. Switching strikes
+  the screen like a pane, then fuses the cracks and polishes it smooth.
 
 Every theme respects macOS's **Reduce motion** setting: menus then simply
 appear.

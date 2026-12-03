@@ -232,4 +232,20 @@ final class PanelGeometryTests: XCTestCase {
         XCTAssertTrue(stride(from: 240.0, through: 330.0, by: 2).contains { !hanging.contains(CGPoint(x: $0, y: 4)) },
                       "hanging from the top, it moves to the other end of the far edge")
     }
+
+    /// Obsidian's corners are knapped away in curved scoops, the big one's
+    /// with flake scars running on along the far edge.
+    func testConchoidalFracture() {
+        let rect = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let path = PanelGeometry.path(in: rect, style: PanelStyle(filletRadius: 0, attachment: .none, fracture: 12))
+        XCTAssertFalse(path.contains(CGPoint(x: 4, y: 296)), "the big corner is chipped away")
+        XCTAssertTrue(stride(from: 20.0, through: 70.0, by: 2).contains { !path.contains(CGPoint(x: $0, y: 298.5)) },
+                      "a flake scar runs on from it")
+        XCTAssertTrue(path.contains(CGPoint(x: 250, y: 299)), "the far edge is whole further on")
+        XCTAssertTrue(path.contains(CGPoint(x: 6, y: 6)), "the near corners lose only a sliver")
+        XCTAssertFalse(path.contains(CGPoint(x: 0.5, y: 0.5)))
+        let hanging = PanelGeometry.path(in: rect, style: PanelStyle(filletRadius: 0, attachment: .top, fracture: 12))
+        XCTAssertFalse(hanging.contains(CGPoint(x: 396, y: 4)), "hanging from the top, the big corner moves across")
+        XCTAssertTrue(hanging.contains(CGPoint(x: 150, y: 1)))
+    }
 }

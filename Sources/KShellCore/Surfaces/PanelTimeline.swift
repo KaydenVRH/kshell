@@ -51,18 +51,19 @@ enum PanelTimelines {
 
     /// Whether panels float in this theme: the themes whose panels appear
     /// where they'll be (Stark, Arcane, Eclipse, Abyss, Forge, Frost, Sakura,
-    /// Tempest) rest a little off the frame, free on every side. Panels that
+    /// Tempest, Obsidian) rest a little off the frame, free on every side. Panels that
     /// grow out of the edge — Neon's, Phosphor's and the jelly — stay
     /// fastened to it.
     static func floats(_ theme: Theme) -> Bool {
         Hud.isHud(theme) || Arcane.isArcane(theme) || Eclipse.isEclipse(theme) || Abyss.isAbyss(theme)
             || Forge.isForge(theme) || Frost.isFrost(theme) || Sakura.isSakura(theme) || Tempest.isTempest(theme)
+            || Obsidian.isObsidian(theme)
     }
 
     /// The same, for the theme that's on.
     static var floating: Bool {
         Hud.active || Arcane.active || Eclipse.active || Abyss.active
-            || Forge.active || Frost.active || Sakura.active || Tempest.active
+            || Forge.active || Frost.active || Sakura.active || Tempest.active || Obsidian.active
     }
 
     /// The slack the current theme's timeline will need, before it is made.
@@ -78,6 +79,7 @@ enum PanelTimelines {
         if Phosphor.active { return PhosphorPanelMotion.slack }
         if Sakura.active { return SakuraPanelMotion.slack }
         if Tempest.active { return TempestPanelMotion.slack }
+        if Obsidian.active { return ObsidianPanelMotion.slack }
         return nil
     }
 
@@ -97,6 +99,7 @@ enum PanelTimelines {
         if Phosphor.active { return PhosphorPanelMotion(screen: screen) }
         if Sakura.active { return SakuraPanelMotion(screen: screen) }
         if Tempest.active { return TempestPanelMotion(screen: screen) }
+        if Obsidian.active { return ObsidianPanelMotion(screen: screen) }
         return nil
     }
 }

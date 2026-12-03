@@ -229,6 +229,7 @@ struct CalendarView: View {
         if palette.frost { return AnyShape(FacetShape(facet: 7)) }
         if palette.phosphor { return AnyShape(Rectangle()) }
         if palette.tempest { return AnyShape(RoundedRectangle(cornerRadius: 4)) }
+        if palette.obsidian { return AnyShape(ChippedRect(chip: 5)) }
         return AnyShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 

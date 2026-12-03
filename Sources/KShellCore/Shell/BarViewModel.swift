@@ -35,6 +35,7 @@ public final class BarViewModel: ObservableObject {
         Phosphor.update(for: config.theme)
         Sakura.update(for: config.theme)
         Tempest.update(for: config.theme)
+        Obsidian.update(for: config.theme)
         left = []
         center = []
         right = []
@@ -57,6 +58,7 @@ public final class BarViewModel: ObservableObject {
         if Phosphor.update(for: config.theme) { PhosphorBoot.play() }
         if Sakura.update(for: config.theme) { SakuraGust.play() }
         if Tempest.update(for: config.theme) { TempestStrike.play() }
+        if Obsidian.update(for: config.theme) { ObsidianFuse.play() }
         build(from: config)
     }
 
@@ -83,7 +85,8 @@ public final class BarViewModel: ObservableObject {
             facet: Frost.isFrost(theme) ? Frost.panelFacet : 0,
             bulge: Phosphor.isPhosphor(theme) ? Phosphor.panelBulge : 0,
             petal: Sakura.isSakura(theme) ? Sakura.panelPetal : 0,
-            bolt: Tempest.isTempest(theme) ? Tempest.panelBolt : 0
+            bolt: Tempest.isTempest(theme) ? Tempest.panelBolt : 0,
+            fracture: Obsidian.isObsidian(theme) ? Obsidian.panelFracture : 0
         )
     }
 

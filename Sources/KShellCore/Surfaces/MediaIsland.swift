@@ -162,7 +162,8 @@ public final class MediaIslandPanel: NSPanel {
             : Frost.active ? FrostChromeView(frame: .zero)
             : Phosphor.active ? PhosphorChromeView(frame: .zero)
             : Sakura.active ? SakuraChromeView(frame: .zero)
-            : Tempest.active ? TempestChromeView(frame: .zero) : nil
+            : Tempest.active ? TempestChromeView(frame: .zero)
+            : Obsidian.active ? ObsidianChromeView(frame: .zero) : nil
         if let chrome {
             container.addSubview(chrome)
             self.chrome = chrome
@@ -363,7 +364,8 @@ public final class MediaIslandPanel: NSPanel {
                    facet: Frost.active ? Frost.panelFacet * 0.7 : 0,
                    bulge: Phosphor.active ? Phosphor.panelBulge : 0,
                    petal: Sakura.active ? Sakura.panelPetal * 0.7 : 0,
-                   bolt: Tempest.active ? Tempest.panelBolt * 0.7 : 0)
+                   bolt: Tempest.active ? Tempest.panelBolt * 0.7 : 0,
+                   fracture: Obsidian.active ? Obsidian.panelFracture * 0.7 : 0)
     }
 
     /// Put the island where its theme's timeline has it. Revealed (not

@@ -90,6 +90,11 @@ public struct BarView: View {
                         TempestBarTrim()
                             .frame(height: 10)
                             .allowsHitTesting(false)
+                    } else if Obsidian.isObsidian(viewModel.theme) {
+                        // Obsidian: a glass hairline, a glint streaking along it.
+                        ObsidianBarTrim()
+                            .frame(height: 3)
+                            .allowsHitTesting(false)
                     }
                 }
                 // on a plate, the trims run along its foot, not the strip's

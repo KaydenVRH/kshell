@@ -186,7 +186,8 @@ public final class OverlayPanel: NSPanel {
                           facet: Frost.active ? Frost.panelFacet : 0,
                           bulge: Phosphor.active ? Phosphor.panelBulge : 0,
                           petal: Sakura.active ? Sakura.panelPetal : 0,
-                          bolt: Tempest.active ? Tempest.panelBolt : 0)
+                          bolt: Tempest.active ? Tempest.panelBolt : 0,
+                          fracture: Obsidian.active ? Obsidian.panelFracture : 0)
 
         // Never activating, keyboard or not. A popup that doesn't take the
         // keyboard must not activate the app when clicked, or a stray
@@ -247,7 +248,8 @@ public final class OverlayPanel: NSPanel {
             : Frost.active ? FrostChromeView(frame: .zero)
             : Phosphor.active ? PhosphorChromeView(frame: .zero)
             : Sakura.active ? SakuraChromeView(frame: .zero)
-            : Tempest.active ? TempestChromeView(frame: .zero) : nil
+            : Tempest.active ? TempestChromeView(frame: .zero)
+            : Obsidian.active ? ObsidianChromeView(frame: .zero) : nil
         if let chrome {
             container.addSubview(chrome)
             self.chrome = chrome

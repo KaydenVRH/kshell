@@ -435,6 +435,29 @@ dim            = "#5A9E8C"
 mid            = "#FF8FD8"
 background     = "#03120FAA"
 
+[[theme_launcher.themes]]
+# Obsidian: polished volcanic glass. Near-black with a violet-grey sheen, cold
+# white glints and one ember orange. The wallpaper is a live slab of black
+# glass (lwp's `obsidian` shader: conchoidal ripples catching a slow sweep of
+# light, ember-lit fissures breathing in its depths, the light following the
+# pointer); panels are knapped glass that cracks into being and fuses shut
+# with heat, cleaving away with chips flying; a glint slides along the frame,
+# the bar and the focus border together now and then, and the pointer sheds
+# splinters. Switching to it shatters the screen and fuses it back to glass.
+name           = "Obsidian"
+variant        = "Volcanic"       # its name in the variant menu
+kitty          = "obsidian.conf"
+nvim           = "obsidian"
+claude         = "obsidian"
+wallpaper      = "wallpapers/obsidian.png"
+shader         = "obsidian"
+accent         = "#ABA3C9"
+highlight      = "#F1F3FA"
+foreground     = "#DEDCE6"
+dim            = "#5E5A6E"
+mid            = "#FF6A2B"
+background     = "#050506CC"
+
 # The line drawn inside the screen edges — the bar's glass carried around the
 # screen, in the same style as the media centre's surface. It stops at the bar
 # (it never crosses it) and lives in your window manager's outer gap.

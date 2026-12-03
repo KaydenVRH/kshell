@@ -151,7 +151,7 @@ struct NowPlayingCard: View {
                     AbyssCover(player: player, path: path, teal: theme.accent?.color ?? tint,
                                jelly: theme.highlight?.color ?? tint)
                 } else if let flagship = Flagship(theme: theme),
-                          [.forge, .frost, .phosphor, .sakura, .tempest].contains(flagship) {
+                          [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian].contains(flagship) {
                     NewerFlagshipCover(flagship: flagship, player: player, path: path,
                                        accent: theme.accent?.color ?? tint, highlight: theme.highlight?.color ?? tint)
                 } else {
@@ -596,14 +596,15 @@ struct PlayButton: View {
     var eclipse = false
     /// Abyss: a glowing bubble that pings while it plays.
     var abyss = false
-    /// The newer flagships (Forge, Frost, Phosphor, Sakura, Tempest) say
+    /// The newer flagships (Forge, Frost, Phosphor, Sakura, Tempest,
+    /// Obsidian) say
     /// which they are here; the older ones have their own flags above.
     var flagship: Flagship?
     let action: () -> Void
 
     /// Which of the newer flagships, if one is on.
     private var newer: Flagship? {
-        guard let flagship, [.forge, .frost, .phosphor, .sakura, .tempest].contains(flagship) else { return nil }
+        guard let flagship, [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian].contains(flagship) else { return nil }
         return flagship
     }
 
@@ -1335,7 +1336,8 @@ private struct NeonSplit<Content: View>: View {
 
 // MARK: - the newer flagships' play buttons
 
-/// The play button's face for Forge, Frost, Phosphor, Sakura and Tempest.
+/// The play button's face for Forge, Frost, Phosphor, Sakura, Tempest and
+/// Obsidian.
 struct NewerFlagshipPlayFace: View {
     let flagship: Flagship
     let playing: Bool
@@ -1349,6 +1351,7 @@ struct NewerFlagshipPlayFace: View {
         case .frost: return .white
         case .phosphor: return playing ? Color(nsColor: Phosphor.tube) : tint
         case .sakura: return Color(nsColor: Sakura.dusk)
+        case .obsidian: return Color(nsColor: Obsidian.glass)
         default: return Color(nsColor: Tempest.slate)
         }
     }
@@ -1399,6 +1402,18 @@ struct NewerFlagshipPlayFace: View {
                 }
                 .shadow(color: tint.opacity(hovering ? 1 : 0.7), radius: hovering ? 16 : 10)
             }
+        case .obsidian:
+            // a shard of glass lit cold white, heat glowing beneath it while
+            // it plays
+            ZStack {
+                if playing {
+                    RisingEmbers(colours: [Color(nsColor: Obsidian.ember)], count: 3)
+                        .frame(width: 64, height: 70)
+                }
+                ObsidianShard(sheen: tint, lit: true, hot: playing, period: playing ? 3.5 : nil)
+                    .shadow(color: tint.opacity(hovering ? 0.9 : 0.55), radius: hovering ? 16 : 9)
+                    .frame(width: 56, height: 60)
+            }
         default:
             ZStack {
                 if playing {
@@ -1415,7 +1430,7 @@ struct NewerFlagshipPlayFace: View {
 
 // MARK: - the newer flagships' covers
 
-/// The cover for Forge, Frost, Phosphor, Sakura and Tempest: each frames the
+/// The cover for Forge, Frost, Phosphor, Sakura, Tempest and Obsidian: each frames the
 /// artwork its own way and moves with the music.
 private struct NewerFlagshipCover: View {
     let flagship: Flagship
@@ -1472,6 +1487,20 @@ private struct NewerFlagshipCover: View {
             }
             DriftingPetals(colours: [accent, accent.opacity(0.6), .white], count: 9)
                 .opacity(player.isPlaying ? 1 : 0.35)
+        case .obsidian:
+            Circle()
+                .fill(RadialGradient(colors: [Color(nsColor: Obsidian.ember).opacity(player.isPlaying ? 0.22 : 0.08), .clear],
+                                     center: .center, startRadius: 50, endRadius: 118))
+            Spinning(period: player.isPlaying ? 40 : 160) {
+                Circle()
+                    .stroke(LinearGradient(colors: [highlight.opacity(0.45), accent.opacity(0.08), highlight.opacity(0.3)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing),
+                            style: StrokeStyle(lineWidth: 0.8, dash: [38, 6, 14, 5, 60, 4]))
+                    .frame(width: 200, height: 200)
+            }
+            RisingEmbers(colours: [Color(nsColor: Obsidian.ember)], count: 4)
+                .frame(width: 150, height: 200)
+                .opacity(player.isPlaying ? 0.9 : 0.25)
         default:
             if player.isPlaying {
                 CrackleRing(colour: accent).frame(width: 178, height: 178)
@@ -1491,6 +1520,8 @@ private struct NewerFlagshipCover: View {
                                            removal: .scale(scale: 0.02).combined(with: .opacity))
         case .sakura: return .asymmetric(insertion: .scale(scale: 0.4).combined(with: .opacity),
                                          removal: .offset(x: 60, y: 20).combined(with: .opacity))
+        case .obsidian: return .asymmetric(insertion: .scale(scale: 0.97).combined(with: .opacity),
+                                           removal: .scale(scale: 1.03).combined(with: .opacity))
         default: return .asymmetric(insertion: .scale(scale: 1.15).combined(with: .opacity), removal: .opacity)
         }
     }
@@ -1522,6 +1553,7 @@ private struct NewerFlagshipCover: View {
                     .foregroundStyle(LinearGradient(colors: [.white, accent], startPoint: .top, endPoint: .bottom))
             }
             if flagship == .phosphor { Scanlines(opacity: 0.3) }
+            if flagship == .obsidian { GlintSweep(colour: .white, strength: 0.25, period: 9, duration: 1.4, delay: 0.6) }
         }
         .frame(width: 150, height: 150)
         .clipShape(shape)
@@ -1537,6 +1569,7 @@ private struct NewerFlagshipCover: View {
         case .frost: return AnyShape(HexagonShape())
         case .phosphor: return AnyShape(CRTShape(bulge: 4))
         case .sakura: return AnyShape(Circle())
+        case .obsidian: return AnyShape(ChippedRect(chip: 22, radius: 4))
         default: return AnyShape(DiamondShape())
         }
     }
@@ -1547,6 +1580,7 @@ private struct NewerFlagshipCover: View {
         case .frost: return "snowflake"
         case .phosphor: return "terminal"
         case .sakura: return "leaf"
+        case .obsidian: return "diamond"
         default: return "cloud.bolt"
         }
     }

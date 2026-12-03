@@ -229,6 +229,7 @@ enum FocusChromes {
         if Arcane.isArcane(theme) { return ArcaneFocusChrome(config: config) }
         if Eclipse.isEclipse(theme) { return EclipseFocusChrome(config: config) }
         if Tempest.isTempest(theme) { return TempestFocusChrome(config: config) }
+        if Obsidian.isObsidian(theme) { return ObsidianFocusChrome(config: config) }
         return PlainFocusChrome(config: config, theme: theme)
     }
 }
@@ -681,6 +682,119 @@ final class TempestFocusChrome: FocusChrome {
         leapGlow.add(flicker, forKey: "flicker")
         leapCore.add(flicker, forKey: "flicker")
         Arcane.burst(sparks, strength: 1, for: 0.06)
+    }
+}
+
+// MARK: - Obsidian
+
+/// Obsidian: a hairline of black glass round the window, faintly lit in its
+/// sheen, cold white along the top where the light falls on it. Focus landing
+/// on a window sends a glint the whole way round from the top leading corner,
+/// a star at its head; after that, when the light comes round (a beat behind
+/// the frame's and the bar's), a glint slides along a stretch of it.
+///
+/// The glint follows one size of window, so it is only refitted once the
+/// border has settled; while the border is still moving, a glint waits for it.
+final class ObsidianFocusChrome: FocusChrome {
+    private let halo = CAShapeLayer()
+    private let line = CAGradientLayer()
+    private let lineMask = CAShapeLayer()
+    private let glint = GlintRunner(width: 1.4, star: 28)
+    private var recurring: [Recurring] = []
+    private var ring: CGRect = .zero
+    private var radius: CGFloat = 0
+    private var settling: DispatchWorkItem?
+    /// A glint waiting for the border to settle: whole lap or not.
+    private var pending: Bool?
+    private var passes = 0
+
+    override init(config: WindowBorderConfig) {
+        super.init(config: config)
+
+        halo.fillColor = nil
+        halo.strokeColor = Obsidian.sheen.withAlphaComponent(0.3).cgColor
+        halo.shadowColor = Obsidian.sheen.cgColor
+        halo.shadowRadius = 6 + 5 * CGFloat(glow)
+        halo.shadowOpacity = min(1, glow) * 0.7
+        halo.shadowOffset = .zero
+        layer?.addSublayer(halo)
+
+        line.colors = [Obsidian.glint.withAlphaComponent(0.85).cgColor, Obsidian.sheen.withAlphaComponent(0.6).cgColor,
+                       Obsidian.sheen.withAlphaComponent(0.35).cgColor]
+        line.locations = [0, 0.3, 1]
+        line.startPoint = CGPoint(x: 0.5, y: 1)
+        line.endPoint = CGPoint(x: 0.5, y: 0)
+        lineMask.fillColor = nil
+        lineMask.strokeColor = NSColor.black.cgColor
+        line.mask = lineMask
+        layer?.addSublayer(line)
+
+        layer?.addSublayer(glint.layer)
+
+        let period = Obsidian.glintPeriod
+        recurring = [
+            Recurring(every: period, after: Recurring.untilNext(period) + 1.6) { [weak self] in self?.request(lap: false) },
+        ]
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func fit(ring: CGRect, radius: CGFloat) {
+        let path = Self.outline(ring, radius)
+        halo.frame = bounds
+        halo.path = path
+        halo.lineWidth = width
+        halo.bakeGlow(shape: path, width: width)
+        line.frame = bounds
+        lineMask.frame = bounds
+        lineMask.path = path
+        lineMask.lineWidth = width
+
+        guard ring != self.ring || radius != self.radius else { return }
+        self.ring = ring
+        self.radius = radius
+        // a glint mid-run belongs to the old size: let it go, and wait
+        glint.stop()
+        settle()
+    }
+
+    override func arrived() {
+        request(lap: true)
+    }
+
+    private func settle() {
+        settling?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.settled() }
+        settling = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+    }
+
+    private func settled() {
+        settling = nil
+        guard ring.width > 4, ring.height > 4 else { return }
+        glint.fit(path: Self.outline(ring, radius), bounds: bounds)
+        if let lap = pending {
+            pending = nil
+            run(lap: lap)
+        }
+    }
+
+    private func request(lap: Bool) {
+        guard !Motion.reduced else { return }
+        pending = (pending ?? false) || lap
+        if settling == nil { settled() }
+    }
+
+    private func run(lap: Bool) {
+        passes += 1
+        if lap {
+            let from = glint.fraction(nearest: CGPoint(x: ring.minX, y: ring.maxY))
+            glint.run(from: from, span: 1 - from, length: 0.05, duration: 1.4)
+        } else {
+            var dice = Tempest.Dice(passes &* 29 &+ Int(ring.width))
+            let span = 0.25 + 0.15 * dice.next()
+            glint.run(from: dice.next() * (1 - span), span: span, length: 0.05, duration: 2)
+        }
     }
 }
 
