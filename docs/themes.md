@@ -64,8 +64,9 @@ is a frame of that same scene.
   close like an old CRT switching off. Everything leans forward; tape glitches
   tear across now and then. The bar, cut as a panel, wears the menus' doubled
   tube and scanlines, a glint running its foot and its tubes jolting out of
-  register now and then. Street signs glow behind the windows. Switching
-  glitches it in (`neon_boot`).
+  register now and then. Street signs glow behind the windows. Its wallpaper
+  is a rain-soaked street of blade signs with a neon equaliser at its end,
+  playing whatever kshell is. Switching glitches it in (`neon_boot`).
 - **Eclipse** — the sky at totality: gold, moonlight, corona ember. Its
   wallpaper is a sky of floating slates of glass round a crescent sun, and
   menus are pulled out of it: kshell works out where every slate is right now,

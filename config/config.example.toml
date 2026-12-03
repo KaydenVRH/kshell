@@ -228,9 +228,11 @@ mid            = "#FF9FCF"
 background     = "#05120DAA"
 
 [[theme_launcher.themes]]
-# Neon: a synthwave city at night. Hot magenta and electric cyan on purple-black,
-# sunset yellow. The wallpaper is a live lwp shader (striped sun, skyline, grid
-# floor, VHS tracking); the shell gets neon tubes and tape glitches.
+# Neon: a cyberpunk city at night. Hot magenta and electric cyan on purple-black,
+# sunset yellow. The wallpaper is a live lwp shader (a rain-soaked street of
+# blade signs, a neon equaliser at its end playing the music, the wet road
+# mirroring it all; the old synthwave one is `neon-classic`); the shell gets
+# neon tubes and tape glitches.
 name           = "Neon"
 kitty          = "neon.conf"
 nvim           = "neon"
@@ -500,7 +502,7 @@ opacity = 0.8
 mirror  = 0.35          # reflection under the baseline; 0 turns it off
 fade    = 0.5           # seconds to fade in and out
 display = "all"         # all | main
-placement = "screen"   # screen (a strip along the bottom) | wallpaper (lwp draws it: Eclipse, a ring round the sun)
+placement = "screen"   # screen (a strip along the bottom) | wallpaper (lwp draws it: Eclipse, a ring round the sun; Neon, the street's equaliser)
 
 # Notifications. kshell keeps its own centre: a right-edge sidebar (j/k to walk,
 # enter to open, x dismiss, C clear) plus a card that slides out of the right

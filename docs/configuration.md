@@ -219,8 +219,9 @@ placement   = "screen"      # screen: along the bottom | wallpaper: lwp draws it
 With `placement = "wallpaper"` kshell hands the bands to lwp (in
 `/tmp/lwp/spectrum`) and the wallpaper draws them: the Eclipse sky as a ring of
 gold filaments round the sun, bass at the top; the Arcane sigil as its ring of
-ticks reaching out, its runes glowing and its heart swelling on the bass. Other
-shaders don't draw it yet.
+ticks reaching out, its runes glowing and its heart swelling on the bass; the
+Neon street as the equaliser on the tower at its end, bass in the middle, the
+signs pulsing with it and the wet road mirroring it.
 
 With a tiling window manager, `layer = "background"` is hidden under any window
 tiled to the bottom edge; widen the bottom gap or use `overlay`.
