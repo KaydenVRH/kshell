@@ -151,7 +151,7 @@ struct NowPlayingCard: View {
                     AbyssCover(player: player, path: path, teal: theme.accent?.color ?? tint,
                                jelly: theme.highlight?.color ?? tint)
                 } else if let flagship = Flagship(theme: theme),
-                          [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian].contains(flagship) {
+                          [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian, .solitude].contains(flagship) {
                     NewerFlagshipCover(flagship: flagship, player: player, path: path,
                                        accent: theme.accent?.color ?? tint, highlight: theme.highlight?.color ?? tint)
                 } else {
@@ -597,14 +597,15 @@ struct PlayButton: View {
     /// Abyss: a glowing bubble that pings while it plays.
     var abyss = false
     /// The newer flagships (Forge, Frost, Phosphor, Sakura, Tempest,
-    /// Obsidian) say
+    /// Obsidian, Solitude) say
     /// which they are here; the older ones have their own flags above.
     var flagship: Flagship?
     let action: () -> Void
 
     /// Which of the newer flagships, if one is on.
     private var newer: Flagship? {
-        guard let flagship, [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian].contains(flagship) else { return nil }
+        guard let flagship, [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian, .solitude].contains(flagship)
+        else { return nil }
         return flagship
     }
 
@@ -1336,8 +1337,8 @@ private struct NeonSplit<Content: View>: View {
 
 // MARK: - the newer flagships' play buttons
 
-/// The play button's face for Forge, Frost, Phosphor, Sakura, Tempest and
-/// Obsidian.
+/// The play button's face for Forge, Frost, Phosphor, Sakura, Tempest,
+/// Obsidian and Solitude.
 struct NewerFlagshipPlayFace: View {
     let flagship: Flagship
     let playing: Bool
@@ -1352,6 +1353,7 @@ struct NewerFlagshipPlayFace: View {
         case .phosphor: return playing ? Color(nsColor: Phosphor.tube) : tint
         case .sakura: return Color(nsColor: Sakura.dusk)
         case .obsidian: return Color(nsColor: Obsidian.glass)
+        case .solitude: return Color(nsColor: Solitude.night)
         default: return Color(nsColor: Tempest.slate)
         }
     }
@@ -1414,6 +1416,18 @@ struct NewerFlagshipPlayFace: View {
                     .shadow(color: tint.opacity(hovering ? 0.9 : 0.55), radius: hovering ? 16 : 9)
                     .frame(width: 56, height: 60)
             }
+        case .solitude:
+            // a folded slate tile, the ember along its fold while it plays
+            ZStack {
+                FoldedRect(fold: 12)
+                    .fill(tint.opacity(hovering ? 1 : 0.88))
+                FoldLine(fold: 12)
+                    .stroke(Color(nsColor: Solitude.ember), lineWidth: 2.5)
+                    .opacity(playing ? 1 : 0)
+            }
+            .frame(width: 52, height: 52)
+            .animation(Solitude.snap, value: playing)
+            .animation(.linear(duration: 0.06), value: hovering)
         default:
             ZStack {
                 if playing {
@@ -1430,7 +1444,7 @@ struct NewerFlagshipPlayFace: View {
 
 // MARK: - the newer flagships' covers
 
-/// The cover for Forge, Frost, Phosphor, Sakura, Tempest and Obsidian: each frames the
+/// The cover for Forge, Frost, Phosphor, Sakura, Tempest, Obsidian and Solitude: each frames the
 /// artwork its own way and moves with the music.
 private struct NewerFlagshipCover: View {
     let flagship: Flagship
@@ -1501,6 +1515,22 @@ private struct NewerFlagshipCover: View {
             RisingEmbers(colours: [Color(nsColor: Obsidian.ember)], count: 4)
                 .frame(width: 150, height: 200)
                 .opacity(player.isPlaying ? 0.9 : 0.25)
+        case .solitude:
+            // a square of slate hairline round the cover, the ember on its
+            // corner while it plays
+            ZStack(alignment: .topLeading) {
+                Rectangle()
+                    .stroke(accent.opacity(0.22), lineWidth: 1)
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: 24))
+                    path.addLine(to: .zero)
+                    path.addLine(to: CGPoint(x: 24, y: 0))
+                }
+                .stroke(Color(nsColor: Solitude.ember), lineWidth: 1.5)
+                .opacity(player.isPlaying ? 1 : 0.3)
+            }
+            .frame(width: 176, height: 176)
+            .animation(Solitude.snap, value: player.isPlaying)
         default:
             if player.isPlaying {
                 CrackleRing(colour: accent).frame(width: 178, height: 178)
@@ -1522,6 +1552,8 @@ private struct NewerFlagshipCover: View {
                                          removal: .offset(x: 60, y: 20).combined(with: .opacity))
         case .obsidian: return .asymmetric(insertion: .scale(scale: 0.97).combined(with: .opacity),
                                            removal: .scale(scale: 1.03).combined(with: .opacity))
+        case .solitude: return .asymmetric(insertion: .offset(x: 14).combined(with: .opacity),
+                                           removal: .offset(x: -14).combined(with: .opacity))
         default: return .asymmetric(insertion: .scale(scale: 1.15).combined(with: .opacity), removal: .opacity)
         }
     }
@@ -1557,10 +1589,13 @@ private struct NewerFlagshipCover: View {
         }
         .frame(width: 150, height: 150)
         .clipShape(shape)
-        .overlay(shape.stroke(LinearGradient(colors: [highlight, accent], startPoint: .topLeading, endPoint: .bottomTrailing),
-                              lineWidth: 1.4))
-        .shadow(color: accent.opacity(0.8), radius: 16)
-        .shadow(color: highlight.opacity(0.35), radius: 30)
+        .overlay(shape.stroke(LinearGradient(colors: flagship == .solitude ? [accent.opacity(0.5), accent.opacity(0.2)]
+                                                                           : [highlight, accent],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing),
+                              lineWidth: flagship == .solitude ? 1 : 1.4))
+        // Solitude doesn't glow
+        .shadow(color: accent.opacity(flagship == .solitude ? 0 : 0.8), radius: 16)
+        .shadow(color: highlight.opacity(flagship == .solitude ? 0 : 0.35), radius: 30)
     }
 
     private var coverShape: AnyShape {
@@ -1570,6 +1605,7 @@ private struct NewerFlagshipCover: View {
         case .phosphor: return AnyShape(CRTShape(bulge: 4))
         case .sakura: return AnyShape(Circle())
         case .obsidian: return AnyShape(ChippedRect(chip: 22, radius: 4))
+        case .solitude: return AnyShape(FoldedRect(fold: 20))
         default: return AnyShape(DiamondShape())
         }
     }
@@ -1581,6 +1617,7 @@ private struct NewerFlagshipCover: View {
         case .phosphor: return "terminal"
         case .sakura: return "leaf"
         case .obsidian: return "diamond"
+        case .solitude: return "moon"
         default: return "cloud.bolt"
         }
     }

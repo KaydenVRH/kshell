@@ -95,6 +95,11 @@ public struct BarView: View {
                         ObsidianBarTrim()
                             .frame(height: 3)
                             .allowsHitTesting(false)
+                    } else if Solitude.isSolitude(viewModel.theme) {
+                        // Solitude: a slate hairline, an ember dash at its start.
+                        SolitudeBarTrim()
+                            .frame(height: 2)
+                            .allowsHitTesting(false)
                     }
                 }
                 // on a plate, the trims run along its foot, not the strip's

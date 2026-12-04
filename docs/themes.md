@@ -1,6 +1,6 @@
 # Themes
 
-A theme is a palette and, for the eleven flagships, a whole look. Putting one on
+A theme is a palette and, for the twelve flagships, a whole look. Putting one on
 re-colours kshell and dresses the rest of the setup to match, all at once.
 
 ```sh
@@ -20,13 +20,13 @@ kshell trigger theme_launcher_toggle   # or pick one from the menu (alt-t)
 | **tmux** | Whatever `[theme_launcher] tmux_theme` points at is run with the theme's name and palette. |
 | **Window borders** | JankyBorders' `active_color` (the accent running into the highlight) and `inactive_color`, in its rc file and in the running `borders`. |
 | **The wallpaper** | A still image on every display, and the theme's live wallpaper — an lwp shader (`shader`) or a video (`live_wallpaper`). A theme with neither stops any live wallpaper. |
-| **yt-tui** | Follows the theme by itself within a second, for the eleven flagships. |
+| **yt-tui** | Follows the theme by itself within a second, for the twelve flagships. |
 
 Only the values change: comments and layout in every file are left as they
 were. Anything a theme doesn't name is skipped, and a target whose file isn't
 there is reported in the menu rather than created.
 
-## The eleven flagships
+## The twelve flagships
 
 Each one switching in, then opening the app launcher in its own style:
 
@@ -96,6 +96,14 @@ is a frame of that same scene.
   away with chips flying. A glint slides along the frame, the bar and the
   focus border together now and then, and rests in between. Switching strikes
   the screen like a pane, then fuses the cracks and polishes it smooth.
+- **Solitude** — the quiet one: flat dark slate, crisp hairlines and one ember.
+  Panels are square, one corner folded back; they snap out of an ember
+  hairline in about a tenth of a second, hard and with no overshoot, and shut
+  faster still. An ember caret marks what you've picked, an ember tick sits on
+  the focus border, and nothing glows, drifts or trails the pointer. Its
+  wallpaper is all but still: a slate dusk with one faint ember glow on the
+  horizon. Switching draws one ember line across the screen and leaves slate
+  behind it.
 
 Every theme respects macOS's **Reduce motion** setting: menus then simply
 appear.
@@ -111,7 +119,7 @@ The flagships name files for the other tools:
 | Claude Code | a custom theme | `~/.claude/themes/eclipse.json` |
 | lwp | a built-in shader | `lwp set-builtin eclipse` |
 
-kshell ships all thirty. `kshell setup` copies them in for whichever of
+kshell ships them all. `kshell setup` copies them in for whichever of
 kitty, neovim and Claude Code you have, and `kshell setup themes` copies them
 all; neither ever replaces a file that's already there, so your own version of a
 theme wins. If `kitty.conf` has no `include` line, the first theme you put on

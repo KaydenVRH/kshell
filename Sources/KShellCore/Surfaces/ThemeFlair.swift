@@ -13,11 +13,12 @@ import SwiftUI
 /// typed out after a prompt on a strip of scanlines; Sakura's sits under a
 /// flowering sprig with petals falling past; Tempest's flickers like a
 /// failing light with current running beneath it; Obsidian's is cut in
-/// black glass, a glint crossing the letters and a hairline beneath them.
+/// black glass, a glint crossing the letters and a hairline beneath them;
+/// Solitude's is plain lowercase, an ember cursor blinking after it.
 /// Quiet at rest, alive when the row is armed or under the pointer.
 enum Flagship {
     case neon, arcane, stark, eclipse, abyss
-    case forge, frost, phosphor, sakura, tempest, obsidian
+    case forge, frost, phosphor, sakura, tempest, obsidian, solitude
 
     init?(_ theme: ThemeDefinition) {
         self.init(name: theme.effects ?? theme.name)
@@ -42,6 +43,7 @@ enum Flagship {
         case "sakura": self = .sakura
         case "tempest": self = .tempest
         case "obsidian": self = .obsidian
+        case "solitude": self = .solitude
         default: return nil
         }
     }
@@ -127,6 +129,15 @@ struct FlagshipName: View {
             GlassText(text: name.uppercased(), font: .system(size: 13.5, weight: .light).width(.expanded),
                       sheen: accent, glint: highlight, period: nil, live: open)
                 .tracking(2.4)
+        case .solitude:
+            HStack(spacing: 3) {
+                Text(name.lowercased())
+                    .font(.system(size: 14.5, weight: .medium))
+                    .tracking(0.2)
+                    .foregroundColor(foreground)
+                EmberCursor(colour: highlight, width: 7, height: 14, live: open)
+                    .opacity(open ? 1 : 0)
+            }
         }
     }
 }
@@ -293,6 +304,27 @@ struct FlagshipFlair: ViewModifier {
                         .transition(.opacity)
                     }
                 }
+        case .solitude:
+            content
+                .overlay(alignment: .bottom) {
+                    ZStack(alignment: .leading) {
+                        Rectangle().fill(accent.opacity(0.2)).frame(height: 1)
+                        Rectangle().fill(highlight).frame(width: open ? 16 : 0, height: 1.5)
+                    }
+                    .frame(height: 1.5)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 2)
+                    .opacity(open ? 1 : 0.4)
+                    .allowsHitTesting(false)
+                }
+                .overlay {
+                    if open {
+                        Rectangle()
+                            .stroke(accent.opacity(0.3), lineWidth: 1)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .animation(Solitude.snap, value: open)
         }
     }
 }

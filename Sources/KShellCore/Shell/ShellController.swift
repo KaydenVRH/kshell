@@ -37,7 +37,8 @@ public final class ShellController {
     /// The Neon theme's tubes over the frame.
     private var neonFrames: [NeonFramePanel] = []
     /// The Eclipse sky, the Abyss rim, or one of the newer flagships' frames
-    /// (Forge, Frost, Phosphor, Sakura, Tempest, Obsidian) over each frame.
+    /// (Forge, Frost, Phosphor, Sakura, Tempest, Obsidian, Solitude) over each
+    /// frame.
     private var themeFrames: [FrameOverlayPanel] = []
     private var visualisers: [VisualiserPanel] = []
     private var playingObserver: AnyCancellable?
@@ -307,6 +308,7 @@ public final class ShellController {
         if Sakura.active { return .sakura }
         if Tempest.active { return .tempest }
         if Obsidian.active { return .obsidian }
+        if Solitude.active { return .solitude }
         return nil
     }
 
@@ -869,7 +871,8 @@ public final class ShellController {
         // the corners, glitter and snow after it. Phosphor: a bezel with hex
         // dumps, glyphs after it. Sakura: flowering branches, petals after
         // it. Tempest: a charged rim, crackle after it. Obsidian: black glass
-        // the light slides along, splinters after it.
+        // the light slides along, splinters after it. Solitude: a slate
+        // hairline with one ember corner, and nothing after the pointer.
         if let flagship = newerFlagship {
             if usesSurface {
                 let inset = CGFloat(borderConfig.inset + borderConfig.thickness)
@@ -882,13 +885,15 @@ public final class ShellController {
                     case .phosphor: frame = PhosphorFramePanel(screen: screen, inset: inset, radius: radius)
                     case .sakura: frame = SakuraFramePanel(screen: screen, inset: inset, radius: radius)
                     case .obsidian: frame = ObsidianFramePanel(screen: screen, inset: inset, radius: radius)
+                    case .solitude: frame = SolitudeFramePanel(screen: screen, inset: inset, radius: radius)
                     default: frame = TempestFramePanel(screen: screen, inset: inset, radius: radius)
                     }
                     frame.orderFrontRegardless()
                     return frame
                 }
             }
-            cursorTrail = ParticleCursorTrail {
+            // Solitude leaves nothing after the pointer
+            if flagship != .solitude { cursorTrail = ParticleCursorTrail {
                 switch flagship {
                 case .forge:
                     return Forge.sparks(rate: 30, velocity: 50, lifetime: 0.8, scale: 0.16).map { cell in
@@ -907,7 +912,7 @@ public final class ShellController {
                 default:
                     return Tempest.crackle(rate: 26, velocity: 40, lifetime: 0.28, scale: 0.22)
                 }
-            }
+            } }
         }
 
         if manualHidden {

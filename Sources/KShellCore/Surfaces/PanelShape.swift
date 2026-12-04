@@ -93,6 +93,10 @@ public struct PanelStyle: Equatable, Sendable {
     /// the far edge — glass broken the way volcanic glass breaks. 0 is the
     /// usual panel.
     public var fracture: CGFloat
+    /// Solitude: square corners, the big one folded back in a single
+    /// 45-degree bevel this big — a sheet of slate with one corner turned.
+    /// 0 is the usual panel.
+    public var fold: CGFloat
 
     public init(
         radius: CGFloat = SheetShape.defaultRadius,
@@ -115,7 +119,8 @@ public struct PanelStyle: Equatable, Sendable {
         bulge: CGFloat = 0,
         petal: CGFloat = 0,
         bolt: CGFloat = 0,
-        fracture: CGFloat = 0
+        fracture: CGFloat = 0,
+        fold: CGFloat = 0
     ) {
         self.radius = radius
         self.filletRadius = filletRadius
@@ -138,6 +143,7 @@ public struct PanelStyle: Equatable, Sendable {
         self.petal = petal
         self.bolt = bolt
         self.fracture = fracture
+        self.fold = fold
     }
 
     /// The big cut's corner: the one a reader's eye lands on first. The other
@@ -271,6 +277,7 @@ public enum PanelGeometry {
         if style.petal > 0 { return petalPath(in: rect, style: style) }
         if style.bolt > 0 { return boltPath(in: rect, style: style) }
         if style.fracture > 0 { return fracturePath(in: rect, style: style) }
+        if style.fold > 0 { return foldPath(in: rect, style: style) }
         if style.hud > 0 { return hudPath(in: rect, style: style) }
         if style.cut > 0 { return cutPath(in: rect, style: style) }
         if style.notch > 0 { return notchPath(in: rect, style: style) }
@@ -478,14 +485,7 @@ public enum PanelGeometry {
         let w = vertical ? rect.height : rect.width
         let h = vertical ? rect.width : rect.height
         guard w > 0, h > 0 else { return CGMutablePath() }
-        func place(_ p: CGPoint) -> CGPoint {
-            switch style.attachment {
-            case .none, .bottom: return CGPoint(x: rect.minX + p.x, y: rect.minY + p.y)
-            case .top: return CGPoint(x: rect.minX + p.x, y: rect.maxY - p.y)
-            case .leading: return CGPoint(x: rect.minX + p.y, y: rect.minY + p.x)
-            case .trailing: return CGPoint(x: rect.maxX - p.y, y: rect.minY + p.x)
-            }
-        }
+        func place(_ p: CGPoint) -> CGPoint { orient(p, in: rect, attachment: style.attachment) }
         let path = CGMutablePath()
         path.addLines(between: profile(w, h, style.attachment == .none).map(place))
         path.closeSubpath()
@@ -500,6 +500,18 @@ public enum PanelGeometry {
             }
         }
         return path
+    }
+
+    /// A point drawn as if the panel sat on the bottom edge (`oriented`'s
+    /// space: x along the frame, y away from it), turned to the side it
+    /// really sits on.
+    private static func orient(_ p: CGPoint, in rect: CGRect, attachment: PanelAttachment) -> CGPoint {
+        switch attachment {
+        case .none, .bottom: return CGPoint(x: rect.minX + p.x, y: rect.minY + p.y)
+        case .top: return CGPoint(x: rect.minX + p.x, y: rect.maxY - p.y)
+        case .leading: return CGPoint(x: rect.minX + p.y, y: rect.minY + p.x)
+        case .trailing: return CGPoint(x: rect.maxX - p.y, y: rect.minY + p.x)
+        }
     }
 
     /// A quarter circle as points, from angle `a0` to `a1`.
@@ -830,6 +842,44 @@ public enum PanelGeometry {
             }
             return points
         }
+    }
+
+    /// How big the Solitude fold is on a panel this size: never more than a
+    /// third of its short side, so a panel still opening keeps its shape.
+    private static func foldSize(_ style: PanelStyle, w: CGFloat, h: CGFloat) -> CGFloat {
+        max(0, min(style.fold, min(w, h) / 3))
+    }
+
+    /// The Solitude outline: square, the big corner folded back in one
+    /// 45-degree bevel, straight flanges where it meets the frame.
+    private static func foldPath(in rect: CGRect, style: PanelStyle) -> CGPath {
+        // the big corner is the far edge's start for a floating or bottom
+        // panel, and its end for the others (see `boltPath`)
+        let mirrored = style.attachment != .none && style.attachment != .bottom
+        return oriented(in: rect, style: style, flanges: true) { w, h, _ in
+            let f = foldSize(style, w: w, h: h)
+            if mirrored {
+                return [CGPoint(x: 0, y: 0), CGPoint(x: 0, y: h), CGPoint(x: w - f, y: h),
+                        CGPoint(x: w, y: h - f), CGPoint(x: w, y: 0)]
+            }
+            return [CGPoint(x: 0, y: 0), CGPoint(x: 0, y: h - f), CGPoint(x: f, y: h),
+                    CGPoint(x: w, y: h), CGPoint(x: w, y: 0)]
+        }
+    }
+
+    /// The Solitude fold's bevel, as a line from the side edge to the far
+    /// edge; nil without one.
+    static func foldEdge(in rect: CGRect, style: PanelStyle) -> (from: CGPoint, to: CGPoint)? {
+        guard style.fold > 0 else { return nil }
+        let vertical = style.attachment == .leading || style.attachment == .trailing
+        let w = vertical ? rect.height : rect.width
+        let h = vertical ? rect.width : rect.height
+        guard w > 0, h > 0 else { return nil }
+        let f = foldSize(style, w: w, h: h)
+        let mirrored = style.attachment != .none && style.attachment != .bottom
+        let a = mirrored ? CGPoint(x: w, y: h - f) : CGPoint(x: 0, y: h - f)
+        let b = mirrored ? CGPoint(x: w - f, y: h) : CGPoint(x: f, y: h)
+        return (orient(a, in: rect, attachment: style.attachment), orient(b, in: rect, attachment: style.attachment))
     }
 
     /// The Stark outline, drawn as if the panel sat on the bottom edge — the

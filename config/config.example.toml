@@ -481,6 +481,29 @@ dim            = "#5E5A6E"
 mid            = "#FF6A2B"
 background     = "#050506CC"
 
+[[theme_launcher.themes]]
+# Solitude: flat dark slate, crisp hairlines and one ember. Grey text, cool
+# slate for anything that moves, an ember caret on what you've picked and an
+# ember tick on the focus border. The wallpaper is a still slate dusk (lwp's
+# `solitude` shader: a dark gradient with one faint ember glow low on the
+# horizon, all but static). Nothing glows and nothing drifts: panels are square
+# with one corner folded back, snapping out of an ember hairline in about a
+# tenth of a second with no overshoot and shutting faster still. Switching to it
+# draws one ember line across the screen and leaves slate behind it.
+name           = "Solitude"
+variant        = "Ember"          # its name in the variant menu
+kitty          = "solitude.conf"
+nvim           = "solitude"
+claude         = "solitude"
+wallpaper      = "wallpapers/solitude.png"
+shader         = "solitude"
+accent         = "#A8ADB0"
+highlight      = "#DE6145"
+foreground     = "#CACCCC"
+dim            = "#798186"
+mid            = "#D87C4A"
+background     = "#101315CC"
+
 # The line drawn inside the screen edges — the bar's glass carried around the
 # screen, in the same style as the media centre's surface. It stops at the bar
 # (it never crosses it) and lives in your window manager's outer gap.

@@ -79,7 +79,7 @@ alone. See [Themes](themes.md#what-changes).
 
 yt-tui doesn't talk to kshell; it watches kshell's config. Once a second it
 checks whether `~/.config/kshell/config.toml` has changed, and if the `[theme]`
-name is one of the eleven flagships, it wears the same look — its own terminal
+name is one of the twelve flagships, it wears the same look — its own terminal
 version of it. Set `theme = <name>` in yt-tui's config to keep one instead.
 
 ## Coding agents and kshell

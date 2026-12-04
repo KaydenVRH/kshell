@@ -230,6 +230,7 @@ enum FocusChromes {
         if Eclipse.isEclipse(theme) { return EclipseFocusChrome(config: config) }
         if Tempest.isTempest(theme) { return TempestFocusChrome(config: config) }
         if Obsidian.isObsidian(theme) { return ObsidianFocusChrome(config: config) }
+        if Solitude.isSolitude(theme) { return SolitudeFocusChrome(config: config) }
         if Neon.isNeon(theme) { return NeonFocusChrome(config: config) }
         return PlainFocusChrome(config: config, theme: theme)
     }
@@ -963,6 +964,53 @@ final class ObsidianFocusChrome: FocusChrome {
             let span = 0.25 + 0.15 * dice.next()
             glint.run(from: dice.next() * (1 - span), span: span, length: 0.05, duration: 2)
         }
+    }
+}
+
+// MARK: - Solitude
+
+/// Solitude: a slate hairline round the window and an ember mark on its top
+/// leading corner. Focus landing on a window strikes the mark in — fast, a
+/// flash — and it stays lit while the window has focus.
+final class SolitudeFocusChrome: FocusChrome {
+    private let line = CAShapeLayer()
+    private let mark = Solitude.emberLine(width: 2)
+
+    override init(config: WindowBorderConfig) {
+        super.init(config: config)
+        line.fillColor = nil
+        line.strokeColor = Solitude.slate.withAlphaComponent(0.45).cgColor
+        layer?.addSublayer(line)
+        mark.shadowOpacity = min(1, glow) * 0.6
+        layer?.addSublayer(mark)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func fit(ring: CGRect, radius: CGFloat) {
+        line.frame = bounds
+        line.path = Self.outline(ring, radius)
+        line.lineWidth = max(1, width * 0.6)
+        mark.frame = bounds
+        mark.lineWidth = max(1.5, width)
+        let r = min(radius, min(ring.width, ring.height) / 2)
+        mark.path = Solitude.mark(at: CGPoint(x: ring.minX, y: ring.maxY), x: 1, y: -1, radius: r,
+                                  arm: min(Solitude.markLength, min(ring.width, ring.height) / 3))
+    }
+
+    override func arrived() {
+        guard !Motion.reduced else { return }
+        let draw = CABasicAnimation(keyPath: "strokeEnd")
+        draw.fromValue = 0
+        draw.toValue = 1
+        draw.duration = 0.09
+        draw.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 1, 0.3, 1)
+        mark.add(draw, forKey: "draw")
+        let flash = CAKeyframeAnimation(keyPath: "shadowRadius")
+        flash.values = [8, 3]
+        flash.keyTimes = [0, 1]
+        flash.duration = 0.25
+        mark.add(flash, forKey: "flash")
     }
 }
 

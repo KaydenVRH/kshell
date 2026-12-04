@@ -248,4 +248,28 @@ final class PanelGeometryTests: XCTestCase {
         XCTAssertFalse(hanging.contains(CGPoint(x: 396, y: 4)), "hanging from the top, the big corner moves across")
         XCTAssertTrue(hanging.contains(CGPoint(x: 150, y: 1)))
     }
+    /// Solitude's panels are square, their big corner folded back in one
+    /// bevel, which the ember lies along.
+    func testFoldedCorner() {
+        let rect = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let style = PanelStyle(filletRadius: 0, attachment: .none, fold: 14)
+        let path = PanelGeometry.path(in: rect, style: style)
+        XCTAssertFalse(path.contains(CGPoint(x: 3, y: 297)), "the big corner is folded away")
+        XCTAssertTrue(path.contains(CGPoint(x: 10, y: 285)), "only the corner")
+        XCTAssertTrue(path.contains(CGPoint(x: 399, y: 299)), "the other corners are square")
+        XCTAssertTrue(path.contains(CGPoint(x: 0.5, y: 0.5)))
+        let bevel = PanelGeometry.foldEdge(in: rect, style: style)
+        XCTAssertEqual(bevel?.from, CGPoint(x: 0, y: 286))
+        XCTAssertEqual(bevel?.to, CGPoint(x: 14, y: 300))
+
+        let hanging = PanelStyle(filletRadius: 0, attachment: .top, fold: 14)
+        XCTAssertFalse(PanelGeometry.path(in: rect, style: hanging).contains(CGPoint(x: 397, y: 3)),
+                       "hanging from the top, the fold moves across")
+        XCTAssertEqual(PanelGeometry.foldEdge(in: rect, style: hanging)?.to, CGPoint(x: 386, y: 0))
+
+        let opening = CGRect(x: 0, y: 0, width: 400, height: 6)
+        XCTAssertTrue(PanelGeometry.path(in: opening, style: style).contains(CGPoint(x: 200, y: 3)),
+                      "a panel still snapping open keeps its body")
+        XCTAssertNil(PanelGeometry.foldEdge(in: rect, style: PanelStyle()))
+    }
 }

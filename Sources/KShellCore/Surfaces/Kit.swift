@@ -33,6 +33,8 @@ struct KitPalette {
     let tempest: Bool
     /// The Obsidian theme: black glass, glints and embers.
     let obsidian: Bool
+    /// The Solitude theme: slate, square folds and one ember.
+    let solitude: Bool
     /// The theme's second colour (rose, for Arcane).
     let highlight: Color
 
@@ -56,6 +58,7 @@ struct KitPalette {
         sakura = Sakura.isSakura(theme)
         tempest = Tempest.isTempest(theme)
         obsidian = Obsidian.isObsidian(theme)
+        solitude = Solitude.isSolitude(theme)
         highlight = theme.highlight?.color ?? accent
     }
 }
@@ -91,6 +94,8 @@ struct KitHeader<Trailing: View>: View {
             TempestHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
         } else if palette.obsidian {
             ObsidianHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
+        } else if palette.solitude {
+            SolitudeHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
         } else { softBody }
     }
 
@@ -419,6 +424,8 @@ struct KeyHints: View {
             TempestHints(hints: hints, palette: palette)
         } else if palette.obsidian {
             ObsidianHints(hints: hints, palette: palette)
+        } else if palette.solitude {
+            SolitudeHints(hints: hints, palette: palette)
         } else {
             softBody
         }
@@ -510,6 +517,8 @@ struct KitCard: ViewModifier {
             content.modifier(TempestCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
         } else if palette.obsidian {
             content.modifier(ObsidianCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
+        } else if palette.solitude {
+            content.modifier(SolitudeCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
         } else { softBody(content) }
     }
 
@@ -692,6 +701,7 @@ struct IconBubble: View {
         else if palette.sakura { SakuraIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
         else if palette.tempest { TempestIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
         else if palette.obsidian { ObsidianIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
+        else if palette.solitude { SolitudeIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
         else { softBody }
     }
 
@@ -904,6 +914,8 @@ struct KitToggle: View {
                 TempestToggle(isOn: isOn, travelling: travelling, palette: palette)
             } else if palette.obsidian {
                 ObsidianToggle(isOn: isOn, travelling: travelling, palette: palette)
+            } else if palette.solitude {
+                SolitudeToggle(isOn: isOn, travelling: travelling, palette: palette)
             } else {
                 ZStack(alignment: isOn ? .trailing : .leading) {
                     Capsule()
@@ -1009,6 +1021,8 @@ struct StatusPill: View {
             TempestPill(text: text, lit: lit, palette: palette)
         } else if palette.obsidian {
             ObsidianPill(text: text, lit: lit, palette: palette)
+        } else if palette.solitude {
+            SolitudePill(text: text, lit: lit, palette: palette)
         } else {
             softBody
         }
@@ -1084,12 +1098,15 @@ struct KitEmpty: View {
                     TempestEmpty(palette: palette)
                 } else if palette.obsidian {
                     ObsidianEmpty(palette: palette)
+                } else if palette.solitude {
+                    SolitudeEmpty(palette: palette)
                 } else {
                     Circle().fill(palette.accent.opacity(0.1)).frame(width: 84, height: 84)
                     Circle().stroke(palette.accent.opacity(0.18), lineWidth: 1).frame(width: 110, height: 110)
                 }
                 // the newer flagships' pictures carry their own subject
-                if !(palette.forge || palette.phosphor || palette.sakura || palette.tempest || palette.obsidian) {
+                if !(palette.forge || palette.phosphor || palette.sakura || palette.tempest || palette.obsidian
+                      || palette.solitude) {
                     Image(systemName: icon)
                         .font(.system(size: 30, weight: .light))
                         .foregroundColor(palette.frost ? .white : palette.accent)
@@ -1097,7 +1114,7 @@ struct KitEmpty: View {
             }
             .offset(y: float ? -4 : 4)
             Text(palette.hud || palette.neon || palette.eclipse || palette.forge || palette.phosphor || palette.tempest
-                 || palette.obsidian ? title.uppercased() : title)
+                 || palette.obsidian ? title.uppercased() : palette.solitude ? title.lowercased() : title)
                 .font(palette.hud ? .system(size: 13, weight: .semibold, design: .monospaced)
                       : palette.neon ? .system(size: 14, weight: .black).italic()
                       : palette.eclipse ? .system(size: 13, weight: .medium, design: .serif)
@@ -1108,6 +1125,7 @@ struct KitEmpty: View {
                       : palette.sakura ? .system(size: 16, design: .serif)
                       : palette.tempest ? .system(size: 15, weight: .heavy).italic().width(.condensed)
                       : palette.obsidian ? .system(size: 14, weight: .light).width(.expanded)
+                      : palette.solitude ? .system(size: 15, weight: .medium)
                       : .custom(palette.font, size: 15))
                 .tracking(palette.hud ? 2 : (palette.eclipse || palette.frost || palette.obsidian ? 2.6 : (palette.forge ? 1.2 : 0)))
                 .foregroundColor(palette.foreground)

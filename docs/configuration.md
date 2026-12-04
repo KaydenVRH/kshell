@@ -87,8 +87,8 @@ effects    = "eclipse"     # optional: a flagship's look on a theme of another n
 ```
 
 You rarely write this by hand: picking a theme rewrites this section. A theme
-named after one of the eleven flagships (Stark, Arcane, Neon, Eclipse, Abyss,
-Forge, Frost, Phosphor, Sakura, Tempest, Obsidian) gets that theme's whole look; `effects`
+named after one of the twelve flagships (Stark, Arcane, Neon, Eclipse, Abyss,
+Forge, Frost, Phosphor, Sakura, Tempest, Obsidian, Solitude) gets that theme's whole look; `effects`
 gives it to a theme with another name (a variant such as Arcane Bloodmoon gets
 it written for it). See [Themes](themes.md).
 
