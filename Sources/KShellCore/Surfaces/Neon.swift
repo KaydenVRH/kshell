@@ -18,6 +18,8 @@ public enum Neon {
     static var magenta = NSColor(red: 1, green: 0.18, blue: 0.59, alpha: 1)
     static var cyan = NSColor(red: 0, green: 0.94, blue: 1, alpha: 1)
     static var yellow = NSColor(red: 1, green: 0.82, blue: 0.25, alpha: 1)
+    /// A lit tube's white-hot core, tinted by its gas (the accent).
+    static var tubeCore: NSColor { magenta.blended(withFraction: 0.78, of: .white) ?? .white }
 
     /// How much the big corner of a panel is cut off (see `PanelStyle.cut`).
     static let panelCut: CGFloat = 26
@@ -371,7 +373,7 @@ final class NeonFramePanel: FrameOverlayPanel {
         root?.addSublayer(frame)
 
         for (index, glyph) in glyphs.enumerated() {
-            let text = Self.glowText(glyph, font: font, core: NSColor(red: 1, green: 0.82, blue: 0.93, alpha: 1),
+            let text = Self.glowText(glyph, font: font, core: Neon.tubeCore,
                                      glow: Neon.magenta, scale: scale)
             text.position = CGPoint(x: box.midX, y: box.maxY - 14 - cell * (CGFloat(index) + 0.5))
             root?.addSublayer(text)
@@ -387,7 +389,7 @@ final class NeonFramePanel: FrameOverlayPanel {
 
         // "Open 24H"
         let script = NSFont(name: "SnellRoundhand-Black", size: 34) ?? .boldSystemFont(ofSize: 28)
-        let open = Self.glowText("Open", font: script, core: NSColor(red: 1, green: 0.8, blue: 0.92, alpha: 1),
+        let open = Self.glowText("Open", font: script, core: Neon.tubeCore,
                                  glow: Neon.magenta, scale: scale)
         open.position = CGPoint(x: opening.minX + 120, y: opening.minY + 52)
         root?.addSublayer(open)

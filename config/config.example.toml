@@ -234,6 +234,7 @@ background     = "#05120DAA"
 # mirroring it all; the old synthwave one is `neon-classic`); the shell gets
 # neon tubes and tape glitches.
 name           = "Neon"
+variant        = "Magenta"        # its name in the variant menu
 kitty          = "neon.conf"
 nvim           = "neon"
 claude         = "neon"
@@ -245,6 +246,26 @@ foreground     = "#F5E6FF"
 dim            = "#7A5C99"
 mid            = "#FFD23F"
 background     = "#0B0418AA"
+
+# Neon's colour variant, from the menu on its card (built by kshell's
+# scripts/theme-variants.py and lwp's neon-violet shader).
+[[theme_launcher.themes]]
+# Violet: the street's signs in electric violet and orchid on a violet-black
+# night, the sunset's yellow kept.
+name           = "Neon Violet"
+variant_of     = "Neon"
+variant        = "Violet"
+kitty          = "neon-violet.conf"
+nvim           = "neon-violet"
+claude         = "neon-violet"
+wallpaper      = "wallpapers/neon-violet.png"
+shader         = "neon-violet"
+accent         = "#A83AFF"
+highlight      = "#E479FF"
+foreground     = "#F1E4FF"
+dim            = "#8060A8"
+mid            = "#FFD23F"
+background     = "#0D0320AA"
 
 [[theme_launcher.themes]]
 # Eclipse: the sky at totality. The sun's gold and moonlit silver on midnight,

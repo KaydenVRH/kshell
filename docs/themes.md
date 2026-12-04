@@ -178,10 +178,12 @@ Arcane ships three: **Bloodmoon** (crimson spellfire on a wine-dark night,
 amber highlights, lilac sparks), **Verdant** (fey jade on a forest night, gold
 highlights, rose sparks) and **Moonsteel** (steel blue on graphite, nothing
 pink or purple). Phosphor ships **Ultraviolet**: a hot-pink phosphor on a
-violet-black tube, an ultraviolet lamp. Their kitty, neovim and Claude files
-are built from the family's by `scripts/theme-variants.py`, and their
-wallpapers are lwp's `arcane-*` and `phosphor-ultraviolet` shaders — the
-family's own shader recoloured.
+violet-black tube, an ultraviolet lamp. Neon ships **Violet**: the street's
+signs in electric violet and orchid on a violet-black night, the sunset's
+yellow kept. Their kitty, neovim and Claude files are built from the family's
+by `scripts/theme-variants.py`, and their wallpapers are lwp's `arcane-*`,
+`phosphor-ultraviolet` and `neon-violet` shaders — the family's own shader
+recoloured.
 
 A good flagship still is a frame of its own shader:
 `lwp shader-check --builtin <name> --size 2940x1912 --out still.bmp`, then

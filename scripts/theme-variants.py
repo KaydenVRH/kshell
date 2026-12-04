@@ -2,10 +2,11 @@
 """Build the trademark themes' colour variants from the themes' own files.
 
 Each variant is its family recoloured (Arcane Moonsteel is Arcane, Phosphor
-Ultraviolet is Phosphor, Tempest Supercell is Tempest): the kitty theme, the neovim colorscheme and the
-Claude Code theme are rewritten colour by colour from the tables below, so
-they stay in step with their family whenever it changes. Run it after editing
-any of themes/*/arcane.*, themes/*/phosphor.* or themes/*/tempest.*:
+Ultraviolet is Phosphor, Tempest Supercell is Tempest, Neon Violet is Neon):
+the kitty theme, the neovim colorscheme and the Claude Code theme are rewritten
+colour by colour from the tables below, so they stay in step with their family
+whenever it changes. Run it after editing any of themes/*/arcane.*,
+themes/*/phosphor.*, themes/*/tempest.* or themes/*/neon.*:
 
     scripts/theme-variants.py
 
@@ -141,12 +142,34 @@ TEMPEST = {
     },
 }
 
+# Neon's.
+NEON = {
+    "violet": {
+        "title": "Violet",
+        "blurb": "electric violet and orchid on violet-black, sunset yellow",
+        "words": {"hot magenta": "electric violet", "electric cyan": "orchid", "purple-black": "violet-black",
+                  "electric\n-- cyan": "orchid\n--"},
+        "map": {
+            "0b0418": "0d0320", "070210": "080114", "160a2b": "1a0a33", "2b1640": "2f1450",
+            "43285e": "4a2870", "3a1250": "3d1070", "f5e6ff": "f1e4ff", "fff0fa": "f8f0ff",
+            "7a5c99": "8060a8", "9d7fbf": "a387cc", "ff2e97": "a83aff", "ff6bb5": "c47bff",
+            "00f0ff": "e479ff", "7af8ff": "f0b3ff", "66f6ff": "eca6ff", "03a9ba": "a14fb8",
+            "5c7cff": "7466ff", "8fa5ff": "a397ff", "b6c4ff": "c9c0ff",
+        },
+        # The terminal's colours keep their meaning, but its magenta turns
+        # violet with the signs.
+        "ansi": {"ff2e97": "a83aff", "ff6bb5": "c47bff"},
+    },
+}
+
 # Each family: its files' name, what it's called, the colours that mean
 # something on their own (left as they are), and its variants.
 FAMILIES = {
     "arcane": ("Arcane", {"ff5c8a", "ff8aaa", "7dffc4", "a8ffd9", "ffd27d", "ffe4a8", "ffe2aa", "ffffff"}, ARCANE),
     "phosphor": ("Phosphor", {"ff5f4a", "ff8a78", "ffffff"}, PHOSPHOR),
     "tempest": ("Tempest", {"ff6b7a", "ff98a3", "7fd8a8", "a8eac8", "ffffff"}, TEMPEST),
+    "neon": ("Neon", {"ff3b3b", "ff6e6e", "3dffb0", "8affd2", "ffd23f", "ffe48a", "ffe282", "ff9e3d", "ffc27a",
+                      "ffffff"}, NEON),
 }
 CLAUDE_KEEP = re.compile(r"^(error|success|warning|diff|.*_FOR_SUBAGENTS_ONLY)")
 # kitty's ANSI colours (not the blacks and whites, which carry the night)
