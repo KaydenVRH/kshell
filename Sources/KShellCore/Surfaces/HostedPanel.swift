@@ -51,7 +51,12 @@ public final class HostedPanel {
             viewModel: viewModel,
             centered: true,
             size: size,
-            content: { _ in AnyView(HostedContent(view: content)) }
+            // The glass and the theme's tint, as every panel's content puts
+            // under itself (the panel window draws neither).
+            content: { _ in
+                AnyView(HostedContent(view: content)
+                    .modifier(PanelSurface(viewModel: viewModel, edge: .top, fallback: SheetShape(radius: 22))))
+            }
         )
         launcher.onShow = { [weak self] in self?.onShow?() }
         launcher.onHide = { [weak self] in
