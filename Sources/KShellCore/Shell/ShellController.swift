@@ -14,6 +14,8 @@ public final class ShellController {
     private var calendarPanel: CalendarPanel?
     private var dashboard: DashboardPanel?
     private var fleetPanel: FleetPanel?
+    /// Panels made of web pages, from `~/.local/share/kshell/panels`.
+    private var webPanels: WebPanels?
     private var wallpaperLauncher: WallpaperLauncher?
     private var themeLauncher: ThemeLauncher?
     private var mediaCenter: MediaIsland?
@@ -207,6 +209,10 @@ public final class ShellController {
         eventTokens.append(bus.observe("fleet_enabled_toggle") { [weak self] _ in self?.setFleetEnabled(!FleetSwitch.shared.isOn) })
         eventTokens.append(bus.observe("fleet_enable") { [weak self] _ in self?.setFleetEnabled(true) })
         eventTokens.append(bus.observe("fleet_disable") { [weak self] _ in self?.setFleetEnabled(false) })
+        // A panel of your own, by its folder's name: `kshell trigger panel_toggle globe`.
+        eventTokens.append(bus.observe("panel_toggle") { [weak self] payload in self?.webPanels?.toggle(payload) })
+        eventTokens.append(bus.observe("panel_open") { [weak self] payload in self?.webPanels?.show(payload) })
+        eventTokens.append(bus.observe("panel_close") { [weak self] payload in self?.webPanels?.hide(payload) })
         eventTokens.append(bus.observe("wallpaper_launcher_toggle") { [weak self] _ in self?.wallpaperLauncher?.toggle() })
         eventTokens.append(bus.observe("wallpaper_launcher_open") { [weak self] _ in self?.wallpaperLauncher?.show() })
         eventTokens.append(bus.observe("wallpaper_launcher_close") { [weak self] _ in self?.wallpaperLauncher?.hide() })
@@ -591,6 +597,7 @@ public final class ShellController {
             calendarPanel?.hide()
             dashboard?.hide()
             fleetPanel?.hide()
+            webPanels?.hideAll()
             claudeMenu?.hide()
             wallpaperLauncher?.hide()
             themeLauncher?.hide(animated: false)
@@ -615,6 +622,8 @@ public final class ShellController {
         dashboard = DashboardPanel(viewModel: viewModel, margin: panelMargin, config: loader.config.dashboard)
         fleetPanel?.hide()
         fleetPanel = FleetPanel(viewModel: viewModel)
+        webPanels?.hideAll()
+        webPanels = WebPanels(viewModel: viewModel)
     }
 
     private func setFleetEnabled(_ on: Bool) {

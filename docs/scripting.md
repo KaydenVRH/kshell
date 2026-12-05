@@ -48,6 +48,7 @@ instead; the others say so and exit with status 1.
 | `theme_launcher_*` | Themes |
 | `music_launcher_*` | The music player |
 | `media_center_*` | The media island |
+| `panel_*` + a name | A panel of your own (below) |
 | `notification_center_*`, `notification_clear` | Notifications |
 
 | Doing things | Payload | |
@@ -162,6 +163,44 @@ their hooks:
     "command": "sh ~/dotfiles/scripts/agent-notify.sh done claude \"Claude finished this turn.\"" }] }]
 }
 ```
+
+## Panels of your own
+
+A folder in `~/.local/share/kshell/panels` is a panel, named after the folder,
+opened with `kshell trigger panel_toggle <name>` (or `panel_open`,
+`panel_close`). It is a web page in kshell's panel glass:
+
+```
+~/.local/share/kshell/panels/hello/
+  index.html     the page; its scripts, styles and images load from the folder
+  panel.toml     optional
+```
+
+```toml
+width  = 1100     # points, at most 90% of the screen
+height = 720
+feed   = "~/bin/my-feed --every 1"   # optional, runs while the panel is open
+```
+
+The page is transparent over the glass, and finds `window.kshell` before its own
+scripts run:
+
+| | |
+|---|---|
+| `kshell.theme` | The theme's colours as CSS strings (`accent`, `highlight`, `foreground`, `dim`, `mid`, `background`), its `name`, and the bar's `font`. |
+| `kshell.close()` | Close the panel. Esc does too, unless the page calls `preventDefault()` on it. |
+| `kshell.trigger(event, payload)` | Send kshell an event, as `kshell trigger` would. |
+
+Each line the feed prints that is JSON arrives as a `kshell:feed` event:
+
+```js
+window.addEventListener("kshell:feed", (e) => draw(e.detail));
+```
+
+The feed starts when the panel opens, in the panel's folder, and stops when it
+closes: its stdin closes and it is sent SIGTERM. It starts with launchd's PATH,
+so name programs by their full path. The folder is outside `~/.config/kshell`
+on purpose, so a private panel stays out of a public dotfiles repo.
 
 ## Asking the shell
 
