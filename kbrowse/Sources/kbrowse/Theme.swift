@@ -15,10 +15,6 @@ struct KShellTheme: Equatable {
         return config.appendingPathComponent("kshell/config.toml")
     }
 
-    static func modified() -> Date? {
-        (try? FileManager.default.attributesOfItem(atPath: file.resolvingSymlinksInPath().path))?[.modificationDate] as? Date
-    }
-
     func font(_ size: CGFloat) -> NSFont {
         fontName.flatMap { NSFont(name: $0, size: size) } ?? .monospacedSystemFont(ofSize: size, weight: .regular)
     }

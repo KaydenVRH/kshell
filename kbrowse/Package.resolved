@@ -1,0 +1,15 @@
+{
+  "originHash" : "ec946e820a54214f109bce8686b18edc4572eae49a6ac5bb2e8c5577eca6405a",
+  "pins" : [
+    {
+      "identity" : "tomlkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/LebJe/TOMLKit.git",
+      "state" : {
+        "revision" : "ec6198d37d495efc6acd4dffbd262cdca7ff9b3f",
+        "version" : "0.6.0"
+      }
+    }
+  ],
+  "version" : 3
+}

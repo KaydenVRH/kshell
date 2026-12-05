@@ -1,65 +1,86 @@
 import AppKit
+import KShellCore
 import WebKit
 
 let downloadsFolder = FileManager.default.homeDirectoryForCurrentUser
     .appendingPathComponent("Downloads", isDirectory: true)
 
-/// The panel: borderless, so it has to be told it may take the keyboard.
-final class PanelWindow: NSPanel {
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { true }
-}
-
-/// One page in a window. The panel is one of these; so are pop-ups (sign-in
-/// windows) and ⌘N windows, which are ordinary windows AeroSpace tiles.
-final class BrowserWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate,
-                           WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKWebExtensionWindow {
+/// A row of tabs, an address bar and the chosen tab's page. The panel is one
+/// of these, inside kshell's panel (its glass, outline and motion); ⌘N makes
+/// ordinary windows, which draw their own glass and which AeroSpace tiles.
+final class BrowserWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate, WKWebExtensionWindow {
     unowned let app: App
     let isPanel: Bool
-    let window: NSWindow
-    let webView: WKWebView
+    /// Everything this window shows. The panel hands it to kshell's panel,
+    /// which is rebuilt each time it opens; this view, and its pages, stay.
+    let root = NSView()
+    private(set) var hosted: HostedPanel?
+    private var ownWindow: NSWindow?
+
+    private(set) var tabs: [Tab] = []
+    private(set) var selected: Tab?
+    /// Closed tabs, newest last, for ⌘⇧T.
+    private var closedTabs: [(url: URL, title: String)] = []
+
+    let strip = TabStrip()
     let addressBar = NSTextField()
     let blockerButton = NSButton(title: "uBO", target: nil, action: nil)
-    let status = NSTextField(labelWithString: "")
+    private let status = NSTextField(labelWithString: "")
+    private let addressBox = NSView()
+    private let pageArea = NSView()
     private let glass = NSVisualEffectView()
     private let tint = NSView()
-    private let addressBox = NSView()
-    lazy var tab = BrowserTab(owner: self)
-    private var observations: [NSKeyValueObservation] = []
-    private var downloads: [ObjectIdentifier: NSKeyValueObservation] = [:]
 
-    init(app: App, configuration: WKWebViewConfiguration, panel: Bool) {
+    /// The panel, the size of kshell's biggest, in the middle of what the bar leaves.
+    static func panelSize(_ screen: NSScreen) -> NSSize {
+        NSSize(width: (screen.frame.width * 0.9).rounded(),
+               height: ((screen.frame.height - 44) * 0.9).rounded())
+    }
+
+    init(app: App, panel: Bool) {
         self.app = app
         isPanel = panel
-        webView = WKWebView(frame: .zero, configuration: configuration)
+        super.init()
+        buildChrome()
         if panel {
-            let window = PanelWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
-                                     styleMask: [.borderless, .fullSizeContentView], backing: .buffered, defer: false)
-            window.hidesOnDeactivate = false
-            window.becomesKeyOnlyIfNeeded = false
-            window.level = .floating
-            window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-            window.isOpaque = false
-            window.backgroundColor = .clear
-            window.hasShadow = true
-            self.window = window
+            let hosted = HostedPanel(content: root, size: Self.panelSize)
+            hosted.onConfigChange = { [weak app] _ in app?.themeChanged() }
+            hosted.onShow = { [weak app] in app?.panelDidShow() }
+            self.hosted = hosted
         } else {
-            window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-                              backing: .buffered, defer: false)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                  backing: .buffered, defer: false)
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
             window.setFrameAutosaveName("kbrowse")
             window.tabbingMode = .disallowed
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            // Glass under a wash of the theme's background, as kshell's panels are.
+            glass.material = .hudWindow
+            glass.blendingMode = .behindWindow
+            glass.state = .active
+            for view in [tint, root] {
+                view.translatesAutoresizingMaskIntoConstraints = false
+                glass.addSubview(view)
+                NSLayoutConstraint.activate([
+                    view.topAnchor.constraint(equalTo: glass.topAnchor),
+                    view.bottomAnchor.constraint(equalTo: glass.bottomAnchor),
+                    view.leadingAnchor.constraint(equalTo: glass.leadingAnchor),
+                    view.trailingAnchor.constraint(equalTo: glass.trailingAnchor),
+                ])
+            }
+            tint.wantsLayer = true
+            window.contentView = glass
+            ownWindow = window
         }
-        super.init()
+        apply(app.theme)
+    }
 
-        webView.navigationDelegate = self
-        webView.uiDelegate = self
-        webView.allowsBackForwardNavigationGestures = true
-        webView.allowsMagnification = true
-        webView.isInspectable = true
+    var window: NSWindow? { root.window }
 
+    private func buildChrome() {
         addressBar.placeholderString = "Search or enter address"
         addressBar.delegate = self
         addressBar.isBordered = false
@@ -69,92 +90,61 @@ final class BrowserWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate,
         addressBar.cell?.wraps = false
         addressBox.wantsLayer = true
         addressBox.layer?.cornerRadius = 7
+        addressBox.layer?.cornerCurve = .continuous
         blockerButton.target = self
         blockerButton.action = #selector(showBlockerPopup)
         blockerButton.isBordered = false
+        blockerButton.toolTip = "uBO Lite (⌘, for its dashboard)"
         status.lineBreakMode = .byTruncatingMiddle
+        pageArea.wantsLayer = true
+        pageArea.layer?.cornerRadius = isPanel ? 8 : 0
+        pageArea.layer?.cornerCurve = .continuous
+        pageArea.layer?.masksToBounds = true
 
-        // Glass under a wash of the theme's background, as kshell's panels are.
-        glass.material = .hudWindow
-        glass.blendingMode = .behindWindow
-        glass.state = .active
-        glass.wantsLayer = true
-        tint.wantsLayer = true
-        if panel {
-            glass.layer?.cornerRadius = 12
-            glass.layer?.cornerCurve = .continuous
-            glass.layer?.masksToBounds = true
-            glass.layer?.borderWidth = 1
-        }
+        strip.onSelect = { [weak self] i in self.map { $0.select($0.tabs[i]) } }
+        strip.onClose = { [weak self] i in self.map { $0.close($0.tabs[i]) } }
+        strip.onNew = { [weak self] in self?.newBlankTab() }
 
         addressBar.translatesAutoresizingMaskIntoConstraints = false
         addressBox.addSubview(addressBar)
-        let toolbar = NSStackView(views: [addressBox, blockerButton])
-        toolbar.orientation = .horizontal
-        toolbar.spacing = 10
-        for view in [tint, toolbar, webView, status] as [NSView] {
+        let addressRow = NSStackView(views: [addressBox, blockerButton])
+        addressRow.orientation = .horizontal
+        addressRow.spacing = 10
+        for view in [strip, addressRow, pageArea, status] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
-            glass.addSubview(view)
+            root.addSubview(view)
         }
-        // Ordinary windows leave room for the traffic lights.
-        let leading: CGFloat = panel ? 10 : 80
+        // The panel leaves room for its theme's chrome at the edges; an
+        // ordinary window for its traffic lights.
+        let inset: CGFloat = isPanel ? 16 : 10
+        let top: CGFloat = isPanel ? 14 : 8
         NSLayoutConstraint.activate([
-            tint.topAnchor.constraint(equalTo: glass.topAnchor),
-            tint.bottomAnchor.constraint(equalTo: glass.bottomAnchor),
-            tint.leadingAnchor.constraint(equalTo: glass.leadingAnchor),
-            tint.trailingAnchor.constraint(equalTo: glass.trailingAnchor),
+            strip.topAnchor.constraint(equalTo: root.topAnchor, constant: top),
+            strip.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: isPanel ? inset : 80),
+            strip.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -inset),
+            strip.heightAnchor.constraint(equalToConstant: 26),
+            addressRow.topAnchor.constraint(equalTo: strip.bottomAnchor, constant: 6),
+            addressRow.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: inset),
+            addressRow.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -inset),
+            addressRow.heightAnchor.constraint(equalToConstant: 28),
+            addressBox.heightAnchor.constraint(equalTo: addressRow.heightAnchor),
             addressBar.leadingAnchor.constraint(equalTo: addressBox.leadingAnchor, constant: 10),
             addressBar.trailingAnchor.constraint(equalTo: addressBox.trailingAnchor, constant: -10),
             addressBar.centerYAnchor.constraint(equalTo: addressBox.centerYAnchor),
-            toolbar.topAnchor.constraint(equalTo: glass.topAnchor, constant: 7),
-            toolbar.leadingAnchor.constraint(equalTo: glass.leadingAnchor, constant: leading),
-            toolbar.trailingAnchor.constraint(equalTo: glass.trailingAnchor, constant: -10),
-            toolbar.heightAnchor.constraint(equalToConstant: 28),
-            addressBox.heightAnchor.constraint(equalTo: toolbar.heightAnchor),
-            webView.topAnchor.constraint(equalTo: toolbar.bottomAnchor, constant: 7),
-            webView.leadingAnchor.constraint(equalTo: glass.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: glass.trailingAnchor),
-            status.topAnchor.constraint(equalTo: webView.bottomAnchor, constant: 3),
-            status.leadingAnchor.constraint(equalTo: glass.leadingAnchor, constant: 12),
-            status.trailingAnchor.constraint(equalTo: glass.trailingAnchor, constant: -12),
-            status.bottomAnchor.constraint(equalTo: glass.bottomAnchor, constant: -4),
+            pageArea.topAnchor.constraint(equalTo: addressRow.bottomAnchor, constant: 8),
+            pageArea.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: isPanel ? inset : 0),
+            pageArea.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: isPanel ? -inset : 0),
+            status.topAnchor.constraint(equalTo: pageArea.bottomAnchor, constant: 3),
+            status.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: inset + 2),
+            status.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -inset),
+            status.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: isPanel ? -10 : -4),
         ])
-
-        window.contentView = glass
-        window.delegate = self
-        window.isReleasedWhenClosed = false
-        apply(app.theme)
-
-        observations = [
-            webView.observe(\.url) { [weak self] webView, _ in
-                guard let self, self.window.firstResponder != self.addressBar.currentEditor() else { return }
-                self.addressBar.stringValue = webView.url.map(Self.shown) ?? ""
-            },
-            webView.observe(\.title) { [weak self] webView, _ in
-                self?.window.title = webView.title ?? "kbrowse"
-            },
-        ]
-    }
-
-    /// The start page: nothing, in the theme's colour, while you type.
-    func loadStartPage() {
-        let c = app.theme.solidBackground.usingColorSpace(.sRGB) ?? .black
-        let css = String(format: "rgb(%d,%d,%d)", Int(c.redComponent * 255), Int(c.greenComponent * 255), Int(c.blueComponent * 255))
-        webView.loadHTMLString("<html><body style='background:\(css)'></body></html>", baseURL: nil)
-    }
-
-    /// No `https://`, and nothing at all for the start page.
-    static func shown(_ url: URL) -> String {
-        if url.absoluteString == "about:blank" { return "" }
-        if url.scheme == "https" { return String(url.absoluteString.dropFirst(8)) }
-        return url.absoluteString
     }
 
     func apply(_ theme: KShellTheme) {
-        window.appearance = NSAppearance(named: theme.isDark ? .darkAqua : .aqua)
+        ownWindow?.appearance = NSAppearance(named: theme.isDark ? .darkAqua : .aqua)
+        root.appearance = NSAppearance(named: theme.isDark ? .darkAqua : .aqua)
         tint.layer?.backgroundColor = theme.background.cgColor
-        glass.layer?.borderColor = theme.accent.withAlphaComponent(0.45).cgColor
-        webView.underPageBackgroundColor = theme.solidBackground
         addressBox.layer?.backgroundColor = theme.foreground.withAlphaComponent(0.08).cgColor
         addressBar.font = theme.font(14)
         addressBar.textColor = theme.foreground
@@ -165,76 +155,215 @@ final class BrowserWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate,
             string: "uBO", attributes: [.foregroundColor: theme.accent, .font: theme.font(13)])
         status.font = theme.font(11)
         status.textColor = theme.dim
-    }
-
-    func show() {
-        window.makeKeyAndOrderFront(nil)
-        window.makeFirstResponder(webView)
+        for tab in tabs { tab.webView.underPageBackgroundColor = theme.solidBackground }
+        refreshStrip()
     }
 
     func say(_ text: String) {
         status.stringValue = text
     }
 
-    // MARK: Panel
+    /// Only the chosen tab speaks; the others' news would be confusing.
+    func say(_ text: String, from tab: Tab) {
+        if tab === selected { say(text) }
+    }
 
-    /// Centred under kshell's bar, the size of a big kshell panel, dropping in.
-    func present() {
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
-        guard let screen else { return }
-        let barAllowance: CGFloat = 44
-        let size = NSSize(width: (screen.frame.width * 0.9).rounded(),
-                          height: ((screen.frame.height - barAllowance) * 0.92).rounded())
-        let origin = NSPoint(x: screen.frame.midX - size.width / 2,
-                             y: screen.frame.maxY - barAllowance - size.height)
-        let target = NSRect(origin: origin, size: size)
-        window.setFrame(target.offsetBy(dx: 0, dy: 14), display: false)
-        window.alphaValue = 0
-        window.orderFrontRegardless()
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.18
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            window.animator().setFrame(target, display: true)
-            window.animator().alphaValue = 1
+    // MARK: Tabs
+
+    @discardableResult
+    func newTab(url: URL? = nil, configuration: WKWebViewConfiguration? = nil,
+                after: Tab? = nil, select: Bool = true) -> Tab {
+        let tab = Tab(browser: self, configuration: configuration ?? app.makeConfiguration())
+        tab.webView.underPageBackgroundColor = app.theme.solidBackground
+        let index = after.flatMap { tabs.firstIndex(of: $0) }.map { $0 + 1 } ?? tabs.count
+        tabs.insert(tab, at: index)
+        app.controller.didOpenTab(tab)
+        if let url {
+            tab.webView.load(URLRequest(url: url))
+        } else if configuration == nil {
+            tab.loadStartPage(app.theme)
+        }
+        if select || selected == nil { self.select(tab) }
+        tabsChanged()
+        return tab
+    }
+
+    /// A tab from a saved session: its page loads when it's first shown.
+    func restoreTab(url: URL, title: String) {
+        let tab = Tab(browser: self, configuration: app.makeConfiguration())
+        tab.webView.underPageBackgroundColor = app.theme.solidBackground
+        tab.restore(url: url, title: title)
+        tabs.append(tab)
+        app.controller.didOpenTab(tab)
+    }
+
+    @objc func newBlankTab(_ sender: Any? = nil) {
+        newTab()
+        focusAddressBar(nil)
+    }
+
+    func select(_ tab: Tab) {
+        guard tabs.contains(tab) else { return }
+        let previous = selected
+        if previous !== tab {
+            previous?.webView.removeFromSuperview()
+            pageArea.addSubview(tab.webView)
+            NSLayoutConstraint.activate([
+                tab.webView.topAnchor.constraint(equalTo: pageArea.topAnchor),
+                tab.webView.bottomAnchor.constraint(equalTo: pageArea.bottomAnchor),
+                tab.webView.leadingAnchor.constraint(equalTo: pageArea.leadingAnchor),
+                tab.webView.trailingAnchor.constraint(equalTo: pageArea.trailingAnchor),
+            ])
+            selected = tab
+            tab.wake()
+            app.controller.didActivateTab(tab, previousActiveTab: previous)
+            say("")
+        }
+        showAddress()
+        refreshStrip()
+        window?.makeFirstResponder(tab.isBlank ? addressBar : tab.webView)
+        app.sessionChanged()
+    }
+
+    func close(_ tab: Tab) {
+        guard let index = tabs.firstIndex(of: tab) else { return }
+        if let url = tab.url { closedTabs.append((url, tab.title)) }
+        if closedTabs.count > 30 { closedTabs.removeFirst() }
+        tab.webView.removeFromSuperview()
+        tabs.remove(at: index)
+        app.controller.didCloseTab(tab, windowIsClosing: false)
+        if tab === selected { selected = nil }
+        if tabs.isEmpty {
+            if isPanel {
+                // The last tab: the panel goes, and comes back with an empty one.
+                newTab()
+                app.hidePanel()
+            } else {
+                ownWindow?.performClose(nil)
+            }
+            return
+        }
+        if selected == nil { select(tabs[min(index, tabs.count - 1)]) }
+        tabsChanged()
+    }
+
+    @objc func closeTab(_ sender: Any?) {
+        if let selected { close(selected) }
+    }
+
+    @objc func reopenClosedTab(_ sender: Any?) {
+        guard let last = closedTabs.popLast() else { return }
+        newTab(url: last.url, after: selected)
+    }
+
+    @objc func selectNextTab(_ sender: Any?) { step(1) }
+    @objc func selectPreviousTab(_ sender: Any?) { step(-1) }
+
+    private func step(_ by: Int) {
+        guard let selected, let index = tabs.firstIndex(of: selected), tabs.count > 1 else { return }
+        select(tabs[(index + by + tabs.count) % tabs.count])
+    }
+
+    /// ⌘1–⌘8 the eighth tab at most; ⌘9 the last, as in every other browser.
+    func selectTab(number: Int) {
+        guard !tabs.isEmpty else { return }
+        select(number == 9 ? tabs[tabs.count - 1] : tabs[min(number - 1, tabs.count - 1)])
+    }
+
+    func tabChanged(_ tab: Tab) {
+        if tab === selected { showAddress() }
+        refreshStrip()
+        app.sessionChanged()
+    }
+
+    private func tabsChanged() {
+        refreshStrip()
+        app.sessionChanged()
+    }
+
+    private func refreshStrip() {
+        let index = selected.flatMap { tabs.firstIndex(of: $0) } ?? 0
+        strip.update(tabs.map { TabStrip.Item(title: $0.title, loading: $0.isLoading) },
+                     selected: index, theme: app.theme)
+        ownWindow?.title = selected?.title ?? "kbrowse"
+    }
+
+    /// Not while you're typing in it.
+    private func showAddress() {
+        guard addressBar.currentEditor() == nil else { return }
+        addressBar.stringValue = selected?.url.map(Self.shown) ?? ""
+    }
+
+    // MARK: Showing
+
+    func show() {
+        ownWindow?.makeKeyAndOrderFront(nil)
+        if let selected { ownWindow?.makeFirstResponder(selected.isBlank ? addressBar : selected.webView) }
+    }
+
+    /// After the panel opens: the keys go to the address bar on an empty tab,
+    /// to the page otherwise.
+    func focusForShow() {
+        guard let selected, let window else { return }
+        if selected.isBlank {
+            focusAddressBar(nil)
+        } else {
+            window.makeFirstResponder(selected.webView)
+            showAddress()
         }
     }
 
-    func dismiss(then done: @escaping () -> Void) {
-        let frame = window.frame
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.14
-            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            window.animator().setFrame(frame.offsetBy(dx: 0, dy: 14), display: true)
-            window.animator().alphaValue = 0
-        }, completionHandler: { [window] in
-            window.orderOut(nil)
-            window.setFrame(frame, display: false)
-            window.alphaValue = 1
-            done()
-        })
+    /// A sheet on this window when there is one to hang it from, the app's own
+    /// modal loop otherwise.
+    func present(_ panel: NSSavePanel, then done: @escaping (NSApplication.ModalResponse) -> Void) {
+        if let window {
+            panel.beginSheetModal(for: window, completionHandler: done)
+        } else {
+            done(panel.runModal())
+        }
     }
 
-    var isShowingFullscreenVideo: Bool { webView.fullscreenState != .notInFullscreen }
+    func present(_ alert: NSAlert, then done: @escaping (NSApplication.ModalResponse) -> Void) {
+        if let window {
+            alert.beginSheetModal(for: window, completionHandler: done)
+        } else {
+            done(alert.runModal())
+        }
+    }
 
     // MARK: Address bar
 
+    static func isBlank(_ url: URL) -> Bool {
+        url.absoluteString == "about:blank" || url.scheme == nil
+    }
+
+    /// No `https://`, and nothing at all for an empty tab.
+    static func shown(_ url: URL) -> String {
+        if isBlank(url) { return "" }
+        if url.scheme == "https" { return String(url.absoluteString.dropFirst(8)) }
+        return url.absoluteString
+    }
+
     @objc func focusAddressBar(_ sender: Any?) {
-        window.makeFirstResponder(addressBar)
+        window?.makeFirstResponder(addressBar)
         addressBar.currentEditor()?.selectAll(nil)
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         if selector == #selector(NSResponder.insertNewline) {
             if let url = Self.destination(addressBar.stringValue) {
-                webView.load(URLRequest(url: url))
-                window.makeFirstResponder(webView)
+                if let selected {
+                    selected.webView.load(URLRequest(url: url))
+                    window?.makeFirstResponder(selected.webView)
+                } else {
+                    newTab(url: url)
+                }
             }
             return true
         }
         if selector == #selector(NSResponder.cancelOperation) {
-            addressBar.stringValue = webView.url.map(Self.shown) ?? ""
-            window.makeFirstResponder(webView)
+            addressBar.stringValue = selected?.url.map(Self.shown) ?? ""
+            if let selected, !selected.isBlank { window?.makeFirstResponder(selected.webView) }
             return true
         }
         return false
@@ -256,35 +385,37 @@ final class BrowserWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate,
 
     // MARK: Actions
 
-    @objc func reload(_ sender: Any?) { webView.reload() }
-    @objc func goBack(_ sender: Any?) { webView.goBack() }
-    @objc func goForward(_ sender: Any?) { webView.goForward() }
-    @objc func zoomIn(_ sender: Any?) { webView.pageZoom += 0.1 }
-    @objc func zoomOut(_ sender: Any?) { webView.pageZoom = max(0.3, webView.pageZoom - 0.1) }
-    @objc func zoomReset(_ sender: Any?) { webView.pageZoom = 1 }
+    private var page: WKWebView? { selected?.webView }
+
+    @objc func reload(_ sender: Any?) { page?.reload() }
+    @objc func goBack(_ sender: Any?) { page?.goBack() }
+    @objc func goForward(_ sender: Any?) { page?.goForward() }
+    @objc func zoomIn(_ sender: Any?) { page.map { $0.pageZoom += 0.1 } }
+    @objc func zoomOut(_ sender: Any?) { page.map { $0.pageZoom = max(0.3, $0.pageZoom - 0.1) } }
+    @objc func zoomReset(_ sender: Any?) { page?.pageZoom = 1 }
 
     @objc func find(_ sender: Any?) {
         // WKWebView answers the standard find bar on macOS.
         let item = NSMenuItem()
         item.tag = NSTextFinder.Action.showFindInterface.rawValue
-        webView.performTextFinderAction(item)
+        page?.performTextFinderAction(item)
     }
 
     @objc func showBlockerPopup(_ sender: Any?) {
-        guard let context = app.context else {
+        guard let context = app.context, let selected else {
             say("uBO Lite isn't loaded")
             return
         }
-        context.performAction(for: tab)
+        context.performAction(for: selected)
     }
 
     /// The page's video in mpv instead: no ads, hardware decoding, and the tab
     /// stops playing.
     @objc func watchInMpv(_ sender: Any?) {
-        guard let url = webView.url else { return }
-        webView.evaluateJavaScript("document.querySelectorAll('video').forEach(v => v.pause())")
+        guard let page, let url = page.url else { return }
+        page.evaluateJavaScript("document.querySelectorAll('video').forEach(v => v.pause())")
         let time = "Math.floor(document.querySelector('video')?.currentTime ?? 0)"
-        webView.evaluateJavaScript(time) { [weak self] result, _ in
+        page.evaluateJavaScript(time) { [weak self] result, _ in
             var arguments = [
                 "--force-window=immediate",
                 "--ytdl-raw-options=extractor-args=youtube:player_client=default",
@@ -301,7 +432,7 @@ final class BrowserWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate,
     @objc func downloadAudio(_ sender: Any?) { ytDlp(audio: true) }
 
     func ytDlp(audio: Bool) {
-        guard let url = webView.url else { return }
+        guard let page, let url = page.url else { return }
         var arguments = [
             "--newline", "--no-playlist",
             "--extractor-args", "youtube:player_client=default",
@@ -310,193 +441,34 @@ final class BrowserWindow: NSObject, NSWindowDelegate, NSTextFieldDelegate,
         if audio { arguments += ["-x", "--audio-format", "m4a"] }
         arguments.append(url.absoluteString)
         say("yt-dlp: starting…")
+        let title = page.title ?? url.absoluteString
         Tools.run("yt-dlp", arguments, onLine: { [weak self] line in
             if line.hasPrefix("[download]") { self?.say("yt-dlp: " + line.dropFirst(11)) }
         }, onExit: { [weak self] code in
-            let title = self?.webView.title ?? url.absoluteString
             self?.say(code == 0 ? "yt-dlp: done, \(title)" : "yt-dlp failed (\(code))")
             Tools.notify(code == 0 ? "Downloaded" : "Download failed", title)
         })
     }
 
-    // MARK: Navigation
+    var isShowingFullscreenVideo: Bool { selected?.isShowingFullscreenVideo ?? false }
 
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        decisionHandler(action.shouldPerformDownload ? .download : .allow)
-    }
-
-    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
-                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-        let disposition = (response.response as? HTTPURLResponse)?
-            .value(forHTTPHeaderField: "Content-Disposition")?.lowercased() ?? ""
-        let download = !response.canShowMIMEType || (response.isForMainFrame && disposition.hasPrefix("attachment"))
-        decisionHandler(download ? .download : .allow)
-    }
-
-    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
-        download.delegate = self
-    }
-
-    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
-        download.delegate = self
-    }
-
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        say(error.localizedDescription)
-    }
-
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        let code = (error as NSError).code
-        // Cancelled, or turned into a download: not failures.
-        guard code != NSURLErrorCancelled, code != 102 else { return }
-        say(error.localizedDescription)
-    }
-
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        // Debugging: KBROWSE_PROBE is an async function body run on each loaded
-        // page, its result printed.
-        if let probe = ProcessInfo.processInfo.environment["KBROWSE_PROBE"] {
-            webView.callAsyncJavaScript(probe, arguments: [:], in: nil, in: .page) { result in
-                print("probe \(webView.url?.absoluteString ?? ""): \(result)")
-                fflush(stdout)
-            }
-        }
-    }
-
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        say("The page crashed; reloading")
-        webView.reload()
-    }
-
-    // MARK: Downloads
-
-    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
-                  suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
-        let destination = Tools.freeName(suggestedFilename, in: downloadsFolder)
-        say("Downloading \(destination.lastPathComponent)…")
-        downloads[ObjectIdentifier(download)] = download.progress.observe(\.fractionCompleted) { [weak self] progress, _ in
-            let percent = Int(progress.fractionCompleted * 100)
-            DispatchQueue.main.async { self?.say("Downloading \(destination.lastPathComponent): \(percent)%") }
-        }
-        completionHandler(destination)
-    }
-
-    func downloadDidFinish(_ download: WKDownload) {
-        downloads[ObjectIdentifier(download)] = nil
-        let name = download.progress.fileURL?.lastPathComponent ?? "file"
-        say("Downloaded \(name)")
-        Tools.notify("Downloaded", name)
-    }
-
-    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        downloads[ObjectIdentifier(download)] = nil
-        say("Download failed: \(error.localizedDescription)")
-    }
-
-    // MARK: UI delegate
-
-    /// A pop-up with a size (a sign-in window) gets a window of its own, with
-    /// the configuration WebKit hands over (it must be that one). There are no
-    /// tabs yet, so any other new-tab link opens here.
-    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
-                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if windowFeatures.width != nil || windowFeatures.height != nil {
-            return app.openWindow(url: nil, configuration: configuration).webView
-        }
-        webView.load(action.request)
-        return nil
-    }
-
-    func webViewDidClose(_ webView: WKWebView) {
-        window.performClose(nil)
-    }
-
-    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
-                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
-        let panel = NSOpenPanel()
-        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
-        panel.canChooseDirectories = parameters.allowsDirectories
-        panel.beginSheetModal(for: window) { response in
-            completionHandler(response == .OK ? panel.urls : nil)
-        }
-    }
-
-    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
-                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
-        let alert = NSAlert()
-        alert.messageText = message
-        alert.beginSheetModal(for: window) { _ in completionHandler() }
-    }
-
-    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
-                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
-        let alert = NSAlert()
-        alert.messageText = message
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Cancel")
-        alert.beginSheetModal(for: window) { completionHandler($0 == .alertFirstButtonReturn) }
-    }
-
-    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
-                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
-                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-        decisionHandler(.prompt)
-    }
-
-    // MARK: Window
-
-    /// ⌘W puts the panel away; it keeps its page for next time.
-    func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard isPanel else { return true }
-        app.hidePanel()
-        return false
-    }
+    // MARK: Ordinary windows
 
     func windowWillClose(_ notification: Notification) {
+        for tab in tabs { app.controller.didCloseTab(tab, windowIsClosing: true) }
         app.closed(self)
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
-        app.controller.didActivateTab(tab, previousActiveTab: nil)
         app.controller.didFocusWindow(self)
     }
 
     // MARK: WKWebExtensionWindow
 
-    func tabs(for context: WKWebExtensionContext) -> [any WKWebExtensionTab] { [tab] }
-    func activeTab(for context: WKWebExtensionContext) -> (any WKWebExtensionTab)? { tab }
+    func tabs(for context: WKWebExtensionContext) -> [any WKWebExtensionTab] { tabs }
+    func activeTab(for context: WKWebExtensionContext) -> (any WKWebExtensionTab)? { selected }
     func windowType(for context: WKWebExtensionContext) -> WKWebExtension.WindowType { .normal }
     func windowState(for context: WKWebExtensionContext) -> WKWebExtension.WindowState { .normal }
     func isPrivate(for context: WKWebExtensionContext) -> Bool { false }
-    func frame(for context: WKWebExtensionContext) -> CGRect { window.frame }
-}
-
-/// The extension's view of a window's one page.
-final class BrowserTab: NSObject, WKWebExtensionTab {
-    unowned let owner: BrowserWindow
-
-    init(owner: BrowserWindow) { self.owner = owner }
-
-    func window(for context: WKWebExtensionContext) -> (any WKWebExtensionWindow)? { owner }
-    func webView(for context: WKWebExtensionContext) -> WKWebView? { owner.webView }
-    func url(for context: WKWebExtensionContext) -> URL? { owner.webView.url }
-    func title(for context: WKWebExtensionContext) -> String? { owner.webView.title }
-    func isLoadingComplete(for context: WKWebExtensionContext) -> Bool { !owner.webView.isLoading }
-    func isSelected(for context: WKWebExtensionContext) -> Bool { owner.window.isKeyWindow }
-
-    func loadURL(_ url: URL, for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
-        owner.webView.load(URLRequest(url: url))
-        completionHandler(nil)
-    }
-
-    func reload(fromOrigin: Bool, for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
-        if fromOrigin { owner.webView.reloadFromOrigin() } else { owner.webView.reload() }
-        completionHandler(nil)
-    }
-
-    func close(for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
-        owner.window.performClose(nil)
-        completionHandler(nil)
-    }
+    func frame(for context: WKWebExtensionContext) -> CGRect { window?.frame ?? .zero }
 }

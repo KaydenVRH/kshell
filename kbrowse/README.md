@@ -1,8 +1,8 @@
 # kbrowse
 
-A WebKit browser that lives in a kshell-style panel: `alt-o` drops it in
-under the bar in the theme's glass and colours, clicking elsewhere puts it
-away, and its page waits for next time. uBO Lite blocks ads (YouTube's too),
+A WebKit browser that lives in a kshell panel: `alt-o` opens it with the
+theme's own motion, glass, outline and chrome, clicking elsewhere puts it
+away, and its tabs wait for next time (and come back after a restart). uBO Lite blocks ads (YouTube's too),
 YouTube can go to mpv, and yt-dlp downloads the page's video.
 
     scripts/bundle.sh --install   # fetch uBO Lite, build, sign, copy to ~/Applications
@@ -19,27 +19,34 @@ other apps open in the panel.
 |---|---|
 | `⌘L` | address bar: an address, or a DuckDuckGo search |
 | `⌘[` `⌘]` `⌘R` `⌘F` | back, forward, reload, find |
-| `⌘W` | put the panel away |
+| `⌘T` / `⌘W` / `⌘⇧T` | new tab / close tab / reopen the last closed |
+| `⌃⇥` `⌃⇧⇥`, `⌘⇧]` `⌘⇧[`, `⌘1`–`⌘9` | next, previous, a tab by number (`⌘9` the last) |
+| `⌘`-click, middle-click | a link in a tab behind; middle-click a tab to close it |
+| `⌘H` | put the panel away |
 | `⌘⇧P` | keep the panel up when you click elsewhere |
 | `⌘⇧M` | the page's video in mpv |
 | `⌘⇧D` / `⌘⇧A` | yt-dlp: video / audio into `~/Downloads` |
 | `⌘,` | uBO Lite's dashboard (the `uBO` button opens its popup) |
 | `⌘N` | an ordinary window, which AeroSpace tiles |
 
-Sign-in pop-ups open as windows of their own; other new-tab links open in the
-panel, as there are no tabs yet.
+New-window links and sign-in pop-ups open as tabs, keeping their `opener`; a
+window would open behind the panel, which floats above everything. Tabs are
+saved to `~/Library/Application Support/kbrowse/session.json` and restored at
+launch, each loading when it's first shown.
 
 ## How it fits together
 
 - **Theme**: read from the `[theme]` and `[bar]` tables of
   `~/.config/kshell/config.toml`, and followed while it runs (the theme
   switcher rewrites them).
-- **AeroSpace** files the panel under the workspace it first appeared on.
-  Showing it moves it to the focused workspace first and has AeroSpace focus
-  it (macOS won't let a background app bring itself forward); hiding it hands
-  focus to a window on the same workspace. Every `aerospace` call runs off
-  the main thread: AeroSpace reads kbrowse's windows through Accessibility,
-  which the main thread answers, so waiting on it there deadlocks the two.
+- **The panel** is kshell's own (`HostedPanel` in KShellCore, which this
+  package depends on): the theme's open/close motion and chrome, read from
+  kshell's config, with none of the bar's widgets. Like kshell's panels it
+  takes the keyboard without activating the app, the way Spotlight does —
+  macOS refuses a background app that activates itself, and AeroSpace would
+  chase an active one to its workspace. AeroSpace doesn't manage it at all.
+- **Keys** are handled by a key-down monitor, not the menu: the menu's key
+  equivalents only work while the app is active, which it never is.
 - **uBO Lite** is the Safari build from
   [uBOL-home](https://github.com/uBlockOrigin/uBOL-home), loaded through
   `WKWebExtensionController`. Blocked ad requests are often *redirected* to

@@ -1,16 +1,22 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// A spike: does a WebKit browser with uBO Lite cover YouTube, downloads and
-// school work? Its own package so it never touches kshell's build.
+// kbrowse: its own package (its own app), built on kshell's core for the
+// panel it lives in — the theme's glass, outline and motion.
 let package = Package(
     name: "kbrowse",
     platforms: [
         .macOS("15.4")
     ],
+    dependencies: [
+        .package(name: "kshell", path: ".."),
+    ],
     targets: [
         .executableTarget(
             name: "kbrowse",
+            dependencies: [
+                .product(name: "KShellCore", package: "kshell"),
+            ],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

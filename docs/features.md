@@ -187,21 +187,26 @@ dismisses it, `C` clears them all.
 
 ## Browser — `alt-o`
 
-kbrowse, the browser in [`kbrowse/`](../kbrowse), dropping in under the bar in
-the theme's glass and colours. It's an app of its own, so restarting kshell
-never closes your page or stops a video; kshell only tells it to show or hide.
-It blocks ads with uBO Lite (YouTube's too), and goes away when you click
-elsewhere, keeping its page for next time. Build and install it with
+kbrowse, the browser in [`kbrowse/`](../kbrowse), in a panel like every
+other: the theme's glass, outline and chrome, opening and closing with the
+theme's own motion (it builds on kshell's `HostedPanel`). It's an app of its
+own, so restarting kshell never closes a tab or stops a video. It blocks ads
+with uBO Lite (YouTube's too), and goes away when you click elsewhere, keeping
+its tabs for next time — and across restarts. Build and install it with
 `kbrowse/scripts/bundle.sh --install`.
 
 - `⌘L` the address bar (an address, or a DuckDuckGo search), `⌘[` `⌘]` back
-  and forward, `⌘R` reload, `⌘F` find, `⌘W` puts it away.
+  and forward, `⌘R` reload, `⌘F` find, `⌘H` puts it away.
+- Tabs: `⌘T` new, `⌘W` close (the last one puts the panel away), `⌘⇧T`
+  reopen, `⌃⇥` / `⌘⇧]` next, `⌃⇧⇥` / `⌘⇧[` previous, `⌘1`–`⌘9`. `⌘`-click or
+  middle-click a link for a tab behind; middle-click a tab to close it.
 - `⌘⇧P` keeps it up when you click elsewhere.
 - `⌘⇧M` plays the page's video in mpv; `⌘⇧D` / `⌘⇧A` download it, or its
   audio, with yt-dlp into `~/Downloads`. Downloads arrive in the
   notification centre.
 - `⌘,` opens uBO Lite's dashboard; the `uBO` button its popup.
-- Sign-in pop-ups open as windows of their own; other links stay in the panel.
+- New-window links and sign-in pop-ups open as tabs (a window would open
+  behind the panel).
 
 `browser_toggle`, `browser_close`, and `browser_open <address or search>`.
 
