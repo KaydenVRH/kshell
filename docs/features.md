@@ -185,6 +185,26 @@ dismisses it, `C` clears them all.
 
 `notification_center_toggle`
 
+## Browser — `alt-o`
+
+kbrowse, the browser in [`kbrowse/`](../kbrowse), dropping in under the bar in
+the theme's glass and colours. It's an app of its own, so restarting kshell
+never closes your page or stops a video; kshell only tells it to show or hide.
+It blocks ads with uBO Lite (YouTube's too), and goes away when you click
+elsewhere, keeping its page for next time. Build and install it with
+`kbrowse/scripts/bundle.sh --install`.
+
+- `⌘L` the address bar (an address, or a DuckDuckGo search), `⌘[` `⌘]` back
+  and forward, `⌘R` reload, `⌘F` find, `⌘W` puts it away.
+- `⌘⇧P` keeps it up when you click elsewhere.
+- `⌘⇧M` plays the page's video in mpv; `⌘⇧D` / `⌘⇧A` download it, or its
+  audio, with yt-dlp into `~/Downloads`. Downloads arrive in the
+  notification centre.
+- `⌘,` opens uBO Lite's dashboard; the `uBO` button its popup.
+- Sign-in pop-ups open as windows of their own; other links stay in the panel.
+
+`browser_toggle`, `browser_close`, and `browser_open <address or search>`.
+
 ## The frame, the bar and full screen
 
 The frame and the bar step aside on any display where a window fills the

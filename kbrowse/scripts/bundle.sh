@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
 # Build kbrowse.app: the binary, uBO Lite's Safari build in Resources, signed.
-# `--update-ubol` fetches the latest uBO Lite release even when one is cached.
+#   --update-ubol   fetch the latest uBO Lite release even when one is cached
+#   --install       copy the app to ~/Applications (where kshell finds it)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+update=false install=false
+for arg in "$@"; do
+  case "$arg" in
+    --update-ubol) update=true ;;
+    --install) install=true ;;
+    *) echo "bundle.sh: unknown option $arg" >&2; exit 2 ;;
+  esac
+done
 
 cache=".build/ubol"
-if [[ ! -f "$cache/manifest.json" || "${1:-}" == "--update-ubol" ]]; then
+if [[ ! -f "$cache/manifest.json" || "$update" == true ]]; then
   echo "Fetching uBO Lite (Safari build)…"
   rm -rf "$cache" .build/ubol-zip
   mkdir -p .build/ubol-zip
@@ -38,6 +47,23 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 	<string>0.1</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>15.4</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>kbrowse commands</string>
+			<key>CFBundleURLSchemes</key>
+			<array><string>kbrowse</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>Web site URL</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array><string>http</string><string>https</string></array>
+		</dict>
+	</array>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
@@ -57,3 +83,13 @@ else
   echo "No Apple Development identity; signed ad hoc"
 fi
 echo "Done: $app"
+
+if [[ "$install" == true ]]; then
+  # Quit a running copy first: replacing a running app's signed binary gets it killed.
+  osascript -e 'tell application id "dev.kayden.kbrowse" to quit' 2>/dev/null || true
+  mkdir -p "$HOME/Applications"
+  rm -rf "$HOME/Applications/kbrowse.app"
+  ditto "$app" "$HOME/Applications/kbrowse.app"
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$HOME/Applications/kbrowse.app"
+  echo "Installed: ~/Applications/kbrowse.app"
+fi

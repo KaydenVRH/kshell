@@ -213,6 +213,10 @@ public final class ShellController {
         eventTokens.append(bus.observe("panel_toggle") { [weak self] payload in self?.webPanels?.toggle(payload) })
         eventTokens.append(bus.observe("panel_open") { [weak self] payload in self?.webPanels?.show(payload) })
         eventTokens.append(bus.observe("panel_close") { [weak self] payload in self?.webPanels?.hide(payload) })
+        // kbrowse, the browser: `browser_open` takes an address or a search.
+        eventTokens.append(bus.observe("browser_toggle") { _ in Browser.send("toggle") })
+        eventTokens.append(bus.observe("browser_open") { payload in Browser.open(payload) })
+        eventTokens.append(bus.observe("browser_close") { _ in Browser.send("hide") })
         eventTokens.append(bus.observe("wallpaper_launcher_toggle") { [weak self] _ in self?.wallpaperLauncher?.toggle() })
         eventTokens.append(bus.observe("wallpaper_launcher_open") { [weak self] _ in self?.wallpaperLauncher?.show() })
         eventTokens.append(bus.observe("wallpaper_launcher_close") { [weak self] _ in self?.wallpaperLauncher?.hide() })

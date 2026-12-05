@@ -22,6 +22,13 @@ enum OpenMenu {
     static func closed(_ owner: AnyObject) {
         if current?.owner == ObjectIdentifier(owner) { current = nil }
     }
+
+    /// Something outside kshell (the browser) is taking the screen.
+    static func closeAll() {
+        let open = current
+        current = nil
+        open?.close()
+    }
 }
 
 /// Manages a themed overlay panel: one that grows out of a screen edge, or a
