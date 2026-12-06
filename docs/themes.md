@@ -105,8 +105,41 @@ is a frame of that same scene.
   horizon. Switching draws one ember line across the screen and leaves slate
   behind it.
 
-Every theme respects macOS's **Reduce motion** setting: menus then simply
-appear.
+## The calm themes
+
+**Dusk**, **Paper** and **Moss** are everyday themes: as quick as Solitude,
+but warm. They share one look and differ in colour. Each has two colours that
+meet, its accent running into its highlight, and they meet everywhere: along
+the bar's foot, round the menus' rims, in the armed row's soft pill and
+round the frame's corner. Panels are plain soft rectangles that rise out of
+96% of their size in about a seventh of a second, overshooting by a hair,
+and close faster still. Nothing trails the pointer. Switching to one blooms
+a wash of its colours across the screen and lets it go.
+
+- **Dusk** — the sky just after sunset: lavender into peach on a plum-indigo
+  ground. Its wallpaper (lwp's `dusk`) is a twilight sky over soft hills, a
+  crescent moon and the first stars, the clouds drifting over minutes.
+- **Paper** — a notebook, and the one light theme: ink on warm cream, rust
+  into a deep ink teal. Its wallpaper (`paper`) is an ink-wash range of
+  mountains with a rust sun, mist drifting between the ranges.
+- **Moss** — a greenhouse at night: sage into terracotta on charcoal green.
+  Its wallpaper (`moss`) is a valley of pines going back into the mist, a
+  terracotta glow at its far end.
+
+Their kitty, neovim and Claude files are built by `scripts/calm-themes.py`
+from one table of palettes. Any theme of your own can wear the look with
+`effects = "calm"`.
+
+## Animations off
+
+`kshell trigger animations_toggle` (or the `animations` bar widget) switches
+off everything kshell animates: menus simply appear and go, workspace
+switches jump, and the themes' switch-ins, flashes and pointer trails stay
+away. It stays off across restarts until you switch it on again. Live
+wallpapers keep moving; pick a still one for a completely still screen.
+
+Every theme respects macOS's **Reduce motion** setting the same way: menus
+then simply appear.
 
 ## The matching files
 

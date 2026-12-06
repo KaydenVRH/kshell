@@ -79,7 +79,9 @@ choose Always Allow.)
   it.
 - **The keys don't call kshell.** `kshell doctor` checks the AeroSpace lines;
   `kshell setup aerospace` prints them.
-- **Reduce motion** is on (System Settings → Accessibility → Display).
+- kshell's animations are off (the `animations` widget reads "still"; `kshell
+  trigger animations_on`), or **Reduce motion** is on (System Settings →
+  Accessibility → Display).
 - **The workspace was already showing** on another display — switching only
   moves focus there.
 - `[workspaces] transition = "none"`.

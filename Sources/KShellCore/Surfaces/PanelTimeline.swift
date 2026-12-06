@@ -57,14 +57,14 @@ enum PanelTimelines {
     static func floats(_ theme: Theme) -> Bool {
         Hud.isHud(theme) || Arcane.isArcane(theme) || Eclipse.isEclipse(theme) || Abyss.isAbyss(theme)
             || Forge.isForge(theme) || Frost.isFrost(theme) || Sakura.isSakura(theme) || Tempest.isTempest(theme)
-            || Obsidian.isObsidian(theme) || Solitude.isSolitude(theme)
+            || Obsidian.isObsidian(theme) || Solitude.isSolitude(theme) || Calm.isCalm(theme)
     }
 
     /// The same, for the theme that's on.
     static var floating: Bool {
         Hud.active || Arcane.active || Eclipse.active || Abyss.active
             || Forge.active || Frost.active || Sakura.active || Tempest.active || Obsidian.active
-            || Solitude.active
+            || Solitude.active || Calm.active
     }
 
     /// The slack the current theme's timeline will need, before it is made.
@@ -82,6 +82,7 @@ enum PanelTimelines {
         if Tempest.active { return TempestPanelMotion.slack }
         if Obsidian.active { return ObsidianPanelMotion.slack }
         if Solitude.active { return SolitudePanelMotion.slack }
+        if Calm.active { return CalmPanelMotion.slack }
         return nil
     }
 
@@ -103,6 +104,7 @@ enum PanelTimelines {
         if Tempest.active { return TempestPanelMotion(screen: screen) }
         if Obsidian.active { return ObsidianPanelMotion(screen: screen) }
         if Solitude.active { return SolitudePanelMotion(screen: screen) }
+        if Calm.active { return CalmPanelMotion(screen: screen) }
         return nil
     }
 }

@@ -110,3 +110,32 @@ final class FleetSwitchRuntime: WidgetRuntime {
 
     func stop() { watch = nil }
 }
+
+/// The animations switch: a wand that's lit while kshell animates, dim and
+/// labelled "still" while everything simply appears (see `AnimationSwitch`).
+/// Click to flip it (or `kshell trigger animations_toggle`).
+final class AnimationSwitchRuntime: WidgetRuntime {
+    let model: WidgetModel
+    private let onColour: RGBA?
+    private let offColour: RGBA?
+    private var watch: AnyCancellable?
+
+    init(spec: WidgetSpec, theme: Theme) {
+        model = WidgetFactory.baseModel(spec, theme: theme, icon: WidgetFactory.resolvedIcon(spec) ?? "\u{f0d0}", label: "")
+        onColour = spec.color("on_color") ?? theme.mid ?? theme.accent
+        offColour = spec.color("icon_color") ?? theme.dim
+        model.action = { EventBus.post("animations_toggle") }
+    }
+
+    func start() {
+        watch = AnimationSwitch.shared.$isOn
+            .receive(on: RunLoop.main)
+            .sink { [weak self] on in
+                guard let self else { return }
+                self.model.iconColor = on ? self.onColour : self.offColour
+                self.model.label = on ? "" : "still"
+            }
+    }
+
+    func stop() { watch = nil }
+}

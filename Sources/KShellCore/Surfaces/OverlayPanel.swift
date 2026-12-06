@@ -251,7 +251,8 @@ public final class OverlayPanel: NSPanel {
             : Sakura.active ? SakuraChromeView(frame: .zero)
             : Tempest.active ? TempestChromeView(frame: .zero)
             : Obsidian.active ? ObsidianChromeView(frame: .zero)
-            : Solitude.active ? SolitudeChromeView(frame: .zero) : nil
+            : Solitude.active ? SolitudeChromeView(frame: .zero)
+            : Calm.active ? CalmChromeView(frame: .zero) : nil
         if let chrome {
             container.addSubview(chrome)
             self.chrome = chrome

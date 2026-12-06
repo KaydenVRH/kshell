@@ -151,7 +151,7 @@ struct NowPlayingCard: View {
                     AbyssCover(player: player, path: path, teal: theme.accent?.color ?? tint,
                                jelly: theme.highlight?.color ?? tint)
                 } else if let flagship = Flagship(theme: theme),
-                          [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian, .solitude].contains(flagship) {
+                          [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian, .solitude, .calm].contains(flagship) {
                     NewerFlagshipCover(flagship: flagship, player: player, path: path,
                                        accent: theme.accent?.color ?? tint, highlight: theme.highlight?.color ?? tint)
                 } else {
@@ -604,7 +604,7 @@ struct PlayButton: View {
 
     /// Which of the newer flagships, if one is on.
     private var newer: Flagship? {
-        guard let flagship, [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian, .solitude].contains(flagship)
+        guard let flagship, [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian, .solitude, .calm].contains(flagship)
         else { return nil }
         return flagship
     }
@@ -1354,6 +1354,7 @@ struct NewerFlagshipPlayFace: View {
         case .sakura: return Color(nsColor: Sakura.dusk)
         case .obsidian: return Color(nsColor: Obsidian.glass)
         case .solitude: return Color(nsColor: Solitude.night)
+        case .calm: return Color(nsColor: Calm.ground)
         default: return Color(nsColor: Tempest.slate)
         }
     }
@@ -1428,6 +1429,21 @@ struct NewerFlagshipPlayFace: View {
             .frame(width: 52, height: 52)
             .animation(Solitude.snap, value: playing)
             .animation(.linear(duration: 0.06), value: hovering)
+        case .calm:
+            // a soft tile of both colours, a ring breathing round it while
+            // it plays
+            ZStack {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(Color(nsColor: Calm.glow).opacity(playing ? 0.5 : 0), lineWidth: 1.5)
+                    .frame(width: 64, height: 64)
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(LinearGradient(colors: [tint, Color(nsColor: Calm.glow)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 54, height: 54)
+                    .scaleEffect(hovering ? 1.04 : 1)
+            }
+            .animation(Calm.snap, value: playing)
+            .animation(Calm.snap, value: hovering)
         default:
             ZStack {
                 if playing {
@@ -1531,6 +1547,13 @@ private struct NewerFlagshipCover: View {
             }
             .frame(width: 176, height: 176)
             .animation(Solitude.snap, value: player.isPlaying)
+        case .calm:
+            // a soft halo of both colours behind the cover
+            Circle()
+                .fill(RadialGradient(colors: [accent.opacity(player.isPlaying ? 0.3 : 0.12),
+                                              highlight.opacity(player.isPlaying ? 0.14 : 0.05), .clear],
+                                     center: .center, startRadius: 50, endRadius: 118))
+                .animation(.easeOut(duration: 0.3), value: player.isPlaying)
         default:
             if player.isPlaying {
                 CrackleRing(colour: accent).frame(width: 178, height: 178)
@@ -1554,6 +1577,8 @@ private struct NewerFlagshipCover: View {
                                            removal: .scale(scale: 1.03).combined(with: .opacity))
         case .solitude: return .asymmetric(insertion: .offset(x: 14).combined(with: .opacity),
                                            removal: .offset(x: -14).combined(with: .opacity))
+        case .calm: return .asymmetric(insertion: .scale(scale: 0.94).combined(with: .opacity),
+                                       removal: .opacity)
         default: return .asymmetric(insertion: .scale(scale: 1.15).combined(with: .opacity), removal: .opacity)
         }
     }
@@ -1594,8 +1619,8 @@ private struct NewerFlagshipCover: View {
                                              startPoint: .topLeading, endPoint: .bottomTrailing),
                               lineWidth: flagship == .solitude ? 1 : 1.4))
         // Solitude doesn't glow
-        .shadow(color: accent.opacity(flagship == .solitude ? 0 : 0.8), radius: 16)
-        .shadow(color: highlight.opacity(flagship == .solitude ? 0 : 0.35), radius: 30)
+        .shadow(color: accent.opacity(flagship == .solitude ? 0 : flagship == .calm ? 0.35 : 0.8), radius: 16)
+        .shadow(color: highlight.opacity(flagship == .solitude ? 0 : flagship == .calm ? 0.2 : 0.35), radius: 30)
     }
 
     private var coverShape: AnyShape {
@@ -1606,6 +1631,7 @@ private struct NewerFlagshipCover: View {
         case .sakura: return AnyShape(Circle())
         case .obsidian: return AnyShape(ChippedRect(chip: 22, radius: 4))
         case .solitude: return AnyShape(FoldedRect(fold: 20))
+        case .calm: return AnyShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         default: return AnyShape(DiamondShape())
         }
     }
@@ -1618,6 +1644,7 @@ private struct NewerFlagshipCover: View {
         case .sakura: return "leaf"
         case .obsidian: return "diamond"
         case .solitude: return "moon"
+        case .calm: return "music.note"
         default: return "cloud.bolt"
         }
     }

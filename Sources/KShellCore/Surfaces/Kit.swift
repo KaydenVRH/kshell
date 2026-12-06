@@ -35,6 +35,8 @@ struct KitPalette {
     let obsidian: Bool
     /// The Solitude theme: slate, square folds and one ember.
     let solitude: Bool
+    /// Dusk, Paper and Moss: soft pills in two colours that meet.
+    let calm: Bool
     /// The theme's second colour (rose, for Arcane).
     let highlight: Color
 
@@ -59,6 +61,7 @@ struct KitPalette {
         tempest = Tempest.isTempest(theme)
         obsidian = Obsidian.isObsidian(theme)
         solitude = Solitude.isSolitude(theme)
+        calm = Calm.isCalm(theme)
         highlight = theme.highlight?.color ?? accent
     }
 }
@@ -96,6 +99,8 @@ struct KitHeader<Trailing: View>: View {
             ObsidianHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
         } else if palette.solitude {
             SolitudeHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
+        } else if palette.calm {
+            CalmHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
         } else { softBody }
     }
 
@@ -426,6 +431,8 @@ struct KeyHints: View {
             ObsidianHints(hints: hints, palette: palette)
         } else if palette.solitude {
             SolitudeHints(hints: hints, palette: palette)
+        } else if palette.calm {
+            CalmHints(hints: hints, palette: palette)
         } else {
             softBody
         }
@@ -519,6 +526,8 @@ struct KitCard: ViewModifier {
             content.modifier(ObsidianCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
         } else if palette.solitude {
             content.modifier(SolitudeCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
+        } else if palette.calm {
+            content.modifier(CalmCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
         } else { softBody(content) }
     }
 
@@ -702,6 +711,7 @@ struct IconBubble: View {
         else if palette.tempest { TempestIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
         else if palette.obsidian { ObsidianIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
         else if palette.solitude { SolitudeIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
+        else if palette.calm { CalmIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
         else { softBody }
     }
 
@@ -916,6 +926,8 @@ struct KitToggle: View {
                 ObsidianToggle(isOn: isOn, travelling: travelling, palette: palette)
             } else if palette.solitude {
                 SolitudeToggle(isOn: isOn, travelling: travelling, palette: palette)
+            } else if palette.calm {
+                CalmToggle(isOn: isOn, travelling: travelling, palette: palette)
             } else {
                 ZStack(alignment: isOn ? .trailing : .leading) {
                     Capsule()
@@ -1023,6 +1035,8 @@ struct StatusPill: View {
             ObsidianPill(text: text, lit: lit, palette: palette)
         } else if palette.solitude {
             SolitudePill(text: text, lit: lit, palette: palette)
+        } else if palette.calm {
+            CalmPill(text: text, lit: lit, palette: palette)
         } else {
             softBody
         }
@@ -1100,6 +1114,8 @@ struct KitEmpty: View {
                     ObsidianEmpty(palette: palette)
                 } else if palette.solitude {
                     SolitudeEmpty(palette: palette)
+                } else if palette.calm {
+                    CalmEmpty(palette: palette)
                 } else {
                     Circle().fill(palette.accent.opacity(0.1)).frame(width: 84, height: 84)
                     Circle().stroke(palette.accent.opacity(0.18), lineWidth: 1).frame(width: 110, height: 110)
@@ -1109,7 +1125,7 @@ struct KitEmpty: View {
                       || palette.solitude) {
                     Image(systemName: icon)
                         .font(.system(size: 30, weight: .light))
-                        .foregroundColor(palette.frost ? .white : palette.accent)
+                        .foregroundColor(palette.frost ? .white : palette.calm ? palette.foreground : palette.accent)
                 }
             }
             .offset(y: float ? -4 : 4)
@@ -1126,6 +1142,7 @@ struct KitEmpty: View {
                       : palette.tempest ? .system(size: 15, weight: .heavy).italic().width(.condensed)
                       : palette.obsidian ? .system(size: 14, weight: .light).width(.expanded)
                       : palette.solitude ? .system(size: 15, weight: .medium)
+                      : palette.calm ? .system(size: 15, weight: .semibold, design: .rounded)
                       : .custom(palette.font, size: 15))
                 .tracking(palette.hud ? 2 : (palette.eclipse || palette.frost || palette.obsidian ? 2.6 : (palette.forge ? 1.2 : 0)))
                 .foregroundColor(palette.foreground)

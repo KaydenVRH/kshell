@@ -100,6 +100,11 @@ public struct BarView: View {
                         SolitudeBarTrim()
                             .frame(height: 2)
                             .allowsHitTesting(false)
+                    } else if Calm.isCalm(viewModel.theme) {
+                        // Dusk, Paper, Moss: the accent running into the glow.
+                        CalmBarTrim()
+                            .frame(height: 1)
+                            .allowsHitTesting(false)
                     }
                 }
                 // on a plate, the trims run along its foot, not the strip's

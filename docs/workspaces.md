@@ -93,7 +93,8 @@ kshell switches without the animation — instantly, as AeroSpace would — when
 
 - it doesn't have **Screen Recording** permission (`kshell doctor` says; `kshell
   setup` asks for it, and it takes effect after kshell restarts);
-- **Reduce motion** is on in System Settings → Accessibility → Display;
+- kshell's animations are switched off (`kshell trigger animations_toggle`), or
+  **Reduce motion** is on in System Settings → Accessibility → Display;
 - the workspace is already showing on another display (switching only moves
   focus there);
 - `transition = "none"`.

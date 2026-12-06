@@ -187,6 +187,10 @@ public final class ShellController {
         eventTokens.append(bus.observe("clipboard_close") { [weak self] _ in self?.clipboardLauncher?.hide() })
         eventTokens.append(bus.observe("clipboard_clear") { _ in ClipboardHistory.shared.clear() })
         eventTokens.append(bus.observe("keep_awake_toggle") { _ in KeepAwake.shared.toggle() })
+        // Everything kshell animates, on or off: `animations_toggle`, `_on`, `_off`.
+        eventTokens.append(bus.observe("animations_toggle") { [weak self] _ in self?.setAnimations(!AnimationSwitch.shared.isOn) })
+        eventTokens.append(bus.observe("animations_on") { [weak self] _ in self?.setAnimations(true) })
+        eventTokens.append(bus.observe("animations_off") { [weak self] _ in self?.setAnimations(false) })
         eventTokens.append(bus.observe("power_menu_toggle") { [weak self] _ in self?.powerMenu?.toggle() })
         eventTokens.append(bus.observe("power_menu_open") { [weak self] _ in self?.powerMenu?.show() })
         eventTokens.append(bus.observe("power_menu_close") { [weak self] _ in self?.powerMenu?.hide() })
@@ -319,6 +323,7 @@ public final class ShellController {
         if Tempest.active { return .tempest }
         if Obsidian.active { return .obsidian }
         if Solitude.active { return .solitude }
+        if Calm.active { return .calm }
         return nil
     }
 
@@ -330,6 +335,15 @@ public final class ShellController {
     /// Whether the visualiser is on: a runtime override, or the config.
     private var visualiserEnabled: Bool {
         visualiserOverride ?? loader.config.visualiser.enabled
+    }
+
+    /// Switch everything kshell animates on or off (see `AnimationSwitch`).
+    /// The bars, frames and pointer trail are put up again to match; menus
+    /// and workspace switches read it each time they move.
+    public func setAnimations(_ on: Bool) {
+        guard on != AnimationSwitch.shared.isOn else { return }
+        AnimationSwitch.shared.set(on)
+        rebuildBars()
     }
 
     public func setVisualiserEnabled(_ enabled: Bool) {
@@ -899,14 +913,15 @@ public final class ShellController {
                     case .sakura: frame = SakuraFramePanel(screen: screen, inset: inset, radius: radius)
                     case .obsidian: frame = ObsidianFramePanel(screen: screen, inset: inset, radius: radius)
                     case .solitude: frame = SolitudeFramePanel(screen: screen, inset: inset, radius: radius)
+                    case .calm: frame = CalmFramePanel(screen: screen, inset: inset, radius: radius)
                     default: frame = TempestFramePanel(screen: screen, inset: inset, radius: radius)
                     }
                     frame.orderFrontRegardless()
                     return frame
                 }
             }
-            // Solitude leaves nothing after the pointer
-            if flagship != .solitude { cursorTrail = ParticleCursorTrail {
+            // Solitude and the calm themes leave nothing after the pointer
+            if flagship != .solitude, flagship != .calm { cursorTrail = ParticleCursorTrail {
                 switch flagship {
                 case .forge:
                     return Forge.sparks(rate: 30, velocity: 50, lifetime: 0.8, scale: 0.16).map { cell in
@@ -926,6 +941,12 @@ public final class ShellController {
                     return Tempest.crackle(rate: 26, velocity: 40, lifetime: 0.28, scale: 0.22)
                 }
             } }
+        }
+
+        // Animations off (or Reduce motion): nothing trails the pointer.
+        if Motion.reduced {
+            cursorTrail?.stop()
+            cursorTrail = nil
         }
 
         if manualHidden {

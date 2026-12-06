@@ -502,6 +502,64 @@ highlight      = "#DE6145"
 foreground     = "#CACCCC"
 dim            = "#798186"
 mid            = "#D87C4A"
+
+[[theme_launcher.themes]]
+# Dusk: the sky just after sunset. A deep plum-indigo ground, lavender for
+# anything that moves running into a warm peach, rose and mint in the
+# terminal. The wallpaper is lwp's `dusk` shader: a twilight sky over soft
+# hills, a crescent moon, the first stars, clouds drifting over minutes.
+# Panels are soft and quick (the calm look, shared with Paper and Moss): they
+# rise out of 96% in about a seventh of a second and close faster still.
+name           = "Dusk"
+kitty          = "dusk.conf"
+nvim           = "dusk"
+claude         = "dusk"
+wallpaper      = "wallpapers/dusk.png"
+shader         = "dusk"
+accent         = "#B39DF2"
+highlight      = "#F4AE8A"
+foreground     = "#E4DCF3"
+dim            = "#8A80A6"
+mid            = "#E58FB6"
+background     = "#16122ACC"
+
+[[theme_launcher.themes]]
+# Paper: a notebook, and the one light theme. Warm cream paper, near-black
+# ink, rust running into a deep ink teal. The wallpaper is lwp's `paper`
+# shader: an ink-wash range of mountains and a rust sun on cream paper, mist
+# drifting between the ranges. The calm look; kitty kept nearly opaque so
+# dark text stays easy to read.
+name           = "Paper"
+kitty          = "paper.conf"
+nvim           = "paper"
+claude         = "paper"
+wallpaper      = "wallpapers/paper.png"
+shader         = "paper"
+accent         = "#B5532E"
+highlight      = "#2F6170"
+foreground     = "#2B2723"
+dim            = "#8A8175"
+mid            = "#B8862C"
+background     = "#F4EFE4D9"
+opacity        = 0.92
+
+[[theme_launcher.themes]]
+# Moss: a greenhouse at night. A charcoal-green ground, sage running into
+# terracotta, wheat and heather in the terminal. The wallpaper is lwp's
+# `moss` shader: ridges of pines going back into mist, a terracotta glow at
+# the far end of the valley. The calm look.
+name           = "Moss"
+kitty          = "moss.conf"
+nvim           = "moss"
+claude         = "moss"
+wallpaper      = "wallpapers/moss.png"
+shader         = "moss"
+accent         = "#9DC08B"
+highlight      = "#D88A62"
+foreground     = "#DCE2D2"
+dim            = "#849082"
+mid            = "#E2C98F"
+background     = "#161B17CC"
 background     = "#101315CC"
 
 # The line drawn inside the screen edges — the bar's glass carried around the

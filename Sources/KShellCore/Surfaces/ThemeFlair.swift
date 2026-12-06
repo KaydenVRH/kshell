@@ -19,6 +19,8 @@ import SwiftUI
 enum Flagship {
     case neon, arcane, stark, eclipse, abyss
     case forge, frost, phosphor, sakura, tempest, obsidian, solitude
+    /// Dusk, Paper and Moss: one look, three palettes.
+    case calm
 
     init?(_ theme: ThemeDefinition) {
         self.init(name: theme.effects ?? theme.name)
@@ -44,6 +46,7 @@ enum Flagship {
         case "tempest": self = .tempest
         case "obsidian": self = .obsidian
         case "solitude": self = .solitude
+        case "calm", "dusk", "paper", "moss": self = .calm
         default: return nil
         }
     }
@@ -138,6 +141,8 @@ struct FlagshipName: View {
                 EmberCursor(colour: highlight, width: 7, height: 14, live: open)
                     .opacity(open ? 1 : 0)
             }
+        case .calm:
+            CalmName(name: name, accent: accent, highlight: highlight, foreground: foreground, open: open)
         }
     }
 }
@@ -325,6 +330,18 @@ struct FlagshipFlair: ViewModifier {
                     }
                 }
                 .animation(Solitude.snap, value: open)
+        case .calm:
+            content
+                .background {
+                    if open {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(LinearGradient(colors: [accent.opacity(0.14), highlight.opacity(0.06)],
+                                                 startPoint: .leading, endPoint: .trailing))
+                            .allowsHitTesting(false)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(Calm.snap, value: open)
         }
     }
 }

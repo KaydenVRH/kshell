@@ -119,6 +119,7 @@ format = "EEE h:mm a"
 | `wifi` | `interval` | Whether Wi-Fi is on (and its name, if macOS lets kshell see it). |
 | `bluetooth` | `interval` | Whether Bluetooth is on. |
 | `caffeine` | `icon_color`, `on_color` | Keep-awake: click to stop the Mac and display sleeping. |
+| `animations` | `icon_color`, `on_color` | Click to switch kshell's animations off (it reads "still") and on again. |
 | `chevron` | `icon_hex` | A separator glyph. |
 | `spacer` | | A flexible gap. |
 | `text` | `icon`, `text` | Static text. |

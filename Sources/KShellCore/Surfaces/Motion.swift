@@ -266,8 +266,11 @@ final class PanelMotion {
 }
 
 public enum Motion {
-    /// The user asked macOS to reduce motion: panels appear in place.
-    static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    /// The user asked macOS to reduce motion, or switched kshell's animations
+    /// off (`AnimationSwitch`): panels appear in place, workspaces jump.
+    static var reduced: Bool {
+        !AnimationSwitch.shared.isOn || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
 
     /// When a panel last started to open, so its rows can cascade in with it —
     /// and only then, not every time one scrolls back into view.
