@@ -269,7 +269,7 @@ public enum Motion {
     /// The user asked macOS to reduce motion, or switched kshell's animations
     /// off (`AnimationSwitch`): panels appear in place, workspaces jump.
     static var reduced: Bool {
-        !AnimationSwitch.shared.isOn || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        !AnimationSwitch.shared.current || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
     /// When a panel last started to open, so its rows can cascade in with it —

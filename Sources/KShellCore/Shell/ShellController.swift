@@ -188,7 +188,7 @@ public final class ShellController {
         eventTokens.append(bus.observe("clipboard_clear") { _ in ClipboardHistory.shared.clear() })
         eventTokens.append(bus.observe("keep_awake_toggle") { _ in KeepAwake.shared.toggle() })
         // Everything kshell animates, on or off: `animations_toggle`, `_on`, `_off`.
-        eventTokens.append(bus.observe("animations_toggle") { [weak self] _ in self?.setAnimations(!AnimationSwitch.shared.isOn) })
+        eventTokens.append(bus.observe("animations_toggle") { [weak self] _ in self?.setAnimations(!AnimationSwitch.shared.current) })
         eventTokens.append(bus.observe("animations_on") { [weak self] _ in self?.setAnimations(true) })
         eventTokens.append(bus.observe("animations_off") { [weak self] _ in self?.setAnimations(false) })
         eventTokens.append(bus.observe("power_menu_toggle") { [weak self] _ in self?.powerMenu?.toggle() })
@@ -341,7 +341,7 @@ public final class ShellController {
     /// The bars, frames and pointer trail are put up again to match; menus
     /// and workspace switches read it each time they move.
     public func setAnimations(_ on: Bool) {
-        guard on != AnimationSwitch.shared.isOn else { return }
+        guard on != AnimationSwitch.shared.current else { return }
         AnimationSwitch.shared.set(on)
         rebuildBars()
     }
