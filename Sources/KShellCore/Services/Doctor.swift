@@ -184,7 +184,7 @@ public enum AeroSpaceConfig {
         ("alt-d", "dashboard_toggle"), ("alt-f", "fleet_toggle"), ("alt-c", "claude_toggle"), ("alt-t", "theme_launcher_toggle"),
         ("alt-w", "wallpaper_launcher_toggle"), ("alt-a", "music_launcher_toggle"), ("alt-n", "notification_center_toggle"),
         ("alt-x", "power_menu_toggle"), ("alt-b", "border_toggle"), ("alt-shift-a", "animations_toggle"), ("alt-shift-b", "bluetooth_menu_toggle"),
-        ("alt-p", "widget_toggle now_playing"), ("alt-o", "browser_toggle"),
+        ("alt-p", "widget_toggle now_playing"), ("alt-o", "browser_toggle"), ("alt-m", "recall_toggle"),
         ("alt-shift-m", "music_play_pause"), ("alt-ctrl-m", "music_next"), ("alt-ctrl-shift-m", "music_previous"),
     ]
 

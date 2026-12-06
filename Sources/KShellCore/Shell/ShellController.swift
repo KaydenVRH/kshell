@@ -14,6 +14,7 @@ public final class ShellController {
     private var calendarPanel: CalendarPanel?
     private var dashboard: DashboardPanel?
     private var fleetPanel: FleetPanel?
+    private var recallPanel: RecallPanel?
     /// Panels made of web pages, from `~/.local/share/kshell/panels`.
     private var webPanels: WebPanels?
     private var wallpaperLauncher: WallpaperLauncher?
@@ -210,6 +211,9 @@ public final class ShellController {
             self?.fleetPanel?.show()
         })
         eventTokens.append(bus.observe("fleet_close") { [weak self] _ in self?.fleetPanel?.hide() })
+        eventTokens.append(bus.observe("recall_toggle") { [weak self] _ in self?.recallPanel?.toggle() })
+        eventTokens.append(bus.observe("recall_open") { [weak self] _ in self?.recallPanel?.show() })
+        eventTokens.append(bus.observe("recall_close") { [weak self] _ in self?.recallPanel?.hide() })
         eventTokens.append(bus.observe("fleet_enabled_toggle") { [weak self] _ in self?.setFleetEnabled(!FleetSwitch.shared.isOn) })
         eventTokens.append(bus.observe("fleet_enable") { [weak self] _ in self?.setFleetEnabled(true) })
         eventTokens.append(bus.observe("fleet_disable") { [weak self] _ in self?.setFleetEnabled(false) })
@@ -640,6 +644,8 @@ public final class ShellController {
         dashboard = DashboardPanel(viewModel: viewModel, margin: panelMargin, config: loader.config.dashboard)
         fleetPanel?.hide()
         fleetPanel = FleetPanel(viewModel: viewModel)
+        recallPanel?.hide()
+        recallPanel = RecallPanel(viewModel: viewModel)
         webPanels?.hideAll()
         webPanels = WebPanels(viewModel: viewModel)
     }

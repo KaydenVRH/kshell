@@ -19,6 +19,7 @@ enum WidgetFactory {
         case "bluetooth":  return [BluetoothRuntime(spec: spec, theme: theme)]
         case "caffeine", "keep_awake": return [CaffeineRuntime(spec: spec, theme: theme)]
         case "fleet":      return [FleetSwitchRuntime(spec: spec, theme: theme)]
+        case "recall":     return [RecallRuntime(spec: spec, theme: theme)]
         case "animations", "motion": return [AnimationSwitchRuntime(spec: spec, theme: theme)]
         case "workspaces": return WorkspacesWidget.make(spec: spec, theme: theme)
         case "js":
