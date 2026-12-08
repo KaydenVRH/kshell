@@ -298,6 +298,11 @@ final class CalmFocusChrome: FocusChrome {
     /// Where the corner sits along the mark's path, 0…1: it draws out from here.
     private var cornerAt: CGFloat = 0.3
     private let light: Bool
+    /// A soft light gliding once round the outline every drift, just after
+    /// the bar's: a wide faint wash with a brighter core.
+    private let wash = CAShapeLayer()
+    private let runner = CAShapeLayer()
+    private var recurring: [Recurring] = []
 
     init(config: WindowBorderConfig, theme: Theme) {
         let accent = theme.accent?.nsColor ?? Calm.accent
@@ -352,6 +357,19 @@ final class CalmFocusChrome: FocusChrome {
         markMask.lineJoin = .round
         mark.mask = markMask
         layer?.addSublayer(mark)
+
+        for (shape, colour) in [(wash, accent), (runner, glowColour)] {
+            shape.fillColor = nil
+            shape.strokeColor = colour.cgColor
+            shape.lineCap = .round
+            shape.lineJoin = .round
+            shape.strokeStart = 0
+            shape.strokeEnd = 0
+            shape.opacity = 0
+            layer?.addSublayer(shape)
+        }
+        let period = Calm.driftPeriod
+        recurring = [Recurring(every: period, after: Recurring.untilNext(period) + 0.9) { [weak self] in self?.glide() }]
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -391,6 +409,44 @@ final class CalmFocusChrome: FocusChrome {
         markMask.frame = CGRect(origin: .zero, size: box.size)
         markMask.path = stroke.copy(using: [CGAffineTransform(translationX: -box.minX, y: -box.minY)])
         markMask.lineWidth = width + 0.75
+
+        // starting from the top leading corner, where the mark is, clockwise
+        let fromCorner = CGMutablePath()
+        fromCorner.move(to: CGPoint(x: ring.minX + r, y: ring.maxY))
+        fromCorner.addArc(tangent1End: CGPoint(x: ring.maxX, y: ring.maxY), tangent2End: CGPoint(x: ring.maxX, y: ring.minY), radius: r)
+        fromCorner.addArc(tangent1End: CGPoint(x: ring.maxX, y: ring.minY), tangent2End: CGPoint(x: ring.minX, y: ring.minY), radius: r)
+        fromCorner.addArc(tangent1End: CGPoint(x: ring.minX, y: ring.minY), tangent2End: CGPoint(x: ring.minX, y: ring.maxY), radius: r)
+        fromCorner.addArc(tangent1End: CGPoint(x: ring.minX, y: ring.maxY), tangent2End: CGPoint(x: ring.maxX, y: ring.maxY), radius: r)
+        fromCorner.closeSubpath()
+        for shape in [wash, runner] {
+            shape.frame = bounds
+            shape.path = fromCorner
+        }
+        wash.lineWidth = width + 3
+        runner.lineWidth = width + 0.5
+    }
+
+    /// The light gliding once round, slowly, fading in and out.
+    private func glide() {
+        guard !Motion.reduced, bounds.width > 60 else { return }
+        let duration = 4.2
+        let ease = CAMediaTimingFunction(controlPoints: 0.45, 0, 0.35, 1)
+        for (shape, length, peak) in [(wash, CGFloat(0.14), Float(light ? 0.18 : 0.22)),
+                                      (runner, CGFloat(0.07), Float(light ? 0.7 : 0.85))] {
+            let start = CAKeyframeAnimation(keyPath: "strokeStart")
+            start.values = [0, 1 - length]
+            let end = CAKeyframeAnimation(keyPath: "strokeEnd")
+            end.values = [length, 1]
+            let show = CAKeyframeAnimation(keyPath: "opacity")
+            show.values = [0, peak, peak, 0]
+            show.keyTimes = [0, 0.15, 0.75, 1]
+            let group = CAAnimationGroup()
+            group.animations = [start, end, show]
+            group.duration = duration
+            group.timingFunction = ease
+            group.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+            shape.add(group, forKey: "glide")
+        }
     }
 
     override func arrived() {

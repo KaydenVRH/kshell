@@ -10,8 +10,12 @@ import SwiftUI
 /// bar's foot, round the menus' rims, in the armed row's pill. Panels are
 /// plain soft rectangles. They open in about a seventh of a second, rising a
 /// few points and growing out of 96% with the smallest overshoot, and close
-/// faster still. Nothing trails the pointer and nothing glows for long; the
-/// wallpapers move slowly enough to read as pictures.
+/// faster still. Nothing glows for long; the wallpapers move slowly enough to
+/// read as pictures. On the dark ones (Dusk, Moss) a few fireflies drift up
+/// after the pointer, the menus open under an evening glaze with the first
+/// stars coming out in their top corner, and once every `driftPeriod` a soft
+/// light glides along the bar's foot and round the focused window, the two in
+/// step so the displays rest in between.
 ///
 /// A theme wears it by its name (`Dusk`, `Paper`, `Moss`) or with
 /// `effects = "calm"`, so any palette of your own can have it too. Paper is
@@ -35,6 +39,28 @@ public enum Calm {
 
     /// The kit's motion: quick, with the smallest bounce.
     static let snap = Animation.spring(response: 0.2, dampingFraction: 0.8)
+
+    /// How often a light glides along the bar and round the focused window.
+    static let driftPeriod: TimeInterval = 26
+
+    /// Fireflies after the pointer: soft specks of the glow and the accent
+    /// drifting up and fading, slowly, a few at a time.
+    static func fireflies(rate: Float, velocity: CGFloat, lifetime: Float, scale: CGFloat) -> [CAEmitterCell] {
+        let gold = NSColor(red: 0.92, green: 0.79, blue: 0.50, alpha: 1)
+        return [(glow, Float(0.5)), (gold, Float(0.3)), (accent, Float(0.2))].map { colour, share in
+            let cell = Arcane.cell(Arcane.mote, colour: colour, birthRate: rate * share, lifetime: lifetime,
+                                   velocity: velocity, scale: scale)
+            cell.emissionRange = .pi * 2
+            cell.yAcceleration = velocity * 0.5
+            cell.xAcceleration = 0
+            cell.spin = 0
+            cell.spinRange = 0
+            cell.scaleSpeed = 0
+            cell.alphaRange = 0.4
+            cell.alphaSpeed = -0.9 / lifetime
+            return cell
+        }
+    }
 
     static let names: Set<String> = ["dusk", "paper", "moss"]
 
@@ -94,14 +120,49 @@ final class CalmChromeView: NSView, ThemeChrome {
     private let lip = Calm.GradientLine(width: 2, colours: [
         Calm.accent.withAlphaComponent(0), Calm.accent, Calm.glow, Calm.glow.withAlphaComponent(0),
     ])
+    /// The evening over the top of the panel: the accent, warming toward the
+    /// glow at the trailing side, gone a third of the way down.
+    private let glaze = CAGradientLayer()
+    private let glazeMask = CAShapeLayer()
+    /// The first stars, in the top trailing corner (dark themes only).
+    private var stars: [CALayer] = []
+    /// Where they sit from the top trailing corner, and how big and bright.
+    private static let starField: [(dx: CGFloat, dy: CGFloat, size: CGFloat, alpha: Float)] = [
+        (-26, -6, 2.2, 0.85), (-47, -11, 1.4, 0.55), (-70, -5, 1.6, 0.6), (-38, -16, 1.1, 0.4), (-92, -10, 1.2, 0.45),
+    ]
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
         layer?.masksToBounds = false
+        glaze.type = .radial
+        glaze.colors = [Calm.glow.withAlphaComponent(Calm.light ? 0.08 : 0.09).cgColor,
+                        Calm.accent.withAlphaComponent(Calm.light ? 0.05 : 0.07).cgColor,
+                        Calm.accent.withAlphaComponent(0).cgColor]
+        glaze.locations = [0, 0.4, 1]
+        glaze.startPoint = CGPoint(x: 0.85, y: 1)
+        glaze.endPoint = CGPoint(x: 0, y: 0.25)
+        glazeMask.fillColor = NSColor.black.cgColor
+        glaze.mask = glazeMask
+        layer?.addSublayer(glaze)
         layer?.addSublayer(rim.layer)
         lip.layer.locations = [0, 0.3, 0.7, 1]
         layer?.addSublayer(lip.layer)
+        if !Calm.light {
+            stars = Self.starField.enumerated().map { index, star in
+                let dot = CALayer()
+                dot.bounds = CGRect(x: 0, y: 0, width: star.size, height: star.size)
+                dot.cornerRadius = star.size / 2
+                dot.backgroundColor = (index == 0 ? Calm.glow : index % 2 == 0 ? Calm.ink : Calm.accent).cgColor
+                dot.shadowColor = dot.backgroundColor
+                dot.shadowRadius = star.size * 1.2
+                dot.shadowOpacity = 0.9
+                dot.shadowOffset = .zero
+                dot.opacity = star.alpha
+                layer?.addSublayer(dot)
+                return dot
+            }
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -116,6 +177,13 @@ final class CalmChromeView: NSView, ThemeChrome {
         let inner = bounds.insetBy(dx: 0.5, dy: 0.5)
         let edge = style.map { PanelGeometry.path(in: inner, style: $0) } ?? CGPath(rect: inner, transform: nil)
         rim.fit(bounds, path: edge)
+        glaze.frame = bounds
+        glazeMask.frame = bounds
+        glazeMask.path = edge
+        for (dot, star) in zip(stars, Self.starField) {
+            dot.position = CGPoint(x: bounds.maxX + star.dx, y: bounds.maxY + star.dy)
+            dot.isHidden = size.width < 200 || size.height < 80
+        }
         // the lip: the middle half of the top edge, just inside it
         let span = min(160, size.width * 0.5)
         let lipPath = CGMutablePath()
@@ -136,6 +204,20 @@ final class CalmChromeView: NSView, ThemeChrome {
         grow.fillMode = .backwards
         grow.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
         lip.layer.add(grow, forKey: "grow")
+
+        // the stars come out one by one as the panel settles, the brightest
+        // first, each with a single soft twinkle
+        let now = CACurrentMediaTime()
+        for (index, (dot, star)) in zip(stars, Self.starField).enumerated() {
+            let out = CAKeyframeAnimation(keyPath: "opacity")
+            out.values = [0, star.alpha * 1.25, star.alpha]
+            out.keyTimes = [0, 0.45, 1]
+            out.duration = 0.5
+            out.beginTime = now + 0.08 + Double(index) * 0.07
+            out.fillMode = .backwards
+            out.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            dot.add(out, forKey: "out")
+        }
     }
 }
 
@@ -193,6 +275,11 @@ struct CalmBarTrim: NSViewRepresentable {
 
 final class CalmBarTrimView: NSView {
     private let line = CAGradientLayer()
+    /// A soft light gliding along the foot once a drift: the accent warming
+    /// into the glow, a brighter point at its head.
+    private let glint = CAGradientLayer()
+    private let head = CALayer()
+    private var recurring: [Recurring] = []
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -203,6 +290,56 @@ final class CalmBarTrimView: NSView {
         line.startPoint = CGPoint(x: 0, y: 0.5)
         line.endPoint = CGPoint(x: 1, y: 0.5)
         layer?.addSublayer(line)
+
+        glint.colors = [Calm.accent.withAlphaComponent(0).cgColor, Calm.accent.withAlphaComponent(0.7).cgColor,
+                        Calm.glow.cgColor]
+        glint.locations = [0, 0.6, 1]
+        glint.startPoint = CGPoint(x: 0, y: 0.5)
+        glint.endPoint = CGPoint(x: 1, y: 0.5)
+        glint.opacity = 0
+        layer?.addSublayer(glint)
+        head.bounds = CGRect(x: 0, y: 0, width: 3, height: 3)
+        head.cornerRadius = 1.5
+        head.backgroundColor = Calm.glow.cgColor
+        head.shadowColor = Calm.glow.cgColor
+        head.shadowRadius = 4
+        head.shadowOpacity = 1
+        head.shadowOffset = .zero
+        head.opacity = 0
+        layer?.addSublayer(head)
+
+        // a beat before the focused window's, in step on every display
+        let period = Calm.driftPeriod
+        recurring = [Recurring(every: period, after: Recurring.untilNext(period)) { [weak self] in self?.glide() }]
+    }
+
+    private func glide() {
+        guard !Motion.reduced, bounds.width > 80 else { return }
+        let length = min(200, bounds.width * 0.16)
+        let duration = 3.2
+        let ease = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.3, 1)
+        let move = CABasicAnimation(keyPath: "position.x")
+        move.fromValue = -length / 2
+        move.toValue = bounds.width + length / 2
+        move.duration = duration
+        move.timingFunction = ease
+        let show = CAKeyframeAnimation(keyPath: "opacity")
+        show.values = [0, 1, 1, 0]
+        show.keyTimes = [0, 0.12, 0.8, 1]
+        show.duration = duration
+        show.timingFunction = ease
+        let group = CAAnimationGroup()
+        group.animations = [move, show]
+        group.duration = duration
+        group.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        glint.add(group, forKey: "glide")
+
+        let headMove = move.copy() as! CABasicAnimation
+        headMove.fromValue = 0
+        headMove.toValue = bounds.width + length
+        let headGroup = group.copy() as! CAAnimationGroup
+        headGroup.animations = [headMove, show]
+        head.add(headGroup, forKey: "glide")
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -214,6 +351,10 @@ final class CalmBarTrimView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         line.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 1)
+        let length = min(200, bounds.width * 0.16)
+        glint.bounds = CGRect(x: 0, y: 0, width: length, height: 1.5)
+        glint.position = CGPoint(x: -length / 2, y: 0.75)
+        head.position = CGPoint(x: 0, y: 0.75)
         CATransaction.commit()
     }
 }

@@ -926,9 +926,12 @@ public final class ShellController {
                     return frame
                 }
             }
-            // Solitude and the calm themes leave nothing after the pointer
-            if flagship != .solitude, flagship != .calm { cursorTrail = ParticleCursorTrail {
+            // Solitude and Paper leave nothing after the pointer; Dusk and
+            // Moss a few fireflies.
+            if flagship != .solitude, !(flagship == .calm && Calm.light) { cursorTrail = ParticleCursorTrail {
                 switch flagship {
+                case .calm:
+                    return Calm.fireflies(rate: 7, velocity: 7, lifetime: 1.9, scale: 0.15)
                 case .forge:
                     return Forge.sparks(rate: 30, velocity: 50, lifetime: 0.8, scale: 0.16).map { cell in
                         cell.emissionRange = .pi * 2
