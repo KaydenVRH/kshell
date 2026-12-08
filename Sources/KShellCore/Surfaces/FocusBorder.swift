@@ -232,6 +232,7 @@ enum FocusChromes {
         if Obsidian.isObsidian(theme) { return ObsidianFocusChrome(config: config) }
         if Solitude.isSolitude(theme) { return SolitudeFocusChrome(config: config) }
         if Neon.isNeon(theme) { return NeonFocusChrome(config: config) }
+        if Calm.isCalm(theme) { return CalmFocusChrome(config: config, theme: theme) }
         return PlainFocusChrome(config: config, theme: theme)
     }
 }
@@ -274,6 +275,144 @@ final class PlainFocusChrome: FocusChrome {
         lineMask.frame = bounds
         lineMask.path = path
         lineMask.lineWidth = width
+    }
+}
+
+// MARK: - Calm (Dusk, Paper, Moss)
+
+/// The calm themes: a soft hairline round the window, its two colours meeting
+/// along it — the accent at the top leading corner warming into the highlight
+/// and fading toward the foot, the way the menus' rims do — with a low glow
+/// that stays out of the way. On the top leading corner, the frame's mark: a
+/// brighter stroke down the side and along the top. Focus landing on a window
+/// draws the mark out from the corner and lifts the glow for a moment;
+/// otherwise nothing moves.
+final class CalmFocusChrome: FocusChrome {
+    private let edge = CAShapeLayer()
+    private let halo = CAShapeLayer()
+    private let flare = CAShapeLayer()
+    private let line = CAGradientLayer()
+    private let lineMask = CAShapeLayer()
+    private let mark = CAGradientLayer()
+    private let markMask = CAShapeLayer()
+    /// Where the corner sits along the mark's path, 0…1: it draws out from here.
+    private var cornerAt: CGFloat = 0.3
+    private let light: Bool
+
+    init(config: WindowBorderConfig, theme: Theme) {
+        let accent = theme.accent?.nsColor ?? Calm.accent
+        let glowColour = theme.highlight?.nsColor ?? Calm.glow
+        let ground = (theme.background?.nsColor ?? Calm.ground).usingColorSpace(.sRGB) ?? Calm.ground
+        light = 0.2126 * ground.redComponent + 0.7152 * ground.greenComponent + 0.0722 * ground.blueComponent > 0.55
+        super.init(config: config)
+
+        // the whole outline, faint, so the foot still reads where the colour fades
+        edge.fillColor = nil
+        edge.strokeColor = accent.withAlphaComponent(light ? 0.3 : 0.18).cgColor
+        layer?.addSublayer(edge)
+
+        // a low, baked glow: present, never loud
+        halo.fillColor = nil
+        halo.strokeColor = nil
+        halo.shadowColor = accent.cgColor
+        halo.shadowRadius = 3 + 3 * CGFloat(min(glow, 2))
+        halo.shadowOpacity = (light ? 0.2 : 0.32) * min(1.5, glow)
+        halo.shadowOffset = .zero
+        layer?.addSublayer(halo)
+
+        // the lift as focus lands: a wider glow in the highlight, faded out
+        flare.fillColor = nil
+        flare.strokeColor = nil
+        flare.shadowColor = glowColour.cgColor
+        flare.shadowRadius = halo.shadowRadius * 2
+        flare.shadowOpacity = (light ? 0.45 : 0.7) * min(1, glow)
+        flare.shadowOffset = .zero
+        flare.opacity = 0
+        layer?.addSublayer(flare)
+
+        line.colors = [accent.withAlphaComponent(0.85).cgColor, glowColour.withAlphaComponent(0.6).cgColor,
+                       accent.withAlphaComponent(light ? 0.3 : 0.2).cgColor]
+        line.locations = [0, 0.4, 1]
+        line.startPoint = CGPoint(x: 0, y: 1)
+        line.endPoint = CGPoint(x: 0.85, y: 0)
+        lineMask.fillColor = nil
+        lineMask.strokeColor = NSColor.black.cgColor
+        lineMask.lineCap = .round
+        line.mask = lineMask
+        layer?.addSublayer(line)
+
+        mark.colors = [accent.withAlphaComponent(0).cgColor, accent.cgColor, glowColour.cgColor,
+                       glowColour.withAlphaComponent(0).cgColor]
+        mark.locations = [0, 0.3, 0.6, 1]
+        mark.startPoint = CGPoint(x: 0, y: 0)
+        mark.endPoint = CGPoint(x: 1, y: 0.75)
+        markMask.fillColor = nil
+        markMask.strokeColor = NSColor.black.cgColor
+        markMask.lineCap = .round
+        markMask.lineJoin = .round
+        mark.mask = markMask
+        layer?.addSublayer(mark)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func fit(ring: CGRect, radius: CGFloat) {
+        let path = Self.outline(ring, radius)
+        let hairline = max(1, width * 0.75)
+        edge.frame = bounds
+        edge.path = path
+        edge.lineWidth = hairline
+        halo.frame = bounds
+        halo.bakeGlow(shape: path, width: width)
+        flare.frame = bounds
+        flare.bakeGlow(shape: path, width: width)
+        line.frame = bounds
+        lineMask.frame = bounds
+        lineMask.path = path
+        lineMask.lineWidth = width
+
+        // the mark: down the side and along the top, round the corner's curve
+        let r = min(radius, min(ring.width, ring.height) / 2)
+        let arm = max(0, min(80, ring.height / 4 - r, ring.width / 6))
+        let corner = CGPoint(x: ring.minX, y: ring.maxY)
+        let stroke = CGMutablePath()
+        stroke.move(to: CGPoint(x: corner.x, y: corner.y - r - arm))
+        stroke.addLine(to: CGPoint(x: corner.x, y: corner.y - r))
+        if r > 0 {
+            stroke.addArc(tangent1End: corner, tangent2End: CGPoint(x: corner.x + r, y: corner.y), radius: r)
+        }
+        stroke.addLine(to: CGPoint(x: corner.x + r + arm * 2, y: corner.y))
+        let total = arm * 3 + .pi * r / 2
+        cornerAt = total > 0 ? (arm + .pi * r / 4) / total : 0.3
+        let pad = width + 2
+        let box = CGRect(x: corner.x - pad, y: corner.y - r - arm - pad, width: r + arm * 2 + pad * 2,
+                         height: r + arm + pad * 2)
+        mark.frame = box
+        markMask.frame = CGRect(origin: .zero, size: box.size)
+        markMask.path = stroke.copy(using: [CGAffineTransform(translationX: -box.minX, y: -box.minY)])
+        markMask.lineWidth = width + 0.75
+    }
+
+    override func arrived() {
+        guard !Motion.reduced else { return }
+        let ease = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+        let start = CABasicAnimation(keyPath: "strokeStart")
+        start.fromValue = cornerAt
+        start.toValue = 0
+        let end = CABasicAnimation(keyPath: "strokeEnd")
+        end.fromValue = cornerAt
+        end.toValue = 1
+        let draw = CAAnimationGroup()
+        draw.animations = [start, end]
+        draw.duration = 0.24
+        draw.timingFunction = ease
+        markMask.add(draw, forKey: "draw")
+
+        let lift = CAKeyframeAnimation(keyPath: "opacity")
+        lift.values = [0, 1, 0]
+        lift.keyTimes = [0, 0.2, 1]
+        lift.duration = 0.45
+        flare.add(lift, forKey: "lift")
     }
 }
 
