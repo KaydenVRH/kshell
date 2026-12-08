@@ -154,15 +154,9 @@ final class ShellGlassView: NSVisualEffectView {
 
 /// A pane's shine over a surface's outline: one bitmap, redrawn when the size
 /// settles, plus a glint that sweeps across on demand.
-///
-/// The bitmap is never stretched: while a panel grows or shrinks it is hidden
-/// (a rim drawn for one size, stretched to another, shows as stray arcs of
-/// light), and once the size holds still it is redrawn and fades in.
 final class GlassShine {
-    /// Holds the shine; add it over the surface's content.
+    /// Holds the bitmap; add it over (or under) the surface's content.
     let layer = CALayer()
-    /// The bitmap.
-    private let pane = CALayer()
     private let glintClip = CALayer()
     private let glintMask = CAShapeLayer()
     private let glint = CAGradientLayer()
@@ -176,21 +170,15 @@ final class GlassShine {
     private var compact: Bool { size.height < 60 }
 
     init() {
-        let still: [String: CAAction] = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull(),
-                                         "opacity": NSNull(), "hidden": NSNull()]
-        layer.actions = still
-        pane.actions = still
-        pane.opacity = 0
-        layer.addSublayer(pane)
-        glintClip.actions = still
-        glint.actions = still
+        layer.contentsGravity = .resize
+        layer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
         glintClip.mask = glintMask
         glintClip.isHidden = true
         glintClip.addSublayer(glint)
         layer.addSublayer(glintClip)
         let white = Glass.specular
-        glint.colors = [white.withAlphaComponent(0).cgColor, white.withAlphaComponent(0.1).cgColor,
-                        white.withAlphaComponent(0.22).cgColor, white.withAlphaComponent(0.1).cgColor,
+        glint.colors = [white.withAlphaComponent(0).cgColor, white.withAlphaComponent(0.16).cgColor,
+                        white.withAlphaComponent(0.32).cgColor, white.withAlphaComponent(0.16).cgColor,
                         white.withAlphaComponent(0).cgColor]
         glint.locations = [0, 0.38, 0.5, 0.62, 1]
         glint.startPoint = CGPoint(x: 0, y: 0.5)
@@ -205,24 +193,21 @@ final class GlassShine {
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         layer.frame = bounds
-        pane.frame = CGRect(origin: .zero, size: bounds.size)
         glintClip.frame = CGRect(origin: .zero, size: bounds.size)
-        glintMask.frame = glintClip.bounds
         glintMask.path = outline
         path = outline
         size = bounds.size
         self.scale = scale
+        guard size.width > 2, size.height > 2 else { return }
+        if layer.contents == nil {
+            redraw()
+            return
+        }
+        guard size != drawnSize else {
+            pending?.cancel()
+            return
+        }
         pending?.cancel()
-        guard size.width > 2, size.height > 2 else {
-            pane.opacity = 0
-            return
-        }
-        if size == drawnSize, pane.contents != nil {
-            pane.opacity = 1
-            return
-        }
-        // moving: out of sight until it settles
-        pane.opacity = 0
         let work = DispatchWorkItem { [weak self] in self?.redraw() }
         pending = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.07, execute: work)
@@ -233,18 +218,10 @@ final class GlassShine {
               let image = Self.draw(size: size, outline: path, scale: scale, compact: compact) else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        pane.contents = image
-        pane.contentsScale = scale
-        pane.opacity = 1
+        layer.contents = image
+        layer.contentsScale = scale
         CATransaction.commit()
         drawnSize = size
-        guard !Motion.reduced else { return }
-        let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fromValue = 0
-        fade.toValue = 1
-        fade.duration = 0.2
-        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        pane.add(fade, forKey: "in")
     }
 
     /// A band of light sweeping across the pane, leading corner to trailing.
@@ -253,16 +230,12 @@ final class GlassShine {
         let width = max(90, min(size.width * 0.45, 240))
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        glint.removeAnimation(forKey: "sweep")
         glint.bounds = CGRect(x: 0, y: 0, width: width, height: hypot(size.width, size.height) * 1.2)
+        glint.position = CGPoint(x: -width, y: size.height / 2)
         // leaning, like light off a pane
         glint.setAffineTransform(CGAffineTransform(rotationAngle: -.pi / 7))
         glint.opacity = strength
         glintClip.isHidden = false
-        CATransaction.commit()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        glint.position = CGPoint(x: size.width + width, y: size.height / 2)
         CATransaction.commit()
 
         CATransaction.begin()
@@ -281,6 +254,7 @@ final class GlassShine {
         move.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0.1, 0.25, 1)
         move.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         glint.add(move, forKey: "sweep")
+        glint.position = CGPoint(x: size.width + width, y: size.height / 2)
         CATransaction.commit()
     }
 
