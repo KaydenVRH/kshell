@@ -6,7 +6,7 @@ struct VisualEffectBackground: NSViewRepresentable {
     var material: NSVisualEffectView.Material = .hudWindow
 
     func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
+        let view = ShellGlassView(frame: .zero)
         view.material = material
         view.blendingMode = .behindWindow
         view.state = .active
@@ -15,6 +15,7 @@ struct VisualEffectBackground: NSViewRepresentable {
 
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
         nsView.material = material
+        (nsView as? ShellGlassView)?.retune()
     }
 }
 

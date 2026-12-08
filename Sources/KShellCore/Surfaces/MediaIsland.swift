@@ -177,7 +177,7 @@ public final class MediaIslandPanel: NSPanel {
         // Without the frame there is no shared surface to borrow, so the island
         // draws its own material exactly as the launchers do.
         if style == nil, viewModel.appearance.blur {
-            let effect = NSVisualEffectView()
+            let effect = ShellGlassView(frame: .zero)
             effect.material = .hudWindow
             effect.blendingMode = .behindWindow
             effect.state = .active
