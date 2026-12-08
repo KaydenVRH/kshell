@@ -201,7 +201,8 @@ final class CalmChromeView: NSView, ThemeChrome {
     func powerOn() {
         lip.layer.removeAllAnimations()
         guard !Motion.reduced else { return }
-        shine?.sweep(delay: 0.08)
+        // once the panel has settled and its shine is in
+        shine?.sweep(delay: 0.22, duration: 0.7)
         let grow = CABasicAnimation(keyPath: "transform.scale.x")
         grow.fromValue = 0.05
         grow.toValue = 1
