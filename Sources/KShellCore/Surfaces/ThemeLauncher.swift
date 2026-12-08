@@ -340,7 +340,6 @@ public enum ThemeApplier {
         block.append(contentsOf: theme.palette.map { "\($0.key) = \"\($0.value)\"" })
         // a variant's name isn't its flagship's, so it says which it wears
         if let effects = theme.effects, !effects.isEmpty { block.append("effects = \"\(effects)\"") }
-        if let glass = theme.glass, !glass.isEmpty { block.append("glass = \"\(glass)\"") }
         block.append("")
 
         lines.replaceSubrange(start..<end, with: block)

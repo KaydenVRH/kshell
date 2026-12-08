@@ -38,7 +38,6 @@ public final class BarViewModel: ObservableObject {
         Obsidian.update(for: config.theme)
         Solitude.update(for: config.theme)
         Calm.update(for: config.theme)
-        Glass.update(for: config.theme)
         left = []
         center = []
         right = []
@@ -64,7 +63,6 @@ public final class BarViewModel: ObservableObject {
         if Obsidian.update(for: config.theme) { ObsidianFuse.play() }
         if Solitude.update(for: config.theme) { SolitudeSweep.play() }
         if Calm.update(for: config.theme) { CalmWash.play() }
-        Glass.update(for: config.theme)
         build(from: config)
     }
 

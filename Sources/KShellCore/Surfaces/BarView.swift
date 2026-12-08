@@ -31,13 +31,6 @@ public struct BarView: View {
                     viewModel.appearance.background.color
                 }
                 .overlay {
-                    // Clear glass: the pane's shine over the plate.
-                    if Glass.clear {
-                        GlassBarShine(style: plate, edge: edge)
-                            .allowsHitTesting(false)
-                    }
-                }
-                .overlay {
                     // Cut as a panel: the theme's menu chrome on the plate.
                     if let plate, BarChrome.dresses(viewModel.theme) {
                         BarChrome(style: plate, edge: edge, theme: viewModel.theme)

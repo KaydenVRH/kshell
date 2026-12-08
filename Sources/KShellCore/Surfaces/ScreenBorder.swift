@@ -26,7 +26,7 @@ public final class ScreenBorderPanel: NSPanel {
     private let tintMask = CAShapeLayer()
     /// Clips the sheet's glass to below the bar, so it can wait behind it.
     private let sheetClip = NSView()
-    private let sheetGlass = ShellGlassView(frame: .zero)
+    private let sheetGlass = NSVisualEffectView()
     private let sheetMask = CAShapeLayer()
 
     private let config: BorderConfig
@@ -84,7 +84,7 @@ public final class ScreenBorderPanel: NSPanel {
             surfaceMask.fillColor = NSColor.black.cgColor
             glass.layer?.mask = surfaceMask
 
-            let effect = ShellGlassView(frame: glass.bounds)
+            let effect = NSVisualEffectView(frame: glass.bounds)
             effect.material = .hudWindow
             effect.blendingMode = .behindWindow
             effect.state = .active
@@ -297,7 +297,7 @@ public final class ScreenBorderPanel: NSPanel {
 /// as a view that can be slid frame by frame, outline and fillets included.
 public final class SurfaceGlass {
     private let clip = NSView()
-    private let glass = ShellGlassView(frame: .zero)
+    private let glass = NSVisualEffectView()
     private let tint = CALayer()
     private let mask = CAShapeLayer()
     private let screenFrame: NSRect

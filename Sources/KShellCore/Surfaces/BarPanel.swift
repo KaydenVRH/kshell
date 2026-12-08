@@ -229,7 +229,7 @@ public final class BarPanel: NSPanel {
         // entirely: two nearby material views never render the same, which is
         // exactly the seam this avoids.
         if appearance.blur && !usesSharedSurface {
-            let effect = ShellGlassView(frame: NSRect(origin: .zero, size: containerSize))
+            let effect = NSVisualEffectView(frame: NSRect(origin: .zero, size: containerSize))
             effect.autoresizingMask = []
             effect.material = .hudWindow
             effect.blendingMode = .behindWindow

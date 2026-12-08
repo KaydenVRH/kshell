@@ -126,8 +126,6 @@ final class CalmChromeView: NSView, ThemeChrome {
     private let glazeMask = CAShapeLayer()
     /// The first stars, in the top trailing corner (dark themes only).
     private var stars: [CALayer] = []
-    /// A pane's shine, when the theme's surfaces are clear glass.
-    private let shine: GlassShine? = Glass.clear ? GlassShine() : nil
     /// Where they sit from the top trailing corner, and how big and bright.
     private static let starField: [(dx: CGFloat, dy: CGFloat, size: CGFloat, alpha: Float)] = [
         (-26, -6, 2.2, 0.85), (-47, -11, 1.4, 0.55), (-70, -5, 1.6, 0.6), (-38, -16, 1.1, 0.4), (-92, -10, 1.2, 0.45),
@@ -146,7 +144,6 @@ final class CalmChromeView: NSView, ThemeChrome {
         glaze.endPoint = CGPoint(x: 0, y: 0.25)
         glazeMask.fillColor = NSColor.black.cgColor
         glaze.mask = glazeMask
-        if let shine { layer?.addSublayer(shine.layer) }
         layer?.addSublayer(glaze)
         layer?.addSublayer(rim.layer)
         lip.layer.locations = [0, 0.3, 0.7, 1]
@@ -180,8 +177,6 @@ final class CalmChromeView: NSView, ThemeChrome {
         let inner = bounds.insetBy(dx: 0.5, dy: 0.5)
         let edge = style.map { PanelGeometry.path(in: inner, style: $0) } ?? CGPath(rect: inner, transform: nil)
         rim.fit(bounds, path: edge)
-        shine?.fit(bounds, outline: style.map { PanelGeometry.path(in: bounds, style: $0) } ?? CGPath(rect: bounds, transform: nil),
-                   scale: window?.backingScaleFactor ?? 2)
         glaze.frame = bounds
         glazeMask.frame = bounds
         glazeMask.path = edge
@@ -201,7 +196,6 @@ final class CalmChromeView: NSView, ThemeChrome {
     func powerOn() {
         lip.layer.removeAllAnimations()
         guard !Motion.reduced else { return }
-        shine?.sweep(delay: 0.08)
         let grow = CABasicAnimation(keyPath: "transform.scale.x")
         grow.fromValue = 0.05
         grow.toValue = 1

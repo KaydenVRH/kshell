@@ -55,10 +55,6 @@ public struct Theme {
     /// Special effects the theme switches on: `hud` is the Stark HUD (which the
     /// theme named Stark gets anyway).
     public var effects: String? = nil
-    /// What the shell's surfaces are made of: `material` (the system's frosted
-    /// HUD material, the default) or `clear` (bright, saturated glass with a
-    /// specular rim and sheen — see `Glass`).
-    public var glass: String? = nil
 
     public init() {}
 }
@@ -91,8 +87,6 @@ public struct ThemeDefinition {
     /// The flagship effects this theme wears (`[theme] effects`). A variant
     /// wears its family's unless it says otherwise.
     public var effects: String?
-    /// `[theme] glass`: `clear` for bright glass instead of the material.
-    public var glass: String?
     /// The theme this one is a colour variant of. Variants aren't cards of
     /// their own in the picker: they're picked from their family's card.
     public var variantOf: String?
@@ -116,7 +110,6 @@ public struct ThemeDefinition {
         opacity: Double? = nil,
         blur: Double? = nil,
         effects: String? = nil,
-        glass: String? = nil,
         variantOf: String? = nil,
         variant: String? = nil
     ) {
@@ -136,7 +129,6 @@ public struct ThemeDefinition {
         self.opacity = opacity
         self.blur = blur
         self.effects = effects
-        self.glass = glass
         self.variantOf = variantOf
         self.variant = variant
     }
@@ -475,7 +467,6 @@ public struct ShellConfig {
             if let v = RGBA.parse(t.string("dim")) { theme.dim = v }
             if let v = RGBA.parse(t.string("mid")) { theme.mid = v }
             if let v = t.string("effects") { theme.effects = v.lowercased() }
-            if let v = t.string("glass") { theme.glass = v.lowercased() }
             if let v = RGBA.parse(t.string("background")) { theme.background = v }
         }
 
@@ -520,7 +511,6 @@ public struct ShellConfig {
                         opacity: table.number("opacity"),
                         blur: table.number("blur"),
                         effects: table.string("effects")?.lowercased(),
-                        glass: table.string("glass")?.lowercased(),
                         variantOf: table.string("variant_of"),
                         variant: table.string("variant")
                     )
