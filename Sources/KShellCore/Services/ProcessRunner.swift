@@ -83,13 +83,35 @@ public final class ProcessRunner {
 
         let lock = NSLock()
         var output = Data()
-        var drainFinished = false
+        var cancelled = false
+        var finished = false
         let drained = DispatchSemaphore(value: 0)
+        // Read with poll + read(2) rather than FileHandle: closing a handle
+        // another thread is blocked reading makes Foundation raise an ObjC
+        // exception nothing can catch, which aborted kshell (2026-12-07/08,
+        // probes timing out after wake). Instead the reader wakes every 100 ms
+        // and stops on `cancelled`; the pipe is only closed once it has.
+        let fd = stdout.fileHandleForReading.fileDescriptor
         DispatchQueue.global(qos: .utility).async {
-            let data = stdout.fileHandleForReading.readDataToEndOfFile()
+            var data = Data()
+            var buffer = [UInt8](repeating: 0, count: 65536)
+            while true {
+                lock.lock()
+                let stop = cancelled
+                lock.unlock()
+                if stop { break }
+                var pfd = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+                let ready = poll(&pfd, 1, 100)
+                if ready < 0 { if errno == EINTR { continue }; break }
+                if ready == 0 { continue }
+                let n = buffer.withUnsafeMutableBytes { read(fd, $0.baseAddress, $0.count) }
+                if n > 0 { data.append(buffer, count: n); continue }
+                if n < 0 && (errno == EINTR || errno == EAGAIN) { continue }
+                break  // EOF or a read error
+            }
             lock.lock()
             output = data
-            drainFinished = true
+            finished = true
             lock.unlock()
             drained.signal()
         }
@@ -104,13 +126,16 @@ public final class ProcessRunner {
                 kill(process.processIdentifier, SIGKILL)
                 _ = drained.wait(timeout: .now() + 1)
             }
-            // A grandchild that inherited the pipe keeps the read end alive after
-            // the shell itself is dead, so the drain above never returns and leaks
-            // a thread per timed-out probe. Closing our end makes it return.
+            // A grandchild that inherited the pipe keeps its write end open after
+            // the shell itself is dead, so the drain never sees EOF. Cancel it
+            // (it notices within 100 ms) instead of leaking a thread per probe.
+            // The reader signals exactly once, and a wait above may already have
+            // taken it — waiting again unconditionally would block for ever.
             lock.lock()
-            let finished = drainFinished
+            cancelled = true
+            let done = finished
             lock.unlock()
-            if !finished { try? stdout.fileHandleForReading.close() }
+            if !done { drained.wait() }
         }
         process.waitUntilExit()
 
