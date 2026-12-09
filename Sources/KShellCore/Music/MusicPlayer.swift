@@ -41,6 +41,11 @@ public final class MusicPlayer: NSObject, ObservableObject {
     public static let shared = MusicPlayer()
 
     @Published public private(set) var current: MusicTrack?
+    /// The songs inside the current track — a full-album video's chapters —
+    /// or none.
+    @Published public private(set) var chapters: [MusicChapter] = []
+    /// Which of them is playing.
+    @Published public private(set) var chapterIndex: Int?
     @Published public private(set) var queue: [MusicTrack] = []
     @Published public private(set) var isPlaying = false
     @Published public private(set) var position: Double = 0
@@ -148,6 +153,21 @@ public final class MusicPlayer: NSObject, ObservableObject {
 
     public var hasTrack: Bool { current != nil }
 
+    /// The song playing inside an album, if the track has songs.
+    public var chapter: MusicChapter? {
+        guard current != nil, let chapterIndex, chapters.indices.contains(chapterIndex) else { return nil }
+        return chapters[chapterIndex]
+    }
+
+    /// The song after this one inside the album.
+    public var nextChapter: MusicChapter? {
+        guard let chapterIndex, chapters.indices.contains(chapterIndex + 1) else { return nil }
+        return chapters[chapterIndex + 1]
+    }
+
+    /// What to call what's playing: the song inside the album, or the track.
+    public var playingTitle: String? { chapter?.title ?? current?.displayTitle }
+
     /// Supplies the library when a transport command arrives with nothing
     /// loaded — so a media key from cold starts the music rather than doing
     /// nothing. Set by the controller, which owns the library.
@@ -171,9 +191,9 @@ public final class MusicPlayer: NSObject, ObservableObject {
         guard let current else { return nil }
         return MediaState(
             source: "kshell",
-            title: current.displayTitle,
+            title: chapter?.title ?? current.displayTitle,
             artist: current.displayArtist,
-            album: current.album,
+            album: chapter == nil ? current.album : current.displayTitle,
             state: isPlaying ? "playing" : "paused",
             position: position,
             duration: duration,
@@ -299,12 +319,16 @@ public final class MusicPlayer: NSObject, ObservableObject {
             return
         }
         var info: [String: Any] = [
-            MPMediaItemPropertyTitle: current.displayTitle,
+            MPMediaItemPropertyTitle: chapter?.title ?? current.displayTitle,
             MPMediaItemPropertyArtist: current.displayArtist,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: position,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
         ]
-        if !current.album.isEmpty { info[MPMediaItemPropertyAlbumTitle] = current.album }
+        if chapter != nil {
+            info[MPMediaItemPropertyAlbumTitle] = current.displayTitle
+        } else if !current.album.isEmpty {
+            info[MPMediaItemPropertyAlbumTitle] = current.album
+        }
         if duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = duration }
         if let artwork = artwork(for: current.artworkPath) {
             info[MPMediaItemPropertyArtwork] = artwork
@@ -381,6 +405,13 @@ public final class MusicPlayer: NSObject, ObservableObject {
         if let previous = current, previous != track { history.append(previous) }
         current = track
         position = 0
+        chapters = []
+        chapterIndex = nil
+        MusicChapters.shared.load(track.path) { [weak self] list in
+            guard let self, self.current == track else { return }
+            self.chapters = list
+            self.followChapter()
+        }
         if loadPaused {
             // Restored from the last run, paused: cued up, silent.
             isPlaying = false
@@ -465,11 +496,28 @@ public final class MusicPlayer: NSObject, ObservableObject {
         writeSidecar()
     }
 
+    /// The next song: inside a full album, its next song; after its last, the
+    /// next track.
     public func next() {
+        if let chapterIndex, chapters.indices.contains(chapterIndex + 1) {
+            seek(toSeconds: chapters[chapterIndex + 1].start + 0.05)
+            return
+        }
         advance(step: 1)
     }
 
     public func previous() {
+        // Inside an album: back to the start of this song, then the one before.
+        if let chapterIndex, let song = chapter {
+            if position - song.start > 3 {
+                seek(toSeconds: song.start + 0.05)
+                return
+            }
+            if chapterIndex > 0 {
+                seek(toSeconds: chapters[chapterIndex - 1].start + 0.05)
+                return
+            }
+        }
         // Typical player behaviour: restart the track first, step back on a
         // second press.
         if position > 3 {
@@ -497,7 +545,29 @@ public final class MusicPlayer: NSObject, ObservableObject {
         schedule(from: frame)
         if wasPlaying { node.play() }
         position = Double(frame) / file.processingFormat.sampleRate
+        followChapter(publish: false)
         writeSidecar()
+    }
+
+    /// Keep `chapterIndex` on the song at the playhead; a new song is news for
+    /// the bar and the system's now-playing.
+    private func followChapter(publish: Bool = true) {
+        let now = MusicChapter.index(in: chapters, at: position)
+        guard now != chapterIndex else { return }
+        chapterIndex = now
+        if publish { writeSidecar() }
+    }
+
+    /// Play song `index` of the album.
+    public func jump(toChapter index: Int) {
+        guard chapters.indices.contains(index) else { return }
+        seek(toSeconds: chapters[index].start + 0.05)
+        if !isPlaying { resume() }
+    }
+
+    /// The next track, skipping the rest of an album's songs.
+    public func nextTrack() {
+        advance(step: 1)
     }
 
     public func remove(_ track: MusicTrack) {
@@ -525,6 +595,8 @@ public final class MusicPlayer: NSObject, ObservableObject {
         ticker?.cancel()
         ticker = nil
         current = nil
+        chapters = []
+        chapterIndex = nil
         isPlaying = false
         position = 0
         duration = 0
@@ -568,6 +640,7 @@ public final class MusicPlayer: NSObject, ObservableObject {
         timer.setEventHandler { [weak self] in
             guard let self, let file = self.file else { return }
             self.position = self.currentPosition(of: file)
+            self.followChapter()
             // The system's now-playing clock runs itself from the rate given
             // when playback changed; only the bar's sidecar needs the tick.
             self.writeSidecar(publish: false)
@@ -646,9 +719,9 @@ public final class MusicPlayer: NSObject, ObservableObject {
     private func writeSidecar(publish: Bool = true) {
         let payload: [String: Any] = [
             "source": "kshell",
-            "title": current?.displayTitle ?? "",
+            "title": playingTitle ?? "",
             "artist": current?.displayArtist ?? "",
-            "album": current?.album ?? "",
+            "album": chapter == nil ? (current?.album ?? "") : (current?.displayTitle ?? ""),
             "state": isPlaying ? "playing" : (current == nil ? "stopped" : "paused"),
             "position": position,
             "duration": duration,

@@ -70,6 +70,8 @@ struct MusicPanelView: View {
     enum Tab: String, CaseIterable, Identifiable {
         case search = "Search"
         case library = "Library"
+        /// The songs inside the playing track, when it is a full album.
+        case album = "Album"
         case queue = "Queue"
         case playlists = "Playlists"
         var id: String { rawValue }
@@ -77,6 +79,7 @@ struct MusicPanelView: View {
             switch self {
             case .search: return "magnifyingglass"
             case .library: return "music.note.list"
+            case .album: return "opticaldisc"
             case .queue: return "list.bullet"
             case .playlists: return "square.stack"
             }
@@ -90,6 +93,9 @@ struct MusicPanelView: View {
     @State private var resultSelection = 0
     @State private var queueSelection = 0
     @State private var playlistsSelection = 0
+    @State private var albumSelection = 0
+    /// Every track's songs, read from the files as the library is shown.
+    @ObservedObject private var songBook = MusicChapters.shared
     /// Which playlist is drilled into, if any, and the armed track inside it.
     @State private var openedPlaylist: String?
     @State private var trackSelection = 0
@@ -166,10 +172,17 @@ struct MusicPanelView: View {
             queueSelection = min(queueSelection, max(tracks.count - 1, 0))
         }
         .onChange(of: tab) { _, new in tabChanged(to: new) }
+        .modifier(AlbumFollower(player: player, tab: $tab, selection: $albumSelection))
+    }
+
+    /// The tabs on show: Album only while the playing track has songs inside.
+    private var visibleTabs: [Tab] {
+        Tab.allCases.filter { $0 != .album || !player.chapters.isEmpty }
     }
 
     /// Search wants the field; Library leaves the keys to the panel.
     private func tabChanged(to new: Tab) {
+        if new == .album, let at = player.chapterIndex { albumSelection = at }
         // The new tab's rows cascade in, as they do when the panel opens.
         Motion.reveal()
         if new == .search { focusedField = true } else { refocusPanel() }
@@ -233,6 +246,7 @@ struct MusicPanelView: View {
         switch tab {
         case .search: return resultSelection
         case .library: return librarySelection
+        case .album: return albumSelection
         case .queue: return queueSelection
         case .playlists: return openedPlaylist == nil ? playlistsSelection : trackSelection
         }
@@ -242,6 +256,7 @@ struct MusicPanelView: View {
         switch tab {
         case .search: return downloads.results.count
         case .library: return library.tracks.count
+        case .album: return player.chapters.count
         case .queue: return queue.tracks.count
         case .playlists:
             if let name = openedPlaylist {
@@ -255,6 +270,7 @@ struct MusicPanelView: View {
         switch tab {
         case .search: resultSelection = value
         case .library: librarySelection = value
+        case .album: albumSelection = value
         case .queue: queueSelection = value
         case .playlists:
             if openedPlaylist == nil { playlistsSelection = value } else { trackSelection = value }
@@ -288,6 +304,9 @@ struct MusicPanelView: View {
         case .search:
             guard downloads.results.indices.contains(resultSelection) else { return .ignored }
             downloads.download(downloads.results[resultSelection])
+        case .album:
+            guard player.chapters.indices.contains(albumSelection) else { return .ignored }
+            player.jump(toChapter: albumSelection)
         case .queue:
             guard queue.tracks.indices.contains(queueSelection) else { return .ignored }
             player.play(queue.tracks, startAt: queueSelection)
@@ -405,7 +424,7 @@ struct MusicPanelView: View {
     private var header: some View {
         HStack(spacing: 14) {
             HStack(spacing: 2) {
-                ForEach(Tab.allCases) { item in
+                ForEach(visibleTabs) { item in
                     let on = tab == item
                     Button {
                         withAnimation(.kBouncy) { tab = item }
@@ -471,6 +490,7 @@ struct MusicPanelView: View {
         switch tab {
         case .search: return downloads.results.isEmpty ? "YouTube Music" : "\(downloads.results.count) results"
         case .library: return "\(library.tracks.count) tracks"
+        case .album: return "\(player.chapters.count) songs"
         case .queue: return "\(queue.count) queued"
         case .playlists:
             if let name = openedPlaylist { return name }
@@ -484,6 +504,7 @@ struct MusicPanelView: View {
         switch tab {
         case .search: return [("⏎", "download"), ("/", "search"), ("h l", "tabs")]
         case .library: return [("⏎", "play"), ("a", "queue"), ("space", "pause"), ("h l", "tabs")]
+        case .album: return [("⏎", "play this song"), ("space", "pause"), ("h l", "tabs")]
         case .queue: return [("⏎", "play"), ("x", "remove"), ("J K", "move"), ("s", "save")]
         case .playlists:
             if openedPlaylist != nil { return [("⏎", "play"), ("x", "remove"), ("h", "back")] }
@@ -541,6 +562,7 @@ struct MusicPanelView: View {
         switch tab {
         case .search: searchTab
         case .library: libraryTab
+        case .album: albumTab
         case .queue: queueTab
         case .playlists: playlistsTab
         }
@@ -648,6 +670,7 @@ struct MusicPanelView: View {
                     LazyVStack(spacing: 4) {
                         ForEach(Array(library.tracks.enumerated()), id: \.element.id) { index, track in
                             libraryRow(index: index, track: track).id(track.id).cascade(index)
+                                .onAppear { songBook.load(track.path) }
                         }
                     }
                     .padding(.horizontal, 12)
@@ -668,6 +691,74 @@ struct MusicPanelView: View {
         ))
     }
 
+    /// The songs inside the playing full album: its cover and name on top,
+    /// then every song, the playing one filling as it plays.
+    private var albumTab: some View {
+        VStack(spacing: 0) {
+            if let track = player.current {
+                HStack(spacing: 12) {
+                    ZStack {
+                        if let image = ArtworkCache.shared.image(track.artworkPath) {
+                            Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                        } else {
+                            Rectangle().fill(Color.white.opacity(0.06))
+                            Image(systemName: "opticaldisc").foregroundColor(dim)
+                        }
+                    }
+                    .frame(width: 52, height: 52)
+                    .clipShape(RoundedRectangle(cornerRadius: 9))
+                    .shadow(color: accent.opacity(0.35), radius: 10)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(track.displayTitle)
+                            .font(.custom(bar.fontFamily, size: 14).weight(.semibold))
+                            .foregroundColor(foreground)
+                            .lineLimit(1)
+                        Text("\(track.displayArtist) · \(player.chapters.count) songs · \(MusicTrack.clock(player.duration))")
+                            .font(.custom(bar.fontFamily, size: 10.5))
+                            .foregroundColor(dim)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 12)
+                .padding(.bottom, 6)
+            }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 3) {
+                        ForEach(Array(player.chapters.enumerated()), id: \.offset) { index, song in
+                            AlbumSongRow(
+                                song: song, index: index,
+                                selected: index == albumSelection,
+                                playing: index == player.chapterIndex,
+                                isPlaying: player.isPlaying,
+                                player: player,
+                                accent: accent, dim: dim, foreground: foreground,
+                                font: bar.fontFamily, palette: palette, highlight: rowGlide
+                            ) {
+                                albumSelection = index
+                                player.jump(toChapter: index)
+                            }
+                            .id(index)
+                            .cascade(index)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                }
+                .onChange(of: albumSelection) { _, new in
+                    withAnimation(.kLayout) { proxy.scrollTo(new, anchor: .center) }
+                }
+                .onAppear { proxy.scrollTo(albumSelection, anchor: .center) }
+            }
+        }
+        .transition(.asymmetric(
+            insertion: .move(edge: .trailing).combined(with: .opacity),
+            removal: .opacity
+        ))
+    }
+
     /// The library row as its own function: the `ForEach` closure above was
     /// heavy enough that the type-checker gave up on the surrounding `Group`.
     private func libraryRow(index: Int, track: MusicTrack) -> LibraryRow {
@@ -678,6 +769,7 @@ struct MusicPanelView: View {
             playing: player.current == track,
             isPlaying: player.isPlaying,
             queued: queue.contains(track),
+            songs: songBook.songs(in: track.path),
             onQueue: { _ = queue.add(track) },
             accent: accent,
             dim: dim,
@@ -1040,7 +1132,7 @@ struct MusicPanelView: View {
             withAnimation(.kLayout) { openedPlaylist = nil }
             return .handled
         }
-        let all = Tab.allCases
+        let all = visibleTabs
         guard let current = all.firstIndex(of: tab) else { return .ignored }
         let next = min(max(current + delta, 0), all.count - 1)
         guard next != current else { return .handled }
@@ -1175,6 +1267,8 @@ private struct LibraryRow: View {
     let playing: Bool
     let isPlaying: Bool
     let queued: Bool
+    /// How many songs it holds, when it's a full album.
+    let songs: Int?
     let onQueue: () -> Void
     let accent: Color
     let dim: Color
@@ -1220,10 +1314,24 @@ private struct LibraryRow: View {
                     .font(.custom(font, size: 12))
                     .foregroundColor(playing ? accent : foreground)
                     .lineLimit(1)
-                Text(track.displayArtist)
-                    .font(.custom(font, size: 10))
-                    .foregroundColor(dim)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(track.displayArtist)
+                        .font(.custom(font, size: 10))
+                        .foregroundColor(dim)
+                        .lineLimit(1)
+                    if let songs {
+                        HStack(spacing: 3) {
+                            Image(systemName: "opticaldisc").font(.system(size: 7.5, weight: .semibold))
+                            Text("\(songs) songs").font(.custom(font, size: 9))
+                        }
+                        .foregroundColor(accent.opacity(0.9))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(accent.opacity(0.13)))
+                        .transition(.scale(scale: 0.8).combined(with: .opacity))
+                    }
+                }
+                .animation(.kBouncy, value: songs)
             }
             Spacer(minLength: 0)
             Button(action: onQueue) {
@@ -1257,6 +1365,109 @@ private struct LibraryRow: View {
                     .padding(.vertical, 9)
                     .shadow(color: accent.opacity(0.7), radius: 4)
                     .transition(.scale)
+            }
+        }
+        .kitCard(selected: selected, hovered: hovering, palette: palette, highlight: highlight, radius: 12)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onPlay)
+        .onHover { hovering = $0 }
+        .animation(.kLayout, value: playing)
+    }
+}
+
+/// Keeps the Album tab in step with the player: it closes when the playing
+/// track has no songs inside, and its armed row follows the playing song.
+private struct AlbumFollower: ViewModifier {
+    @ObservedObject var player: MusicPlayer
+    @Binding var tab: MusicPanelView.Tab
+    @Binding var selection: Int
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: player.chapters.isEmpty) { _, empty in
+                if empty, tab == .album { withAnimation(.kLayout) { tab = .library } }
+            }
+            .onChange(of: player.chapterIndex) { _, at in
+                if let at, tab == .album { withAnimation(.kLayout) { selection = at } }
+            }
+    }
+}
+
+/// One song of a full album: its number (an equaliser while it plays), its
+/// name, where it starts and how long it runs. The playing one fills from the
+/// left as it plays.
+private struct AlbumSongRow: View {
+    let song: MusicChapter
+    let index: Int
+    let selected: Bool
+    let playing: Bool
+    let isPlaying: Bool
+    @ObservedObject var player: MusicPlayer
+    let accent: Color
+    let dim: Color
+    let foreground: Color
+    let font: String
+    let palette: KitPalette
+    let highlight: Namespace.ID
+    let onPlay: () -> Void
+
+    @State private var hovering = false
+
+    private var through: Double {
+        guard playing, song.length > 0 else { return 0 }
+        return min(1, max(0, (player.position - song.start) / song.length))
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                if playing {
+                    Equaliser(playing: isPlaying, color: accent)
+                } else {
+                    Text("\(index + 1)")
+                        .font(.custom(font, size: 11))
+                        .foregroundColor(dim.opacity(0.8))
+                        .monospacedDigit()
+                }
+            }
+            .frame(width: 22)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(song.title)
+                    .font(.custom(font, size: 12.5).weight(playing ? .semibold : .regular))
+                    .foregroundColor(playing ? accent : foreground)
+                    .lineLimit(1)
+                if playing {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(dim.opacity(0.2))
+                            Capsule()
+                                .fill(LinearGradient(colors: [accent.opacity(0.7), accent], startPoint: .leading, endPoint: .trailing))
+                                .frame(width: max(3, geo.size.width * through))
+                                .shadow(color: accent.opacity(0.6), radius: 3)
+                                .animation(.linear(duration: 0.5), value: through)
+                        }
+                    }
+                    .frame(height: 2.5)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+            }
+            Spacer(minLength: 0)
+            Text(MusicTrack.clock(song.start))
+                .font(.custom(font, size: 10))
+                .foregroundColor(dim.opacity(0.6))
+                .monospacedDigit()
+            Text(MusicTrack.clock(song.length))
+                .font(.custom(font, size: 10.5))
+                .foregroundColor(playing ? accent : dim)
+                .monospacedDigit()
+                .frame(minWidth: 34, alignment: .trailing)
+        }
+        .padding(.vertical, playing ? 9 : 7)
+        .padding(.horizontal, 10)
+        .background {
+            if playing {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(LinearGradient(colors: [accent.opacity(0.16), accent.opacity(0.04)], startPoint: .leading, endPoint: .trailing))
             }
         }
         .kitCard(selected: selected, hovered: hovering, palette: palette, highlight: highlight, radius: 12)

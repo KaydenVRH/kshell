@@ -160,6 +160,14 @@ link), **Library**, **Queue** and **Playlists**.
   system's now-playing app too: the media keys and Control Centre drive it.
 - **The now-playing card** takes its colours from the cover, which pulses with
   the bass.
+- **Full albums** — a long video with chapters, which yt-dlp embeds from its
+  timestamps — play as the songs they are: the card, the bar, the media island
+  and Control Centre name the song playing, `SONG 5 OF 8` and a dot per song
+  sit under the title, marks along the wave show where each starts (hover it
+  to see which), and next/previous step from song to song before leaving the
+  album. An **Album** tab appears while one plays: every song, the playing one
+  filling as it plays, `⏎` to jump to another. Library rows say how many songs
+  an album holds.
 - **Queue:** `a` adds a track, `x` removes it, `J`/`K` move it. The queue,
   shuffle and what was playing survive a restart — music that was playing in
   the last 15 minutes carries on from the same moment.

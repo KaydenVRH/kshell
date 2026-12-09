@@ -189,14 +189,14 @@ struct NowPlayingCard: View {
 
     private var titles: some View {
         VStack(spacing: 3) {
-            Text(player.current?.displayTitle ?? "Nothing playing")
+            Text(player.playingTitle ?? "Nothing playing")
                 .font(arcane ? .custom(bar.fontFamily, size: 17).italic() : .custom(bar.fontFamily, size: 16))
                 .foregroundStyle(player.current == nil ? AnyShapeStyle(dim)
                     : arcane ? AnyShapeStyle(LinearGradient(colors: [foreground, rose], startPoint: .leading, endPoint: .trailing))
                     : AnyShapeStyle(foreground))
                 .shadow(color: arcane ? tint.opacity(0.8) : .clear, radius: 8)
                 .lineLimit(1)
-                .id("title-\(player.current?.path ?? "")")
+                .id("title-\(player.current?.path ?? "")-\(player.chapterIndex ?? -1)")
                 .transition(.blurSwap)
             Text(arcane && player.current != nil ? "✦ " + subtitle : subtitle)
                 .font(arcane ? .custom(bar.fontFamily, size: 11.5).italic() : .custom(bar.fontFamily, size: 11.5))
@@ -204,13 +204,39 @@ struct NowPlayingCard: View {
                 .lineLimit(1)
                 .id("artist-\(player.current?.path ?? "")")
                 .transition(.blurSwap)
+            if let at = player.chapterIndex, player.chapters.count > 1 {
+                // which song of the album, as dots when they fit
+                HStack(spacing: 6) {
+                    if player.chapters.count <= 14 {
+                        HStack(spacing: 3) {
+                            ForEach(0..<player.chapters.count, id: \.self) { i in
+                                Capsule()
+                                    .fill(i == at ? tint : dim.opacity(i < at ? 0.55 : 0.25))
+                                    .frame(width: i == at ? 12 : 4, height: 4)
+                            }
+                        }
+                    }
+                    Text("SONG \(at + 1) OF \(player.chapters.count)")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .tracking(1.1)
+                        .foregroundColor(dim)
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                }
+                .padding(.top, 5)
+                .animation(.kBouncy, value: at)
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
         }
         .frame(maxWidth: .infinity)
         .animation(.kBouncy, value: player.current?.path)
+        .animation(.kBouncy, value: player.chapterIndex)
     }
 
     private var subtitle: String {
         guard let track = player.current else { return "Pick a song and press ⏎" }
+        // inside a full album: the album is the track itself
+        if player.chapter != nil { return "\(track.displayArtist) · \(track.displayTitle)" }
         return track.album.isEmpty ? track.displayArtist : "\(track.displayArtist) · \(track.album)"
     }
 
@@ -245,7 +271,44 @@ struct NowPlayingCard: View {
 
     @ViewBuilder
     private var upNext: some View {
-        if let next = player.upNext {
+        if let song = player.nextChapter {
+            Button { player.next() } label: {
+                HStack(spacing: 10) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 6).fill(tint.opacity(0.14))
+                        Text("\((player.chapterIndex ?? 0) + 2)")
+                            .font(.custom(bar.fontFamily, size: 12).weight(.semibold))
+                            .foregroundColor(tint)
+                            .monospacedDigit()
+                    }
+                    .frame(width: 30, height: 30)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(arcane ? "✦ next song" : "NEXT SONG")
+                            .font(arcane ? .custom(bar.fontFamily, size: 9.5).italic() : .system(size: 8.5, weight: .bold))
+                            .tracking(arcane ? 0.4 : 1.2)
+                            .foregroundColor(arcane ? rose.opacity(0.85) : tint.opacity(0.9))
+                        Text(song.title)
+                            .font(.custom(bar.fontFamily, size: 11))
+                            .foregroundColor(foreground.opacity(0.85))
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    Text(MusicTrack.clock(song.length))
+                        .font(.custom(bar.fontFamily, size: 10))
+                        .foregroundColor(dim)
+                        .monospacedDigit()
+                }
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 11).fill(Color.white.opacity(0.05)))
+                .contentShape(Rectangle())
+            }
+            .pressBounce()
+            .id("song-\(song.start)")
+            .transition(.asymmetric(
+                insertion: .move(edge: .bottom).combined(with: .opacity),
+                removal: .move(edge: .top).combined(with: .opacity)
+            ))
+        } else if let next = player.upNext {
             Button { player.next() } label: {
                 HStack(spacing: 10) {
                     ZStack {
@@ -480,6 +543,15 @@ private struct WaveProgress: View {
 
     @State private var scrub: Double?
     @State private var hovering = false
+    /// Where the pointer is along the wave, 0…1, while it's over it.
+    @State private var pointer: Double?
+
+    /// The song the pointer (or a drag) is over, inside a full album.
+    private var songUnderPointer: MusicChapter? {
+        guard let at = scrub ?? pointer, player.duration > 0 else { return nil }
+        let index = MusicChapter.index(in: player.chapters, at: at * player.duration)
+        return index.map { player.chapters[$0] }
+    }
 
     var body: some View {
         VStack(spacing: 4) {
@@ -501,6 +573,17 @@ private struct WaveProgress: View {
                             .shadow(color: glow == nil ? .clear : tint.opacity(0.7), radius: 4)
                             .animation(.kBouncy, value: player.isPlaying)
                             .animation(.kBouncy, value: scrub == nil)
+                        // where each song of a full album starts
+                        if player.duration > 0 {
+                            ForEach(Array(player.chapters.dropFirst().enumerated()), id: \.offset) { _, song in
+                                let at = song.start / player.duration
+                                Circle()
+                                    .fill(at <= fraction ? (glow ?? tint) : dim.opacity(0.55))
+                                    .frame(width: 4, height: 4)
+                                    .shadow(color: at <= fraction ? tint.opacity(0.6) : .clear, radius: 2)
+                                    .offset(x: width * at - 2)
+                            }
+                        }
                         Capsule()
                             .fill(glow ?? tint)
                             .frame(width: scrub != nil ? 7 : (hovering ? 5 : 4), height: scrub != nil ? 22 : (hovering ? 18 : 14))
@@ -511,6 +594,14 @@ private struct WaveProgress: View {
                     }
                     .frame(height: geo.size.height)
                     .contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case .active(let location):
+                            pointer = player.chapters.isEmpty ? nil : min(1, max(0, location.x / max(width, 1)))
+                        case .ended:
+                            pointer = nil
+                        }
+                    }
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { value in
@@ -529,6 +620,13 @@ private struct WaveProgress: View {
             HStack {
                 Text(MusicTrack.clock(scrub.map { $0 * player.duration } ?? player.position))
                 Spacer()
+                if let song = songUnderPointer {
+                    Text(song.title)
+                        .lineLimit(1)
+                        .foregroundColor(tint)
+                        .transition(.opacity)
+                    Spacer()
+                }
                 Text("-" + MusicTrack.clock(max(0, player.duration - (scrub.map { $0 * player.duration } ?? player.position))))
             }
             .font(.custom(font, size: 10))
