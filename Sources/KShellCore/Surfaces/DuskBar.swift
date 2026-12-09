@@ -38,12 +38,6 @@ final class DuskBarSkyView: NSView {
     private let endGlows: [CAGradientLayer] = [CAGradientLayer(), CAGradientLayer()]
     private let endStars: [CALayer] = [Dusk.starLayer(size: 2.6, colour: Dusk.accent.blended(withFraction: 0.5, of: Dusk.moon)!, bright: true),
                                        Dusk.starLayer(size: 2.6, colour: Dusk.glow.blended(withFraction: 0.4, of: Dusk.moon)!, bright: true)]
-    /// A hairline round the plate, lavender at the leading end, the afterglow
-    /// at the trailing one, so the stars at the ends read.
-    private let outline = Dusk.GradientLine(width: 1.2, colours: [
-        Dusk.accent.withAlphaComponent(0.85), Dusk.accent.withAlphaComponent(0.35), Dusk.rose.withAlphaComponent(0.3),
-        Dusk.glow.withAlphaComponent(0.4), Dusk.glow.withAlphaComponent(0.9),
-    ], locations: [0, 0.06, 0.5, 0.94, 1])
     private var fitted: CGSize = .zero
     private var recurring: [Recurring] = []
 
@@ -76,7 +70,6 @@ final class DuskBarSkyView: NSView {
             sky.addSublayer(glow)
         }
         for star in endStars { sky.addSublayer(star) }
-        sky.addSublayer(outline.layer)
         sky.addSublayer(night)
 
         // now and then a meteor falls across the sky, between the ones along
@@ -85,9 +78,11 @@ final class DuskBarSkyView: NSView {
             Recurring(every: 37, after: 11) { [weak self] in
                 if Double.random(in: 0..<1) < 0.7 { self?.meteor() }
             },
-            // a few stars glint at a time, now and then — not all of them all
-            // the time, which kept the bar's glass redrawing for good
-            Recurring(every: 9, after: 3) { [weak self] in self?.gust() },
+            // a few stars glint at a time, with every Dusk gust — not all of
+            // them all the time, which kept the bar's glass redrawing for good
+            Recurring(every: Dusk.gustPeriod / 2, after: Recurring.untilNext(Dusk.gustPeriod / 2) + 0.4) { [weak self] in
+                self?.gust()
+            },
             // and every few minutes a satellite crosses, slowly, blinking
             Recurring(every: 173, after: 47) { [weak self] in self?.satellite() },
         ]
@@ -113,7 +108,6 @@ final class DuskBarSkyView: NSView {
         let strip = b.offsetBy(dx: -BarPlate.gap, dy: 0)
         let platePath = style.map { BarPlate.path(in: strip, edge: edge, style: $0) } ?? CGPath(rect: b, transform: nil)
         skyMask.path = platePath
-        outline.fit(b, path: platePath)
         if let style, let stars = PanelGeometry.spikeStars(in: BarPlate.rect(in: strip, edge: edge, style: style), style: style) {
             for (index, centre) in [stars.0, stars.1].enumerated() {
                 let r = style.spike * 2.2
@@ -166,8 +160,10 @@ final class DuskBarSkyView: NSView {
         for k in 0..<3 {
             Dusk.glint(stars.randomElement()!, delay: Double(k) * 0.35)
         }
-        if gusts % 3 == 0, let end = endStars.filter({ !$0.isHidden }).randomElement() {
-            Dusk.glint(end, delay: 0.5, scale: 1.5)
+        if gusts % 2 == 0 {
+            for (index, end) in endStars.enumerated() where !end.isHidden {
+                Dusk.glint(end, delay: 0.5 + Double(index) * 0.9, scale: 1.6)
+            }
         }
     }
 

@@ -68,6 +68,33 @@ public enum Dusk {
     /// How often a meteor falls along the bar and a comet runs round the
     /// focused window, on every display together.
     static let driftPeriod: TimeInterval = 24
+    /// Dusk's gusts, on the wall clock so the bar, the menus and the window
+    /// border gust together and rest together: stardust rises off them, a
+    /// shimmer crosses them, a comet traces their outlines, their stars glint.
+    static let gustPeriod: TimeInterval = 20
+
+    /// Every Dusk outline's colours: lavender at the top leading corner
+    /// through rose into the afterglow at the foot's trailing one.
+    static var outlineColours: [NSColor] {
+        [accent.withAlphaComponent(0.9), rose.withAlphaComponent(0.6), glow.withAlphaComponent(0.85)]
+    }
+
+    /// The stardust that rises off Dusk's outlines in gusts: specks of
+    /// starlight and lavender, a little peach, drifting up slowly.
+    static func motes(rate: Float = 2.4, velocity: CGFloat = 16, lifetime: Float = 3.6, scale: CGFloat = 0.2) -> [CAEmitterCell] {
+        [(moon, Arcane.twinkle, Float(0.35)), (accent, Arcane.mote, Float(0.35)), (glow, Arcane.mote, Float(0.2)),
+         (rose, Arcane.twinkle, Float(0.1))].map { colour, image, share in
+            let cell = Arcane.cell(image, colour: colour, birthRate: rate * share, lifetime: lifetime,
+                                   velocity: velocity, scale: image === Arcane.twinkle ? scale : scale * 0.7)
+            cell.emissionRange = .pi / 6
+            cell.yAcceleration = velocity * 0.15
+            cell.spin = 0.3
+            cell.spinRange = 0.6
+            cell.scaleSpeed = -scale * 0.08
+            cell.alphaSpeed = -0.9 / lifetime
+            return cell
+        }
+    }
 
     public static func isDusk(_ theme: Theme) -> Bool {
         if let effects = theme.effects?.lowercased() { return effects == "dusk" }
@@ -583,9 +610,29 @@ final class DuskChromeView: NSView, ThemeChrome {
     /// Where along the top the sun comes up, 0…1.
     private static let sunAt: CGFloat = 0.28
 
-    private let rim = Dusk.GradientLine(width: 1, colours: [
-        Dusk.accent.withAlphaComponent(0.55), Dusk.rose.withAlphaComponent(0.3), Dusk.glow.withAlphaComponent(0.45),
-    ], locations: [0, 0.55, 1], start: CGPoint(x: 0.5, y: 1), end: CGPoint(x: 0.5, y: 0))
+    private let rim = Dusk.GradientLine(width: 1.1, colours: Dusk.outlineColours, locations: [0, 0.5, 1],
+                                        start: CGPoint(x: 0, y: 1), end: CGPoint(x: 1, y: 0))
+
+    // ── the dressing every Dusk outline wears (menus and the bar alike) ──
+    /// The outline's glow, baked, breathing slowly.
+    private let glowLine = CAShapeLayer()
+    /// Inside the outline: the shimmer and the rising stardust.
+    private let dress = CALayer()
+    private let dressMask = CAShapeLayer()
+    private let shimmer = CAGradientLayer()
+    private let motes = CAEmitterLayer()
+    /// A comet running round the outline, empty between passes.
+    private let trace = CAShapeLayer()
+    private let traceGlow = CAShapeLayer()
+    /// A star on each corner (not on the bar: its ends are stars already).
+    private var cornerStars: [CALayer] = []
+
+    /// The bar's plate wears this too, without the sky of its own (the bar
+    /// draws its stars behind its widgets): the outline, the breath, the
+    /// gusts.
+    var compact = false {
+        didSet { sky.isHidden = compact; for star in cornerStars { star.isHidden = compact } }
+    }
 
     private var fitted: CGSize = .zero
     /// The size and outline last laid out for: opening, the panel calls
@@ -663,7 +710,50 @@ final class DuskChromeView: NSView, ThemeChrome {
         sky.addSublayer(sunrise)
 
         sky.addSublayer(night)
+
+        dressMask.fillColor = NSColor.black.cgColor
+        dress.mask = dressMask
+        shimmer.colors = [Dusk.moon.withAlphaComponent(0).cgColor, Dusk.accent.withAlphaComponent(0.08).cgColor,
+                          Dusk.glow.withAlphaComponent(0.06).cgColor, Dusk.moon.withAlphaComponent(0).cgColor]
+        shimmer.startPoint = CGPoint(x: 0, y: 0.3)
+        shimmer.endPoint = CGPoint(x: 1, y: 0.7)
+        shimmer.locations = [-0.5, -0.35, -0.2, 0]
+        dress.addSublayer(shimmer)
+        motes.emitterShape = .line
+        motes.renderMode = .additive
+        motes.emitterCells = Dusk.motes()
+        motes.birthRate = 0
+        dress.addSublayer(motes)
+        layer?.addSublayer(dress)
+
+        glowLine.fillColor = nil
+        glowLine.strokeColor = Dusk.accent.withAlphaComponent(0.4).cgColor
+        glowLine.lineWidth = 1.2
+        glowLine.shadowColor = Dusk.accent.cgColor
+        glowLine.shadowRadius = 7
+        glowLine.shadowOpacity = 0.85
+        glowLine.shadowOffset = .zero
+        layer?.addSublayer(glowLine)
         layer?.addSublayer(rim.layer)
+
+        for (shape, colour, width) in [(traceGlow, Dusk.glow, CGFloat(4)), (trace, Dusk.moon, CGFloat(1.6))] {
+            shape.fillColor = nil
+            shape.strokeColor = colour.withAlphaComponent(shape === trace ? 1 : 0.5).cgColor
+            shape.lineWidth = width
+            shape.lineCap = .round
+            shape.strokeStart = 0
+            shape.strokeEnd = 0
+            layer?.addSublayer(shape)
+        }
+
+        cornerStars = (0..<4).map { index in
+            let star = Dusk.starLayer(size: index == 0 ? 2.8 : 2.1,
+                                      colour: index == 0 ? Dusk.moon : index == 3 ? Dusk.glow : Dusk.accent.blended(withFraction: 0.5, of: Dusk.moon)!,
+                                      bright: true)
+            star.opacity = index == 0 ? 1 : 0.8
+            layer?.addSublayer(star)
+            return star
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -682,10 +772,30 @@ final class DuskChromeView: NSView, ThemeChrome {
         let inner = bounds.insetBy(dx: 0.5, dy: 0.5)
         let edge = resting.map { PanelGeometry.path(in: inner, style: $0) } ?? CGPath(rect: inner, transform: nil)
         rim.fit(bounds, path: edge)
+        glowLine.frame = bounds
+        glowLine.path = edge
+        glowLine.bakeGlow(shape: edge, width: 1.2)
+        for shape in [trace, traceGlow] {
+            shape.frame = bounds
+            shape.path = edge
+        }
+        dress.frame = bounds
+        dressMask.frame = bounds
+        dressMask.path = edge
+        shimmer.frame = bounds
+        motes.frame = bounds
+        motes.emitterPosition = CGPoint(x: size.width / 2, y: 2)
+        motes.emitterSize = CGSize(width: size.width * 0.85, height: 1)
+        let k = (resting?.radius ?? 12) * 0.32
+        let bowed = resting.map { PanelGeometry.limbSize($0, w: size.width, h: size.height) } ?? 0
+        let corners = [CGPoint(x: inner.minX + k, y: inner.maxY - k - bowed), CGPoint(x: inner.maxX - k, y: inner.maxY - k - bowed),
+                       CGPoint(x: inner.minX + k, y: inner.minY + k), CGPoint(x: inner.maxX - k, y: inner.minY + k)]
+        for (star, at) in zip(cornerStars, corners) { star.position = at }
         sky.frame = bounds
         skyMask.frame = bounds
         skyMask.path = edge
         night.frame = bounds
+        if compact { return }
 
         // the limb: the bowed top edge, or a straight one without a bow
         let limb = resting.flatMap { PanelGeometry.limbEdge(in: inner.insetBy(dx: 0, dy: 0.6), style: $0) } ?? {
@@ -740,6 +850,16 @@ final class DuskChromeView: NSView, ThemeChrome {
 
     func powerOn() {
         guard !Motion.reduced else { return }
+        // the dressing: the outline breathes, and in every gust stardust
+        // rises, a shimmer crosses, a comet traces the outline and the
+        // corner stars glint — once as it arrives, then on the wall clock
+        glowLine.add(breathing(from: 0.45, period: 2.6).slowAmbient(), forKey: "breathe")
+        shimmerOnce()
+        traceOnce(after: compact ? 0.8 : 0.45)
+        motes.gust(for: compact ? 3.5 : 2.5)
+        let period = Dusk.gustPeriod
+        recurring = [Recurring(every: period, after: Recurring.untilNext(period)) { [weak self] in self?.gust() }]
+        guard !compact else { return }
         let now = CACurrentMediaTime()
         let ease = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
         let centre = CGPoint(x: bounds.midX, y: bounds.midY)
@@ -826,15 +946,73 @@ final class DuskChromeView: NSView, ThemeChrome {
         }
         if !constellation.layer.isHidden { constellation.draw(after: 0.32) }
 
-        recurring = []
         if Double.random(in: 0..<1) < 0.55 { fallingStar(delay: 0.55) }
-        recurring = [Recurring(every: 6, after: 6) { [weak self] in
+        recurring.append(Recurring(every: 6, after: 6) { [weak self] in
             if Double.random(in: 0..<1) < 0.5 { self?.fallingStar(delay: 0) }
-        }]
+        })
+        // a menu open a while gusts in between the bar's too
+        recurring.append(Recurring(every: period, after: Recurring.untilNext(period) + period / 2) { [weak self] in
+            self?.gust()
+        })
+        for (index, star) in cornerStars.enumerated() {
+            Dusk.glint(star, delay: 0.3 + Double(index) * 0.08, scale: 2.2)
+        }
     }
 
     func powerOff() {
         recurring = []
+        motes.birthRate = 0
+    }
+
+    /// One gust: stardust off the foot, the shimmer, the comet, the stars.
+    private func gust() {
+        guard window != nil else { return }
+        motes.gust(for: 3.5)
+        shimmerOnce()
+        traceOnce(after: 0.6)
+        for (index, star) in cornerStars.enumerated() where !star.isHidden {
+            Dusk.glint(star, delay: 0.6 + Double(index) * 0.32)
+        }
+    }
+
+    /// A band of light crossing once, in the gradient's own 0…1 space so it
+    /// crosses the whole panel whatever its size.
+    private func shimmerOnce() {
+        let glide = CABasicAnimation(keyPath: "locations")
+        glide.fromValue = [-0.5, -0.35, -0.2, 0]
+        glide.toValue = [1.0, 1.15, 1.3, 1.5]
+        glide.duration = 3.4
+        glide.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        shimmer.add(glide.ambient(), forKey: "shimmer")
+    }
+
+    /// One lap of the comet round the outline, its tail a beat behind.
+    private func traceOnce(after delay: CFTimeInterval) {
+        let lap: CFTimeInterval = 1.6, tail: CFTimeInterval = 0.26
+        for shape in [trace, traceGlow] {
+            let head = CABasicAnimation(keyPath: "strokeEnd")
+            head.fromValue = 0
+            head.toValue = 1
+            head.duration = lap
+            let follow = CABasicAnimation(keyPath: "strokeStart")
+            follow.fromValue = 0
+            follow.toValue = 1
+            follow.beginTime = tail
+            follow.duration = lap
+            follow.fillMode = .backwards
+            let fade = CAKeyframeAnimation(keyPath: "opacity")
+            fade.values = [0, 1, 1, 0]
+            fade.keyTimes = [0, 0.12, 0.8, 1]
+            fade.duration = lap + tail
+            let run = CAAnimationGroup()
+            run.animations = [head, follow, fade]
+            run.duration = lap + tail
+            run.beginTime = CACurrentMediaTime() + delay
+            run.fillMode = .backwards
+            run.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            run.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+            shape.add(run, forKey: "trace")
+        }
     }
 
     private func fallingStar(delay: Double) {
@@ -926,6 +1104,10 @@ final class DuskFramePanel: FrameOverlayPanel {
 final class DuskFocusChrome: FocusChrome {
     private let edge = CAShapeLayer()
     private let halo = CAShapeLayer()
+    /// Stardust lifting off the window's top edge in gusts.
+    private let motes = CAEmitterLayer()
+    /// Stardust thrown off the outline as focus lands.
+    private let burst = CAEmitterLayer()
     private let line = CAGradientLayer()
     private let lineMask = CAShapeLayer()
     private let shock = CAShapeLayer()
@@ -946,9 +1128,22 @@ final class DuskFocusChrome: FocusChrome {
         halo.strokeColor = nil
         halo.shadowColor = Dusk.accent.cgColor
         halo.shadowRadius = 4 + 4 * CGFloat(min(glow, 2))
-        halo.shadowOpacity = 0.4 * min(1.5, glow)
+        halo.shadowOpacity = 0.5 * min(1.5, glow)
         halo.shadowOffset = .zero
+        if !Motion.reduced { halo.add(breathing(from: 0.4, period: 3).slowAmbient(), forKey: "breathe") }
         layer?.addSublayer(halo)
+
+        motes.emitterShape = .line
+        motes.renderMode = .additive
+        motes.emitterCells = Dusk.motes(rate: 2.2, velocity: 12, lifetime: 2.6, scale: 0.18)
+        motes.birthRate = 0
+        layer?.addSublayer(motes)
+        burst.emitterShape = .rectangle
+        burst.emitterMode = .outline
+        burst.renderMode = .additive
+        burst.birthRate = 0
+        burst.emitterCells = Dusk.burstCells(rate: 22, velocity: 45, lifetime: 0.9, scale: 0.26)
+        layer?.addSublayer(burst)
 
         // the shockwave as focus lands: two baked glows, scaled out
         for (shape, colour) in [(shock, Dusk.accent), (shockWarm, Dusk.glow)] {
@@ -962,11 +1157,10 @@ final class DuskFocusChrome: FocusChrome {
             layer?.addSublayer(shape)
         }
 
-        line.colors = [Dusk.accent.withAlphaComponent(0.95).cgColor, Dusk.rose.withAlphaComponent(0.55).cgColor,
-                       Dusk.glow.withAlphaComponent(0.7).cgColor]
-        line.locations = [0, 0.55, 1]
-        line.startPoint = CGPoint(x: 0.3, y: 1)
-        line.endPoint = CGPoint(x: 0.7, y: 0)
+        line.colors = Dusk.outlineColours.map(\.cgColor)
+        line.locations = [0, 0.5, 1]
+        line.startPoint = CGPoint(x: 0, y: 1)
+        line.endPoint = CGPoint(x: 1, y: 0)
         lineMask.fillColor = nil
         lineMask.strokeColor = NSColor.black.cgColor
         lineMask.lineCap = .round
@@ -995,8 +1189,29 @@ final class DuskFocusChrome: FocusChrome {
             return star
         }
 
-        let period = Dusk.driftPeriod
-        recurring = [Recurring(every: period, after: Recurring.untilNext(period) + 0.9) { [weak self] in self?.orbit() }]
+        // In step with the bar's and the menus' gusts, so every display
+        // rests between them: stardust, the stars glinting, the colours
+        // drifting round; the comet every half gust.
+        let period = Dusk.gustPeriod
+        recurring = [
+            motes.gusting(every: period, for: 3.5),
+            Recurring(every: period, after: Recurring.untilNext(period) + 0.2) { [weak self] in self?.gust() },
+            Recurring(every: period / 2, after: Recurring.untilNext(period / 2) + 0.9) { [weak self] in self?.orbit() },
+        ]
+    }
+
+    private func gust() {
+        guard !Motion.reduced else { return }
+        for (index, star) in stars.enumerated() {
+            Dusk.glint(star, delay: Double(index) * 0.35, scale: 2)
+        }
+        let drift = CABasicAnimation(keyPath: "locations")
+        drift.fromValue = [0, 0.5, 1]
+        drift.toValue = [0, 0.2, 1]
+        drift.duration = 3.5
+        drift.autoreverses = true
+        drift.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        line.add(drift.ambient(), forKey: "drift")
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -1039,6 +1254,12 @@ final class DuskFocusChrome: FocusChrome {
         }
         tail.lineWidth = width + 2.5
         comet.lineWidth = width + 0.6
+        motes.frame = bounds
+        motes.emitterPosition = CGPoint(x: ring.midX, y: ring.maxY + 1)
+        motes.emitterSize = CGSize(width: ring.width * 0.9, height: 1)
+        burst.frame = bounds
+        burst.emitterPosition = CGPoint(x: ring.midX, y: ring.midY)
+        burst.emitterSize = ring.size
     }
 
     /// The comet, once round, slowly, its tail behind it.
@@ -1065,6 +1286,8 @@ final class DuskFocusChrome: FocusChrome {
 
     override func arrived() {
         guard !Motion.reduced else { return }
+        Arcane.burst(burst, strength: 1, for: 0.18)
+        orbit()
         // a shockwave out from the window, lavender then the afterglow
         for (index, shape) in [shock, shockWarm].enumerated() {
             let out = CABasicAnimation(keyPath: "transform.scale")

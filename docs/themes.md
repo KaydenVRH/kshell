@@ -105,30 +105,21 @@ is a frame of that same scene.
   Switching draws one bone line across the screen and leaves slate behind
   it.
 
-- **Dusk** — the evening, seen from orbit: lavender into peach on a
-  plum-indigo night, rose between them. Menus are born out of a star: a
-  point of light ignites where the menu will be and bursts into stardust,
-  and the menu opens out of it as a widening portal with a shockwave of
-  light riding its edge; closing, the portal collapses back into the star,
-  which flares and goes out. Each menu is a patch of deep sky — stars on
-  three layers drifting at their own speeds, nebulae, the galaxy's band, a
-  constellation that draws itself, a crescent moon, the odd meteor — and its
-  top edge bows like a planet's horizon seen from orbit, a thin atmosphere
-  lit along it and the sun coming up over it. The bar is a beam of light strung
-  between two stars — each end narrows and finishes in a four-point star,
-  lavender at one end, the afterglow at the other — and a strip of night
-  sky: stars, a nebula band warming toward the sunset end, the Plough in the
-  middle, meteors, and every few minutes a satellite drifting across. The
-  focused workspace is a ringed planet with a moon on its ring, and the clock
-  carries tonight's moon in its real phase. Switching workspaces goes to warp
-  — the stars stream past behind the windows and each window trails a
-  comet's tail. The focused window has a star on each corner, a comet that
-  runs round it now and then and a shockwave of light as focus lands; the
-  pointer trails stardust. Toggles' knobs are moons — a crescent off, full
-  on — and the empty states are ringed planets. Its wallpaper (lwp's `dusk`)
-  is the evening over a lake: mountains, a crescent moon with the old moon in
-  its arms, the galaxy, fireflies and meteors. Switching jumps out of
-  hyperspace into the evening (`kshell trigger dusk_fall`).
+- **Dusk** — the evening seen from orbit: lavender into peach on a
+  plum-indigo night, rose between them. Everything wears one outline — the
+  bar, the menus and the focused window glow lavender into peach and breathe
+  slowly, with a star on each corner — and on the wall clock they gust
+  together: stardust rises off them, a shimmer crosses them, a comet traces
+  their outlines and their stars glint. Menus are born out of a star as a
+  widening portal and collapse back into it; inside, a patch of deep sky
+  under a planet's lit horizon. The bar's ends finish in stars; the focused
+  workspace is a ringed planet, the clock carries tonight's moon. Workspace
+  switches go to warp, stardust trails the pointer, and switching in jumps
+  out of hyperspace (`kshell trigger dusk_fall`). Its wallpapers are lwp
+  shaders: `dusk-orbit` (a planet's night side, the sunrise along its
+  atmosphere, cities glittering), and as variants `dusk-nebula`,
+  `dusk-rings` (a ringed giant and its moons) and `dusk` (the evening over a
+  lake).
 
 ## The calm themes
 

@@ -93,4 +93,13 @@ extension CAAnimation {
         preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
         return self
     }
+
+    /// Slower still, for a breath on something always on screen (Dusk's bar
+    /// and window border): 15 frames a second is plenty for a glow easing up
+    /// and down over seconds.
+    @discardableResult
+    func slowAmbient() -> Self {
+        preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 15, preferred: 15)
+        return self
+    }
 }

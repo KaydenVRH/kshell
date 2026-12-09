@@ -72,7 +72,7 @@ struct BarChrome: NSViewRepresentable {
 
     /// Whether the theme has menu chrome for the plate (and so no bar trim).
     static func dresses(_ theme: Theme) -> Bool {
-        Arcane.isArcane(theme) || Eclipse.isEclipse(theme) || Neon.isNeon(theme)
+        Arcane.isArcane(theme) || Eclipse.isEclipse(theme) || Neon.isNeon(theme) || Dusk.isDusk(theme)
     }
 
     func makeNSView(context: Context) -> NSView { BarChromeView(style: style, edge: edge, theme: theme) }
@@ -96,6 +96,13 @@ final class BarChromeView: NSView {
             sweep = SunSweep()
         } else if Arcane.isArcane(theme) {
             chrome = ArcaneChromeView(frame: .zero)
+            sweep = nil
+        } else if Dusk.isDusk(theme) {
+            // Dusk: the menus' outline, breath and gusts, the sky left to
+            // the bar's own background
+            let dusk = DuskChromeView(frame: .zero)
+            dusk.compact = true
+            chrome = dusk
             sweep = nil
         } else if Neon.isNeon(theme) {
             let neon = NeonChromeView(frame: .zero)
