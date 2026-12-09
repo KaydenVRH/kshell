@@ -6,7 +6,9 @@ import SwiftUI
 ///
 /// After the Omarchy theme of that name: a near-monochrome slate night —
 /// grey text on near-black, hairlines in a cool stone grey — and a single
-/// warm colour kept for the one thing that matters at a time: an ember red.
+/// warm colour kept for the one thing that matters at a time: bone white,
+/// like the paper of its wallpaper's ink drawing. (The code calls it the
+/// ember, after the red it began as.)
 /// Nothing glows, nothing drifts. Panels are square sheets with their big
 /// corner folded back in a bevel, the ember lying along the fold. Motion is
 /// the point: menus snap open out of an ember hairline in about a tenth of a
@@ -21,10 +23,11 @@ public enum Solitude {
     /// The slate: cool stone grey, its hairlines and quiet surfaces (the
     /// theme's accent).
     static var slate = NSColor(red: 0.66, green: 0.68, blue: 0.69, alpha: 1)
-    /// The ember: the one warm colour (the highlight).
-    static var ember = NSColor(red: 0.87, green: 0.38, blue: 0.27, alpha: 1)
-    /// The ember's softer orange (the theme's `mid`).
-    static var orange = NSColor(red: 0.85, green: 0.49, blue: 0.29, alpha: 1)
+    /// The ember: the one warm colour (the highlight) — bone white, like old
+    /// paper, by default.
+    static var ember = NSColor(red: 0.85, green: 0.80, blue: 0.69, alpha: 1)
+    /// The ember's softer shade (the theme's `mid`).
+    static var orange = NSColor(red: 0.75, green: 0.70, blue: 0.60, alpha: 1)
     /// The night behind it all (the theme's background, opaque).
     static var night = NSColor(red: 0.063, green: 0.075, blue: 0.082, alpha: 1)
 

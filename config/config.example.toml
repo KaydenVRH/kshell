@@ -482,26 +482,24 @@ mid            = "#FF6A2B"
 background     = "#050506CC"
 
 [[theme_launcher.themes]]
-# Solitude: flat dark slate, crisp hairlines and one ember. Grey text, cool
-# slate for anything that moves, an ember caret on what you've picked and an
-# ember tick on the focus border. The wallpaper is a still slate dusk (lwp's
-# `solitude` shader: a dark gradient with one faint ember glow low on the
-# horizon, all but static). Nothing glows and nothing drifts: panels are square
-# with one corner folded back, snapping out of an ember hairline in about a
-# tenth of a second with no overshoot and shutting faster still. Switching to it
-# draws one ember line across the screen and leaves slate behind it.
+# Solitude: flat dark slate, crisp hairlines and one bone white, like old
+# paper. Grey text, cool slate for anything that moves, a bone caret on what
+# you've picked and a bone tick on the focus border. No live wallpaper: just
+# the still picture. Nothing glows and nothing drifts: panels are square with
+# one corner folded back, snapping out of a bone hairline in about a tenth of a
+# second with no overshoot and shutting faster still. Switching to it draws
+# one bone line across the screen and leaves slate behind it.
 name           = "Solitude"
-variant        = "Ember"          # its name in the variant menu
+variant        = "Bone"           # its name in the variant menu
 kitty          = "solitude.conf"
 nvim           = "solitude"
 claude         = "solitude"
 wallpaper      = "wallpapers/solitude.png"
-shader         = "solitude"
 accent         = "#A8ADB0"
-highlight      = "#DE6145"
+highlight      = "#D9CCAF"
 foreground     = "#CACCCC"
 dim            = "#798186"
-mid            = "#D87C4A"
+mid            = "#BFB39A"
 
 [[theme_launcher.themes]]
 # Dusk: the sky just after sunset. A deep plum-indigo ground, lavender for

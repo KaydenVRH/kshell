@@ -1,7 +1,7 @@
 -- solitude.lua — Solitude colorscheme
 --
--- Flat dark slate and one ember: slate for the chrome, ashen reds and
--- warm orange for keywords and functions, sage for strings, gold for
+-- Flat dark slate and one bone white: slate for the chrome, ashen reds
+-- for keywords, bone for functions, sage for strings, gold for
 -- numbers, comments greyed out of the way.
 
 vim.cmd("hi clear")
@@ -18,7 +18,7 @@ local c = {
   accent_b  = "#cacccc",
   type      = "#d9dbdc",
   type_b    = "#a5aeb4",
-  func      = "#d87c4a",
+  func      = "#bfb39a",
   string    = "#629c7d",
   string_b  = "#7fb497",
   number    = "#e5a72a",
@@ -26,16 +26,16 @@ local c = {
   info      = "#5d6367",
   info_b    = "#798186",
   error     = "#c53030",
-  error_b   = "#de6145",
+  error_b   = "#df6464",
   selection = "#343d41",
   -- the syntax, after ashen
-  ember     = "#de6145",
+  ember     = "#d9ccaf",
   keyword   = "#c53030",
   kind      = "#4a8b8b",
   property  = "#d1728c",
   label     = "#6e91c4",
   boolean   = "#bd4c4c",
-  escape    = "#e49a44",
+  escape    = "#cfc2a6",
   comment   = "#737373",
   doc       = "#949494",
   operator  = "#a7a7a7",

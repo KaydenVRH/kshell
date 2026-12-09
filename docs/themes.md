@@ -96,14 +96,14 @@ is a frame of that same scene.
   away with chips flying. A glint slides along the frame, the bar and the
   focus border together now and then, and rests in between. Switching strikes
   the screen like a pane, then fuses the cracks and polishes it smooth.
-- **Solitude** — the quiet one: flat dark slate, crisp hairlines and one ember.
-  Panels are square, one corner folded back; they snap out of an ember
-  hairline in about a tenth of a second, hard and with no overshoot, and shut
-  faster still. An ember caret marks what you've picked, an ember tick sits on
-  the focus border, and nothing glows, drifts or trails the pointer. Its
-  wallpaper is all but still: a slate dusk with one faint ember glow on the
-  horizon. Switching draws one ember line across the screen and leaves slate
-  behind it.
+- **Solitude** — the quiet one: flat dark slate, crisp hairlines and one
+  bone white, like old paper. Panels are square, one corner folded back;
+  they snap out of a bone hairline in about a tenth of a second, hard and
+  with no overshoot, and shut faster still. A bone caret marks what you've
+  picked, a bone tick sits on the focus border, and nothing glows, drifts or
+  trails the pointer. Its wallpaper is a still picture — no live wallpaper.
+  Switching draws one bone line across the screen and leaves slate behind
+  it.
 
 - **Dusk** — the evening, seen from orbit: lavender into peach on a
   plum-indigo night, rose between them. Menus are born out of a star: a
