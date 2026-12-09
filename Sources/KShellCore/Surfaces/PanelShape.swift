@@ -910,14 +910,18 @@ public enum PanelGeometry {
 
     /// The outline, only where the Dusk portal has opened.
     private static func irised(in rect: CGRect, style: PanelStyle) -> CGPath {
-        var whole = style
-        whole.iris = 1
-        let outline = path(in: rect, style: whole)
         let r = irisRadius(in: rect, iris: style.iris)
         guard r > 0.5 else { return CGMutablePath() }
         let disc = CGPath(ellipseIn: CGRect(x: rect.midX - r, y: rect.midY - r, width: r * 2, height: r * 2),
                           transform: nil)
-        return outline.intersection(disc)
+        // Still inside the outline (it reaches at least half the short side
+        // less its curves): the disc is the shape, no boolean work needed —
+        // which this is asked for every frame of the opening.
+        let inscribed = min(rect.width, rect.height) / 2 - max(style.limb, style.radius * 0.3) - 1
+        if r <= inscribed { return disc }
+        var whole = style
+        whole.iris = 1
+        return path(in: rect, style: whole).intersection(disc)
     }
 
     /// How far each of the Dusk bar's starred ends reaches in from its tip:

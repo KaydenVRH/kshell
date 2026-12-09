@@ -199,6 +199,26 @@ public enum Dusk {
         layer.add(pulse, forKey: "twinkle")
     }
 
+    /// One twinkle and back: for the always-on surfaces, which twinkle in
+    /// gusts now and then instead of all the time (a layer animating for
+    /// good keeps its window — and the blurred glass behind it — redrawing).
+    static func glint(_ layer: CALayer, delay: Double = 0, scale: CGFloat = 1.8) {
+        let now = CACurrentMediaTime() + delay
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        fade.values = [layer.opacity, min(1, layer.opacity * 1.6), layer.opacity * 0.3, layer.opacity]
+        fade.keyTimes = [0, 0.25, 0.6, 1]
+        let grow = CAKeyframeAnimation(keyPath: "transform.scale")
+        grow.values = [1, scale, 0.8, 1]
+        grow.keyTimes = [0, 0.25, 0.6, 1]
+        let group = CAAnimationGroup()
+        group.animations = [fade, grow]
+        group.duration = 1.4
+        group.beginTime = now
+        group.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        group.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+        layer.add(group, forKey: "glint")
+    }
+
     /// A slow drift back and forth by `by`, forever: the parallax of a layer
     /// of the sky.
     static func drift(_ layer: CALayer, by: CGSize, period: Double) {
@@ -350,7 +370,9 @@ public enum Dusk {
         }
 
         /// Draw it: each star comes out, then the lines run between them.
-        func draw(after delay: Double) {
+        /// `twinkling` keeps its stars twinkling afterwards (for a menu, which
+        /// is only open a moment — not for the bar).
+        func draw(after delay: Double, twinkling: Bool = true) {
             guard !Motion.reduced else { return }
             let now = CACurrentMediaTime()
             for (index, star) in stars.enumerated() {
@@ -361,7 +383,9 @@ public enum Dusk {
                 out.beginTime = now + delay + Double(index) * 0.06
                 out.fillMode = .backwards
                 star.add(out, forKey: "out")
-                twinkle(star, period: 2.2 + Double(index % 3) * 0.7, low: 0.45, offset: delay + 0.6 + Double(index) * 0.2)
+                if twinkling {
+                    twinkle(star, period: 2.2 + Double(index % 3) * 0.7, low: 0.45, offset: delay + 0.6 + Double(index) * 0.2)
+                }
             }
             let trace = CABasicAnimation(keyPath: "strokeEnd")
             trace.fromValue = 0
@@ -564,6 +588,9 @@ final class DuskChromeView: NSView, ThemeChrome {
     ], locations: [0, 0.55, 1], start: CGPoint(x: 0.5, y: 1), end: CGPoint(x: 0.5, y: 0))
 
     private var fitted: CGSize = .zero
+    /// The size and outline last laid out for: opening, the panel calls
+    /// `fit` every frame at the same size, and none of this needs redoing.
+    private var fittedFor: (CGSize, PanelStyle?)?
     private var recurring: [Recurring] = []
 
     override init(frame: NSRect) {
@@ -644,13 +671,15 @@ final class DuskChromeView: NSView, ThemeChrome {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     func fit(size: NSSize, style: PanelStyle?) {
+        var resting = style
+        resting?.iris = 1
+        if let (s, st) = fittedFor, s == size, st == resting { return }
+        fittedFor = (size, resting)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         let bounds = CGRect(origin: .zero, size: size)
         let inner = bounds.insetBy(dx: 0.5, dy: 0.5)
-        var resting = style
-        resting?.iris = 1
         let edge = resting.map { PanelGeometry.path(in: inner, style: $0) } ?? CGPath(rect: inner, transform: nil)
         rim.fit(bounds, path: edge)
         sky.frame = bounds
@@ -728,7 +757,7 @@ final class DuskChromeView: NSView, ThemeChrome {
             out.beginTime = now + delay
             out.fillMode = .backwards
             item.layer.add(out, forKey: "out")
-            if item.star.tier == 2 || index % 3 == 0 {
+            if item.star.tier == 2 {
                 Dusk.twinkle(item.layer, period: 1.8 + Double(index % 5) * 0.6, low: 0.3, offset: delay + 0.45)
             }
         }
@@ -739,13 +768,6 @@ final class DuskChromeView: NSView, ThemeChrome {
         dustIn.beginTime = now + 0.05
         dustIn.fillMode = .backwards
         dust.add(dustIn, forKey: "in")
-
-        // the layers of the sky drift at their own speeds
-        Dusk.drift(dust, by: CGSize(width: 8, height: 3), period: 26)
-        Dusk.drift(starDeck, by: CGSize(width: 16, height: 6), period: 22)
-        for (index, cloud) in clouds.enumerated() {
-            Dusk.drift(cloud, by: CGSize(width: 18 - CGFloat(index) * 5, height: 8), period: 17 + Double(index) * 4)
-        }
 
         // the sun comes up over the horizon and the atmosphere lights either
         // way from it
@@ -772,15 +794,6 @@ final class DuskChromeView: NSView, ThemeChrome {
         stretch.fillMode = .backwards
         stretch.timingFunction = ease
         sunStreak.add(stretch, forKey: "stretch")
-        let sunPulse = CABasicAnimation(keyPath: "opacity")
-        sunPulse.fromValue = 1
-        sunPulse.toValue = 0.65
-        sunPulse.duration = 2.6
-        sunPulse.autoreverses = true
-        sunPulse.repeatCount = .infinity
-        sunPulse.beginTime = now + 0.9
-        sunPulse.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 24, preferred: 15)
-        sunGlow.add(sunPulse, forKey: "pulse")
 
         for (key, from, to) in [("strokeStart", Self.sunAt, CGFloat(0)), ("strokeEnd", Self.sunAt, CGFloat(1))] {
             let light = CABasicAnimation(keyPath: key)
@@ -895,7 +908,6 @@ final class DuskFramePanel: FrameOverlayPanel {
             star.position = point
             star.opacity = index == 0 ? 1 : 0.75
             root.layer?.addSublayer(star)
-            if !Motion.reduced { Dusk.twinkle(star, period: 3 + Double(index) * 0.7, low: 0.35, offset: Double(index)) }
         }
     }
 }
@@ -980,7 +992,6 @@ final class DuskFocusChrome: FocusChrome {
             let star = Dusk.starLayer(size: index == 0 ? 3.2 : 2.4, colour: index == 3 ? Dusk.glow : Dusk.moon, bright: true)
             star.opacity = index == 0 ? 1 : 0.8
             layer?.addSublayer(star)
-            if !Motion.reduced { Dusk.twinkle(star, period: 2.6 + Double(index) * 0.6, low: 0.35, offset: Double(index) * 0.7) }
             return star
         }
 

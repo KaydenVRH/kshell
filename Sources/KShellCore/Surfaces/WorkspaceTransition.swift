@@ -127,8 +127,10 @@ public final class WorkspaceTransition {
         // The display the switch will most likely happen on: the focused one.
         let likely = NSScreen.main.map { (id: $0.displayID, scale: $0.backingScaleFactor) }
         // lwp can lift its wallpaper over the windows: then the desktop keeps
-        // moving behind the slide, and needs no picture of its own.
-        let live = WallpaperCover.available
+        // moving behind the slide, and needs no picture of its own. Only for
+        // a wallpaper that moves enough to be seen to: a near-still one
+        // slides over a still of itself, which is a good deal quicker.
+        let live = WallpaperCover.lively
         queue.async { [weak self] in
             guard let self else { return }
             // Taking the picture and asking aerospace what the switch will do

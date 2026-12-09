@@ -38,6 +38,21 @@ final class WallpaperCover {
         return kill(pid, 0) == 0
     }
 
+    /// Whether the running wallpaper moves enough for a workspace switch to
+    /// keep it live behind the slide. A near-still one (lwp draws it at
+    /// under 25 frames a second: Dusk, Solitude, Paper, Moss) does better
+    /// with the plain switch over a still of the desktop: lifting the
+    /// wallpaper costs every translucent window two extra pictures each way,
+    /// a quarter of a second nobody would see the wallpaper move in.
+    static var lively: Bool {
+        guard available, let text = try? String(contentsOfFile: clockFile, encoding: .utf8) else { return false }
+        let fps = text.split(whereSeparator: \.isWhitespace)
+            .first { $0.hasPrefix("fps=") }
+            .flatMap { Double($0.dropFirst(4)) }
+        // an lwp that doesn't say draws at 30
+        return (fps ?? 30) >= 25
+    }
+
     /// Lift the wallpaper over the display whose AppKit frame starts at
     /// `origin`, with `backdrop` where it was — and wait until it has. Off the
     /// main thread: it waits on lwp.

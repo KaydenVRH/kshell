@@ -85,6 +85,9 @@ final class DuskBarSkyView: NSView {
             Recurring(every: 37, after: 11) { [weak self] in
                 if Double.random(in: 0..<1) < 0.7 { self?.meteor() }
             },
+            // a few stars glint at a time, now and then — not all of them all
+            // the time, which kept the bar's glass redrawing for good
+            Recurring(every: 9, after: 3) { [weak self] in self?.gust() },
             // and every few minutes a satellite crosses, slowly, blinking
             Recurring(every: 173, after: 47) { [weak self] in self?.satellite() },
         ]
@@ -118,18 +121,6 @@ final class DuskBarSkyView: NSView {
                 endGlows[index].isHidden = false
                 endStars[index].position = centre
                 endStars[index].isHidden = false
-                if !Motion.reduced {
-                    Dusk.twinkle(endStars[index], period: 3.2 + Double(index) * 0.9, low: 0.45, offset: Double(index) * 1.3)
-                    let breathe = CABasicAnimation(keyPath: "opacity")
-                    breathe.fromValue = 1
-                    breathe.toValue = 0.55
-                    breathe.duration = 2.8 + Double(index) * 0.7
-                    breathe.autoreverses = true
-                    breathe.repeatCount = .infinity
-                    breathe.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                    breathe.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 20, preferred: 15)
-                    endGlows[index].add(breathe, forKey: "breathe")
-                }
             }
         } else {
             for layer in endGlows as [CALayer] + endStars { layer.isHidden = true }
@@ -157,16 +148,27 @@ final class DuskBarSkyView: NSView {
             dot.position = CGPoint(x: star.point.x * b.width, y: star.point.y * b.height)
             dot.opacity = star.alpha * 0.9
             sky.insertSublayer(dot, below: plough.layer)
-            if !Motion.reduced, index % 4 == 0 {
-                Dusk.twinkle(dot, period: 2.4 + Double(index % 5) * 0.8, low: 0.25, offset: Double(index % 7) * 0.4)
-            }
             return dot
         }
 
         // the Plough, in the middle
         let boxH = max(12, h - 12), boxW = boxH * Dusk.plough.aspect
         plough.fit(CGRect(x: b.midX - boxW / 2, y: (h - boxH) / 2, width: boxW, height: boxH))
-        if !Motion.reduced { plough.draw(after: 0.6) }
+        if !Motion.reduced { plough.draw(after: 0.6, twinkling: false) }
+    }
+
+    /// A gust: a few stars glint once, one after another, and every third
+    /// time one of the stars at the ends.
+    private var gusts = 0
+    private func gust() {
+        guard window != nil, !Motion.reduced, !stars.isEmpty else { return }
+        gusts += 1
+        for k in 0..<3 {
+            Dusk.glint(stars.randomElement()!, delay: Double(k) * 0.35)
+        }
+        if gusts % 3 == 0, let end = endStars.filter({ !$0.isHidden }).randomElement() {
+            Dusk.glint(end, delay: 0.5, scale: 1.5)
+        }
     }
 
     /// A satellite: a point of light drifting the length of the bar in half a
@@ -441,6 +443,11 @@ final class DuskWarp {
     private var streaks: [(layer: CAGradientLayer, depth: CGFloat, y: CGFloat)] = []
     private var offsets: [CGFloat] = []
     private let width: CGFloat
+    /// The way the bright ends point (set once per direction, not per frame).
+    private var facing: CGFloat = 0
+    /// Streaks are drawn this long and stretched by their transform, so a
+    /// change of speed never re-renders a gradient.
+    private static let unit: CGFloat = 100
 
     init(bounds: CGRect) {
         width = bounds.width
@@ -451,7 +458,7 @@ final class DuskWarp {
             let colour = index % 5 == 0 ? Dusk.glow : index % 4 == 0 ? Dusk.accent : index % 7 == 0 ? Dusk.rose : Dusk.moon
             let streak = CAGradientLayer()
             let thick = 0.8 + depth * 1.2
-            streak.bounds = CGRect(x: 0, y: 0, width: 10, height: thick)
+            streak.bounds = CGRect(x: 0, y: 0, width: Self.unit, height: thick)
             streak.cornerRadius = thick / 2
             streak.colors = [colour.withAlphaComponent(0).cgColor, colour.withAlphaComponent(0.75).cgColor,
                              Dusk.moon.cgColor]
@@ -473,17 +480,21 @@ final class DuskWarp {
         let s = min(5, abs(speed))
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        let turn = sign != facing
+        facing = sign
         for (index, item) in streaks.enumerated() {
             var x = offsets[index] + sign * s * width * item.depth * 0.5 * CGFloat(dt)
             let length = 6 + s * 150 * item.depth
             if x > width + length { x -= width + length * 2 }
             if x < -length { x += width + length * 2 }
             offsets[index] = x
-            item.layer.bounds.size.width = length
             item.layer.position = CGPoint(x: x, y: item.y)
-            // the gradient's bright end leads
-            item.layer.startPoint = CGPoint(x: sign > 0 ? 0 : 1, y: 0.5)
-            item.layer.endPoint = CGPoint(x: sign > 0 ? 1 : 0, y: 0.5)
+            item.layer.transform = CATransform3DMakeScale(length / Self.unit, 1, 1)
+            if turn {
+                // the gradient's bright end leads
+                item.layer.startPoint = CGPoint(x: sign > 0 ? 0 : 1, y: 0.5)
+                item.layer.endPoint = CGPoint(x: sign > 0 ? 1 : 0, y: 0.5)
+            }
             item.layer.opacity = Float(min(1, s * 0.45) * (0.35 + 0.65 * item.depth))
         }
         CATransaction.commit()
@@ -496,6 +507,10 @@ final class DuskWarp {
 final class DuskCometTail {
     let layer = CAGradientLayer()
     private let wedge = CAShapeLayer()
+    /// The window size and direction the wedge was drawn for; it's drawn
+    /// `unit` long and stretched by the layer's transform after that.
+    private var drawn: (CGSize, Bool)?
+    private static let unit: CGFloat = 100
 
     init() {
         layer.colors = [Dusk.moon.withAlphaComponent(0.3).cgColor, Dusk.accent.withAlphaComponent(0.2).cgColor,
@@ -509,16 +524,26 @@ final class DuskCometTail {
     /// For a window `size` big moving at `pace` screen-widths a second
     /// (positive to the right).
     func update(size: CGSize, pace: CGFloat) {
-        let length = min(240, abs(pace) * 80)
-        guard length > 4 else {
+        let reach = min(240, abs(pace) * 80)
+        guard reach > 4 else {
             layer.opacity = 0
             return
         }
         let right = pace > 0
         let h = size.height * 0.6
-        layer.frame = CGRect(x: right ? -length : size.width, y: (size.height - h) / 2, width: length, height: h)
+        // stretched out from the window's trailing edge
+        layer.transform = CATransform3DMakeScale(reach / Self.unit, 1, 1)
+        layer.opacity = Float(min(0.85, abs(pace) * 0.4))
+        if let (s, r) = drawn, s == size, r == right { return }
+        drawn = (size, right)
+        let unitLength = Self.unit
+        layer.transform = CATransform3DIdentity
+        layer.anchorPoint = CGPoint(x: right ? 1 : 0, y: 0.5)
+        layer.frame = CGRect(x: right ? -unitLength : size.width, y: (size.height - h) / 2, width: unitLength, height: h)
+        layer.transform = CATransform3DMakeScale(reach / Self.unit, 1, 1)
         layer.startPoint = CGPoint(x: right ? 1 : 0, y: 0.5)
         layer.endPoint = CGPoint(x: right ? 0 : 1, y: 0.5)
+        let length = unitLength
         let path = CGMutablePath()
         if right {
             path.move(to: CGPoint(x: length, y: 0))
@@ -538,6 +563,5 @@ final class DuskCometTail {
         path.closeSubpath()
         wedge.frame = layer.bounds
         wedge.path = path
-        layer.opacity = Float(min(0.85, abs(pace) * 0.4))
     }
 }
