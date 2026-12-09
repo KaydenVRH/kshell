@@ -230,10 +230,15 @@ final class DeckModel: ObservableObject {
         let count = cards.count
         guard count > 0 else { return }
         let clamped = max(0, min(count - 1, target))
-        index = clamped
+        // Both in one animated change: set apart, SwiftUI drew them in one
+        // update without the animation, and the hand jumped instead of sliding.
         if animated {
-            withAnimation(.spring(response: 0.44, dampingFraction: 0.8)) { position = Double(clamped) }
+            withAnimation(.spring(response: 0.44, dampingFraction: 0.8)) {
+                index = clamped
+                position = Double(clamped)
+            }
         } else {
+            index = clamped
             position = Double(clamped)
         }
         prefetch()
