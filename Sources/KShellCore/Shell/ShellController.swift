@@ -19,6 +19,8 @@ public final class ShellController {
     private var webPanels: WebPanels?
     private var wallpaperLauncher: WallpaperLauncher?
     private var themeLauncher: ThemeLauncher?
+    /// The theme deck (alt-t): every theme as a card in a fanned hand.
+    private var themeDeck: ThemeDeck?
     private var mediaCenter: MediaIsland?
     private var musicLauncher: MusicPanel?
     private var musicLibrary: MusicLibrary?
@@ -129,6 +131,7 @@ public final class ShellController {
         BarScroll.stop()
         wallpaperLauncher?.hide()
         themeLauncher?.hide(animated: false)
+        themeDeck?.hide()
         mediaCenter?.hide(animated: false)
         musicLauncher?.hide(animated: false)
         bluetoothMenu?.hide(animated: false)
@@ -228,9 +231,11 @@ public final class ShellController {
         eventTokens.append(bus.observe("wallpaper_launcher_toggle") { [weak self] _ in self?.wallpaperLauncher?.toggle() })
         eventTokens.append(bus.observe("wallpaper_launcher_open") { [weak self] _ in self?.wallpaperLauncher?.show() })
         eventTokens.append(bus.observe("wallpaper_launcher_close") { [weak self] _ in self?.wallpaperLauncher?.hide() })
-        eventTokens.append(bus.observe("theme_launcher_toggle") { [weak self] _ in self?.themeLauncher?.toggle() })
-        eventTokens.append(bus.observe("theme_launcher_open") { [weak self] _ in self?.themeLauncher?.show() })
-        eventTokens.append(bus.observe("theme_launcher_close") { [weak self] _ in self?.themeLauncher?.hide() })
+        // alt-t: the theme deck. The grid of cards it replaced is still there.
+        eventTokens.append(bus.observe("theme_launcher_toggle") { [weak self] _ in self?.themeDeck?.toggle() })
+        eventTokens.append(bus.observe("theme_launcher_open") { [weak self] _ in self?.themeDeck?.show() })
+        eventTokens.append(bus.observe("theme_launcher_close") { [weak self] _ in self?.themeDeck?.hide() })
+        eventTokens.append(bus.observe("theme_grid_toggle") { [weak self] _ in self?.themeLauncher?.toggle() })
         eventTokens.append(bus.observe("media_play_pause") { _ in MediaMonitor.shared.control(.playPause) })
         eventTokens.append(bus.observe("media_next") { _ in MediaMonitor.shared.control(.next) })
         eventTokens.append(bus.observe("media_previous") { _ in MediaMonitor.shared.control(.previous) })
@@ -507,6 +512,7 @@ public final class ShellController {
         scriptLauncher?.hide()
         wallpaperLauncher?.hide()
         themeLauncher?.hide(animated: false)
+        themeDeck?.hide()
         mediaCenter?.hide(animated: false)
         makeAppLauncher()
         makeScriptLauncher()
@@ -625,6 +631,7 @@ public final class ShellController {
             claudeMenu?.hide()
             wallpaperLauncher?.hide()
             themeLauncher?.hide(animated: false)
+        themeDeck?.hide()
             mediaCenter?.hide(animated: false)
         }
         updateAutoHide()
@@ -674,6 +681,13 @@ public final class ShellController {
     /// here. The picker is updated in place rather than re-created, so it never
     /// blinks or re-animates while it is open.
     private func makeThemeLauncher() {
+        if themeDeck == nil {
+            themeDeck = ThemeDeck(
+                viewModel: viewModel,
+                themes: { [weak self] in self?.loader.config.themeLauncher ?? ThemeLauncherConfig() },
+                reload: { [weak self] in self?.loader.reloadNow() }
+            )
+        }
         let config = loader.config.themeLauncher
         if let existing = themeLauncher {
             existing.update(config: config, activeName: viewModel.theme.name)

@@ -143,10 +143,18 @@ the deck lists with the rest.
 
 ## Themes — `alt-t`
 
-Every theme as a card with its wallpaper and colours; `⏎` puts it on and the
-menu stays open so you can try the next. See [Themes](themes.md).
+A deck like the wallpapers': every theme as a card in a fanned hand along the
+bottom of the screen — its wallpaper, its name and palette along the foot,
+LIVE when its wallpaper is a shader, WEARING on the one you have on — each
+card lit in its own accent, its colours glowing behind the hand. `←` `→` (or
+`h` `l`, the wheel, a swipe, a drag) slide the hand; `↑` `↓` (or `j` `k`, or
+the chips under it) turn the middle card through its variants; `space` shows
+the theme across the whole screen — its wallpaper with a bar and a terminal
+in its colours over it — and `⏎` puts it on everywhere. `r` picks one at
+random. See [Themes](themes.md).
 
-`theme_launcher_toggle`
+`theme_launcher_toggle` — and `theme_grid_toggle` for the grid of cards it
+replaced, where a theme can be put on and the menu stays open to try the next.
 
 ## Music — `alt-a`
 

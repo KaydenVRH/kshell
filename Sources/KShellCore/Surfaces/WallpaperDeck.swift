@@ -588,14 +588,15 @@ enum DeckThumbs {
     }
 
     static func thumbnail(for card: DeckModel.Card) -> NSImage? {
-        let source: URL
         switch card.kind {
-        case .still(let url), .shader(_, let url): source = url
-        case .video(let url):
-            guard let frame = frame(of: url) else { return nil }
-            source = frame
+        case .still(let url), .shader(_, let url): return thumbnail(of: url)
+        case .video(let url): return frame(of: url).flatMap(thumbnail(of:))
         case .wallhaven: return nil
         }
+    }
+
+    /// Any picture file at card size, kept on disk.
+    static func thumbnail(of source: URL) -> NSImage? {
         let stamp = (try? FileManager.default.attributesOfItem(atPath: source.path)[.modificationDate] as? Date)?
             .timeIntervalSince1970 ?? 0
         let key = SHA256.hash(data: Data("\(source.path)|\(stamp)".utf8)).prefix(10).map { String(format: "%02x", $0) }.joined()
