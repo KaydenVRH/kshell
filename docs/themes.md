@@ -114,7 +114,9 @@ is a frame of that same scene.
   three layers drifting at their own speeds, nebulae, the galaxy's band, a
   constellation that draws itself, a crescent moon, the odd meteor — and its
   top edge bows like a planet's horizon seen from orbit, a thin atmosphere
-  lit along it and the sun coming up over it. The bar is a strip of night
+  lit along it and the sun coming up over it. The bar is a beam of light strung
+  between two stars — each end narrows and finishes in a four-point star,
+  lavender at one end, the afterglow at the other — and a strip of night
   sky: stars, a nebula band warming toward the sunset end, the Plough in the
   middle, meteors, and every few minutes a satellite drifting across. The
   focused workspace is a ringed planet with a moon on its ring, and the clock

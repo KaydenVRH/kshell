@@ -27,8 +27,9 @@ enum BarPlate {
         }()
         // fillets no wider than the gap they curve across
         style.filletRadius = min(style.filletRadius, gap)
-        // too thin to bow like a menu's horizon
+        // too thin to bow like a menu's horizon; Dusk's ends finish in stars
         style.limb = 0
+        if Dusk.isDusk(viewModel.theme) { style.spike = Dusk.barSpike }
         return style
     }
 
@@ -51,7 +52,8 @@ enum BarPlate {
     static func insets(edge: BarEdge, style: PanelStyle) -> (side: CGFloat, top: CGFloat, bottom: CGFloat) {
         let corner = max(style.notch, style.cut, style.hud, style.radius * 0.4)
         let off = style.attachment == .none ? float : 0
-        return (gap + min(corner, 16) * 0.6, edge == .top ? off : 0, edge == .bottom ? off : 0)
+        let side = style.spike > 0 ? gap + PanelGeometry.spikeLength(style) - 6 : gap + min(corner, 16) * 0.6
+        return (side, edge == .top ? off : 0, edge == .bottom ? off : 0)
     }
 }
 

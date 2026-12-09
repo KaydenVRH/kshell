@@ -33,6 +33,17 @@ final class DuskBarSkyView: NSView {
     private var stars: [CALayer] = []
     private let plough = Dusk.ConstellationLayer(Dusk.plough, lineAlpha: 0.3, starSize: 1.5)
     private let night = CALayer()
+    /// The stars the ends finish in, lit from within: a soft glow, and a
+    /// bright star at the heart of each.
+    private let endGlows: [CAGradientLayer] = [CAGradientLayer(), CAGradientLayer()]
+    private let endStars: [CALayer] = [Dusk.starLayer(size: 2.6, colour: Dusk.accent.blended(withFraction: 0.5, of: Dusk.moon)!, bright: true),
+                                       Dusk.starLayer(size: 2.6, colour: Dusk.glow.blended(withFraction: 0.4, of: Dusk.moon)!, bright: true)]
+    /// A hairline round the plate, lavender at the leading end, the afterglow
+    /// at the trailing one, so the stars at the ends read.
+    private let outline = Dusk.GradientLine(width: 1.2, colours: [
+        Dusk.accent.withAlphaComponent(0.85), Dusk.accent.withAlphaComponent(0.35), Dusk.rose.withAlphaComponent(0.3),
+        Dusk.glow.withAlphaComponent(0.4), Dusk.glow.withAlphaComponent(0.9),
+    ], locations: [0, 0.06, 0.5, 0.94, 1])
     private var fitted: CGSize = .zero
     private var recurring: [Recurring] = []
 
@@ -55,6 +66,17 @@ final class DuskBarSkyView: NSView {
         dust.fillColor = Dusk.moon.withAlphaComponent(0.55).cgColor
         sky.addSublayer(dust)
         sky.addSublayer(plough.layer)
+        for (glow, colour) in zip(endGlows, [Dusk.accent, Dusk.glow]) {
+            glow.type = .radial
+            glow.colors = [Dusk.moon.withAlphaComponent(0.9).cgColor, colour.withAlphaComponent(0.6).cgColor,
+                           colour.withAlphaComponent(0.15).cgColor, colour.withAlphaComponent(0).cgColor]
+            glow.locations = [0, 0.18, 0.55, 1]
+            glow.startPoint = CGPoint(x: 0.5, y: 0.5)
+            glow.endPoint = CGPoint(x: 1, y: 1)
+            sky.addSublayer(glow)
+        }
+        for star in endStars { sky.addSublayer(star) }
+        sky.addSublayer(outline.layer)
         sky.addSublayer(night)
 
         // now and then a meteor falls across the sky, between the ones along
@@ -82,7 +104,36 @@ final class DuskBarSkyView: NSView {
         let b = bounds
         sky.frame = b
         skyMask.frame = b
-        skyMask.path = style.map { BarPlate.path(in: b, edge: edge, style: $0) } ?? CGPath(rect: b, transform: nil)
+        // This view sits a plate's gap in from the bar's leading side (the
+        // bar pads its decorations by the gap) but runs the strip's full
+        // width, so the strip the plate is cut from starts a gap before it.
+        let strip = b.offsetBy(dx: -BarPlate.gap, dy: 0)
+        let platePath = style.map { BarPlate.path(in: strip, edge: edge, style: $0) } ?? CGPath(rect: b, transform: nil)
+        skyMask.path = platePath
+        outline.fit(b, path: platePath)
+        if let style, let stars = PanelGeometry.spikeStars(in: BarPlate.rect(in: strip, edge: edge, style: style), style: style) {
+            for (index, centre) in [stars.0, stars.1].enumerated() {
+                let r = style.spike * 2.2
+                endGlows[index].frame = CGRect(x: centre.x - r, y: centre.y - r, width: r * 2, height: r * 2)
+                endGlows[index].isHidden = false
+                endStars[index].position = centre
+                endStars[index].isHidden = false
+                if !Motion.reduced {
+                    Dusk.twinkle(endStars[index], period: 3.2 + Double(index) * 0.9, low: 0.45, offset: Double(index) * 1.3)
+                    let breathe = CABasicAnimation(keyPath: "opacity")
+                    breathe.fromValue = 1
+                    breathe.toValue = 0.55
+                    breathe.duration = 2.8 + Double(index) * 0.7
+                    breathe.autoreverses = true
+                    breathe.repeatCount = .infinity
+                    breathe.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                    breathe.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 20, preferred: 15)
+                    endGlows[index].add(breathe, forKey: "breathe")
+                }
+            }
+        } else {
+            for layer in endGlows as [CALayer] + endStars { layer.isHidden = true }
+        }
         wash.frame = b
         night.frame = b
         let h = b.height
@@ -167,11 +218,19 @@ final class DuskBarSkyView: NSView {
 /// sunset end brightest; a meteor falling along it every `driftPeriod`, on
 /// every display together.
 struct DuskBarTrim: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView { DuskBarTrimView() }
+    /// How far in from each end the line stops (where a starred end begins).
+    var inset: CGFloat = 0
+
+    func makeNSView(context: Context) -> NSView {
+        let view = DuskBarTrimView()
+        view.inset = inset
+        return view
+    }
     func updateNSView(_ view: NSView, context: Context) {}
 }
 
 final class DuskBarTrimView: NSView {
+    var inset: CGFloat = 0
     private let line = CAGradientLayer()
     private let glow = CAGradientLayer()
     private var recurring: [Recurring] = []
@@ -200,7 +259,7 @@ final class DuskBarTrimView: NSView {
     private func fall() {
         guard let layer, bounds.width > 120, window != nil else { return }
         let length = min(240, bounds.width * 0.15)
-        Dusk.meteor(in: layer, from: CGPoint(x: -4, y: 4), to: CGPoint(x: bounds.width * 0.8, y: 1),
+        Dusk.meteor(in: layer, from: CGPoint(x: inset - 4, y: 4), to: CGPoint(x: bounds.width * 0.8, y: 1),
                     length: length, width: 1.4, duration: 2.2)
     }
 
@@ -212,8 +271,9 @@ final class DuskBarTrimView: NSView {
         super.layout()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        line.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 1)
-        glow.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 3)
+        let span = max(0, bounds.width - inset * 2)
+        line.frame = CGRect(x: inset, y: 0, width: span, height: 1)
+        glow.frame = CGRect(x: inset, y: 0, width: span, height: 3)
         glow.opacity = 0.7
         CATransaction.commit()
     }

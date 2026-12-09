@@ -108,7 +108,7 @@ public struct BarView: View {
                     } else if Dusk.isDusk(viewModel.theme) {
                         // Dusk: lavender through rose into the afterglow, a
                         // meteor falling along it now and then.
-                        DuskBarTrim()
+                        DuskBarTrim(inset: plate.map { PanelGeometry.spikeLength($0) } ?? 0)
                             .frame(height: 4)
                             .allowsHitTesting(false)
                     } else if Calm.isCalm(viewModel.theme) {

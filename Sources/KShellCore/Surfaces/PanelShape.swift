@@ -104,6 +104,10 @@ public struct PanelStyle: Equatable, Sendable {
     /// Dusk: how much of the panel is there, 0…1, as a disc growing out of
     /// its middle — a portal opening. 1 is all of it.
     public var iris: CGFloat
+    /// Dusk's bar: each end narrows to a thin neck and finishes in a
+    /// four-point star this big (its horizontal radius), so the bar reads as
+    /// a beam of light strung between two stars. 0 is the usual panel.
+    public var spike: CGFloat
 
     public init(
         radius: CGFloat = SheetShape.defaultRadius,
@@ -129,7 +133,8 @@ public struct PanelStyle: Equatable, Sendable {
         fracture: CGFloat = 0,
         fold: CGFloat = 0,
         limb: CGFloat = 0,
-        iris: CGFloat = 1
+        iris: CGFloat = 1,
+        spike: CGFloat = 0
     ) {
         self.radius = radius
         self.filletRadius = filletRadius
@@ -155,6 +160,7 @@ public struct PanelStyle: Equatable, Sendable {
         self.fold = fold
         self.limb = limb
         self.iris = iris
+        self.spike = spike
     }
 
     /// The big cut's corner: the one a reader's eye lands on first. The other
@@ -290,6 +296,7 @@ public enum PanelGeometry {
         if style.bolt > 0 { return boltPath(in: rect, style: style) }
         if style.fracture > 0 { return fracturePath(in: rect, style: style) }
         if style.fold > 0 { return foldPath(in: rect, style: style) }
+        if style.spike > 0 { return spikePath(in: rect, style: style) }
         if style.limb > 0 { return limbPath(in: rect, style: style) }
         if style.hud > 0 { return hudPath(in: rect, style: style) }
         if style.cut > 0 { return cutPath(in: rect, style: style) }
@@ -911,6 +918,73 @@ public enum PanelGeometry {
         let disc = CGPath(ellipseIn: CGRect(x: rect.midX - r, y: rect.midY - r, width: r * 2, height: r * 2),
                           transform: nil)
         return outline.intersection(disc)
+    }
+
+    /// How far each of the Dusk bar's starred ends reaches in from its tip:
+    /// the star and the neck that narrows into it.
+    public static func spikeLength(_ style: PanelStyle, width: CGFloat = .infinity) -> CGFloat {
+        spikeRadius(style, width: width) * 2.9
+    }
+
+    private static func spikeRadius(_ style: PanelStyle, width: CGFloat) -> CGFloat {
+        max(0, min(style.spike, width / 8))
+    }
+
+    /// The centres of the Dusk bar's two end stars (leading, trailing).
+    public static func spikeStars(in rect: CGRect, style: PanelStyle) -> (CGPoint, CGPoint)? {
+        let s = spikeRadius(style, width: rect.width)
+        guard s > 0 else { return nil }
+        return (CGPoint(x: rect.minX + s, y: rect.midY), CGPoint(x: rect.maxX - s, y: rect.midY))
+    }
+
+    /// The Dusk bar: a long body whose ends each narrow to a neck and finish
+    /// in a four-point star — its top and bottom points reaching back out to
+    /// the body's edges, its outer point the bar's tip.
+    private static func spikePath(in rect: CGRect, style: PanelStyle) -> CGPath {
+        let s = spikeRadius(style, width: rect.width)
+        let h = rect.height / 2
+        let neck = max(1.5, h * 0.2)
+        let length = s * 2.9
+        // One end's top edge, from where the body ends to the tip, as
+        // (distance in from the tip, height above the middle).
+        func cubic(_ p0: CGPoint, _ c1: CGPoint, _ c2: CGPoint, _ p3: CGPoint, steps: Int) -> [CGPoint] {
+            (1...steps).map { i in
+                let t = CGFloat(i) / CGFloat(steps), m = 1 - t
+                return CGPoint(x: m * m * m * p0.x + 3 * m * m * t * c1.x + 3 * m * t * t * c2.x + t * t * t * p3.x,
+                               y: m * m * m * p0.y + 3 * m * m * t * c1.y + 3 * m * t * t * c2.y + t * t * t * p3.y)
+            }
+        }
+        func quad(_ p0: CGPoint, _ c: CGPoint, _ p2: CGPoint, steps: Int) -> [CGPoint] {
+            (1...steps).map { i in
+                let t = CGFloat(i) / CGFloat(steps), m = 1 - t
+                return CGPoint(x: m * m * p0.x + 2 * m * t * c.x + t * t * p2.x, y: m * m * p0.y + 2 * m * t * c.y + t * t * p2.y)
+            }
+        }
+        let start = CGPoint(x: length, y: h)
+        let throat = CGPoint(x: 2 * s, y: neck)
+        let crown = CGPoint(x: s, y: h)
+        var top = [start]
+        top += cubic(start, CGPoint(x: length - (length - 2 * s) * 0.5, y: h),
+                     CGPoint(x: 2 * s + (length - 2 * s) * 0.45, y: neck), throat, steps: 10)
+        top += quad(throat, CGPoint(x: s * 1.22, y: h * 0.22), crown, steps: 10)
+        top += quad(crown, CGPoint(x: s * 0.78, y: h * 0.22), .zero, steps: 10)
+        // the bottom edge mirrors it, from the tip back to the body
+        let bottom = top.reversed().map { CGPoint(x: $0.x, y: -$0.y) }
+
+        let path = CGMutablePath()
+        let my = rect.midY
+        // the trailing end: top in to the tip, then the bottom back out
+        path.move(to: CGPoint(x: rect.minX + length, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX - length, y: rect.maxY))
+        for p in top.dropFirst() + bottom.dropFirst() { path.addLine(to: CGPoint(x: rect.maxX - p.x, y: my + p.y)) }
+        // along the foot, then the leading end the same way, mirrored
+        path.addLine(to: CGPoint(x: rect.minX + length, y: rect.minY))
+        // (the bottom from the body in to the tip, then the top back out)
+        for p in top.map({ CGPoint(x: $0.x, y: -$0.y) }).dropFirst() + top.reversed().dropFirst() {
+            path.addLine(to: CGPoint(x: rect.minX + p.x, y: my + p.y))
+        }
+        path.closeSubpath()
+        return path
     }
 
     /// How far the Dusk limb bows on a panel this size: never more than a

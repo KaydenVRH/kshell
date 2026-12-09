@@ -57,6 +57,8 @@ public enum Dusk {
 
     /// How far a menu's far edge bows, like a planet's horizon.
     static let panelLimb: CGFloat = 7
+    /// How big the stars the bar's ends finish in are (horizontal radius).
+    static let barSpike: CGFloat = 10.5
 
     /// The kit's motion: quick, the smallest bounce.
     static let snap = Animation.spring(response: 0.24, dampingFraction: 0.78)
