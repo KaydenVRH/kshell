@@ -72,6 +72,14 @@ is a frame of that same scene.
   menus are pulled out of it: kshell works out where every slate is right now,
   asks lwp to lift a matching one out of the picture, and flies it forward
   until it becomes the menu. Closing throws it back into the sky.
+  Its other skies, from the dots on its card, keep the slates (and pulling
+  menus out of them): **Blood Moon** (a lunar eclipse, the moon copper-red,
+  the galaxy blazing), **Ring of Fire** (an annular eclipse over a burning
+  dusk), **Aurora** (an ice world under rippling aurora) and **Binary** (two
+  suns, a blue-white companion beside the eclipsed one), each with its own
+  colours through kitty, neovim and Claude. **Corona** has no slates —
+  totality close up, the corona streaming round a black moon — and its menus
+  open the Eclipse way of old, waxing from behind a sliding moon.
 - **Abyss** — the deep sea: bioluminescent teal, jellyfish violet, plankton
   green. Panels rise from the dark like living things.
 - **Forge** — a smithy at night: molten orange and white-gold on soot. Menus are

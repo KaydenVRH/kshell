@@ -6,7 +6,7 @@ Ultraviolet is Phosphor, Tempest Supercell is Tempest, Neon Violet is Neon):
 the kitty theme, the neovim colorscheme and the Claude Code theme are rewritten
 colour by colour from the tables below, so they stay in step with their family
 whenever it changes. Run it after editing any of themes/*/arcane.*,
-themes/*/phosphor.*, themes/*/tempest.* or themes/*/neon.*:
+themes/*/phosphor.*, themes/*/tempest.*, themes/*/neon.* or themes/*/eclipse.*:
 
     scripts/theme-variants.py
 
@@ -162,6 +162,34 @@ NEON = {
     },
 }
 
+# Eclipse's: its other skies (lwp's eclipse-* shaders).
+ECLIPSE = {
+    "bloodmoon": {
+        "title": "Blood Moon",
+        "blurb": "a lunar eclipse: copper and crimson on a wine-black night, rose-silver moonlight",
+        "words": {"the sun's gold": "the blood moon's copper", "gold": "copper", "moonlight blue": "rose", "the corona's ember": "crimson", "midnight": "wine-black", "moonlit": "rose-lit"},
+        "map": {"e9c46a": "e8734a", "f5dc9c": "f5b096", "f1d99e": "f5b39a", "c8d3f5": "f2c4c4", "e1e7fb": "fae1e1", "a9bcff": "e89aa8", "cdd8ff": "f5c2cb", "ff9e5e": "ffb07a", "ffc29a": "ffcfa8", "f4f1e8": "fbeee8", "e6e9f5": "f5e4e4", "6a7193": "8a5a62", "8d94b8": "b08890", "070a18": "12060a", "04060f": "0b0306", "0f1426": "1f0c12", "1c2340": "3a1420", "0d0c0a": "100606", "1b1914": "1f1010", "46402f": "4a2a2a", "2e2817": "3a1a18", "fff6dc": "ffe6dc", "b8c8ff": "f0b8c4", "8fa8ff": "e07a8f", "c9a0ff": "d98cc4", "ddc4ff": "ecc0e0", "9ee7ff": "f5b88a", "c6f2ff": "fad6b8"},
+    },
+    "annular": {
+        "title": "Ring of Fire",
+        "blurb": "an annular eclipse: flame orange and red on a smoke-black dusk, a pale flame for the light",
+        "words": {"the sun's gold": "the ring's flame orange", "gold": "flame orange", "moonlight blue": "amber", "the corona's ember": "red", "midnight": "smoke-black", "moonlit": "flame-lit"},
+        "map": {"e9c46a": "ff8a3d", "f5dc9c": "ffbf8a", "f1d99e": "ffc28d", "c8d3f5": "ffd9a8", "e1e7fb": "ffe9cc", "a9bcff": "ffcf7a", "cdd8ff": "ffe2a8", "ff9e5e": "ff4d2e", "ffc29a": "ff8a70", "f4f1e8": "fff3e6", "e6e9f5": "fbebdd", "6a7193": "8c6a55", "8d94b8": "b0927e", "070a18": "120804", "04060f": "0a0402", "0f1426": "1f100a", "1c2340": "3d1d10", "0d0c0a": "110805", "1b1914": "1f140f", "46402f": "4d3626", "2e2817": "3d2214", "fff6dc": "fff1e0", "b8c8ff": "ffc8a0", "8fa8ff": "ff9a5c", "c9a0ff": "ff8fa8", "ddc4ff": "ffc4d0", "9ee7ff": "ffd07a", "c6f2ff": "ffe6b0"},
+    },
+    "aurora": {
+        "title": "Aurora",
+        "blurb": "an eclipse over an ice world: aurora mint and its violet fringe on a polar night, ice for the light",
+        "words": {"the sun's gold": "the aurora's mint", "gold": "mint", "moonlight blue": "violet", "the corona's ember": "pale gold", "midnight": "polar", "moonlit": "ice-lit"},
+        "map": {"e9c46a": "6ff2c2", "f5dc9c": "aaf7dc", "f1d99e": "a6f5d8", "c8d3f5": "b7e6ff", "e1e7fb": "dcf3ff", "a9bcff": "c09cff", "cdd8ff": "dcc6ff", "ff9e5e": "ffd27d", "ffc29a": "ffe3a8", "f4f1e8": "eefcf8", "e6e9f5": "e3f6f5", "6a7193": "5f8a8c", "8d94b8": "86aeb0", "070a18": "03111a", "04060f": "020a10", "0f1426": "0a1f26", "1c2340": "123a40", "0d0c0a": "040e12", "1b1914": "0d1c20", "46402f": "2a4a4a", "2e2817": "15333a", "fff6dc": "e8fff8", "b8c8ff": "b8e2ff", "8fa8ff": "7fb8ff", "c9a0ff": "c09cff", "ddc4ff": "dcc6ff", "9ee7ff": "7fffd4", "c6f2ff": "b8fff0"},
+    },
+    "binary": {
+        "title": "Binary",
+        "blurb": "two suns: warm gold and a blue-white companion on a midnight sky",
+        "words": {"the sun's gold": "the eclipsed sun's gold", "moonlight blue": "the companion's blue", "the corona's ember": "coral"},
+        "map": {"e9c46a": "ffc86b", "f5dc9c": "ffe0a6", "f1d99e": "ffdea3", "c8d3f5": "8fc2ff", "e1e7fb": "c2dcff", "a9bcff": "7fd0ff", "cdd8ff": "b2e2ff", "ff9e5e": "ff7f6b", "ffc29a": "ffb0a3", "f4f1e8": "f4f6fb", "e6e9f5": "e6ecf8", "6a7193": "6a7a99", "8d94b8": "8d9cba", "070a18": "060a16", "04060f": "04060e", "0f1426": "0e1425", "1c2340": "1a2442", "0d0c0a": "0a0c10", "1b1914": "161a22", "46402f": "3a4250", "2e2817": "26303f", "fff6dc": "f2f6ff", "b8c8ff": "b8d4ff", "8fa8ff": "6fa8ff", "c9a0ff": "c9a0ff", "ddc4ff": "ddc4ff", "9ee7ff": "9ee7ff", "c6f2ff": "c6f2ff"},
+    },
+}
+
 # Each family: its files' name, what it's called, the colours that mean
 # something on their own (left as they are), and its variants.
 FAMILIES = {
@@ -170,6 +198,7 @@ FAMILIES = {
     "tempest": ("Tempest", {"ff6b7a", "ff98a3", "7fd8a8", "a8eac8", "ffffff"}, TEMPEST),
     "neon": ("Neon", {"ff3b3b", "ff6e6e", "3dffb0", "8affd2", "ffd23f", "ffe48a", "ffe282", "ff9e3d", "ffc27a",
                       "ffffff"}, NEON),
+    "eclipse": ("Eclipse", {"ff6b6b", "ff9a9a", "9fe0b0", "c4f0d0", "ffffff"}, ECLIPSE),
 }
 CLAUDE_KEEP = re.compile(r"^(error|success|warning|diff|.*_FOR_SUBAGENTS_ONLY)")
 # kitty's ANSI colours (not the blacks and whites, which carry the night)

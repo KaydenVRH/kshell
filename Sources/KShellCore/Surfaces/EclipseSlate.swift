@@ -45,8 +45,24 @@ enum SlateSky {
     static let clockFile = "/tmp/lwp/clock"
     static let pullFile = "/tmp/lwp/pull"
 
-    /// The Eclipse wallpaper's clock, when it is the one running.
-    static func clock() -> Clock? { clock(named: ["eclipse", "solar-slate"]) }
+    /// lwp's skies of slates: Solar Slate and its variants, which keep its
+    /// slates exactly (lwp's `eclipse-corona` has none, so a menu over it
+    /// opens the Eclipse way of old).
+    static let skies: Set<String> = ["eclipse", "solar-slate", "eclipse-bloodmoon", "eclipse-annular",
+                                     "eclipse-aurora", "eclipse-binary"]
+
+    /// Where each sky's sun stands, in the shader's centred space: x as a
+    /// fraction of the aspect, y as is. The ring of sunlight rolls out from it.
+    static func sun(in name: String) -> (x: CGFloat, y: CGFloat) {
+        switch name {
+        case "eclipse-bloodmoon": return (0.42, 0.24)
+        case "eclipse-annular": return (0.44, -0.18)
+        default: return (0.46, -0.30)
+        }
+    }
+
+    /// The Eclipse wallpaper's clock, when one of its skies of slates is running.
+    static func clock() -> Clock? { clock(named: skies) }
 
     /// lwp's clock, when the shader running is one of `names`.
     static func clock(named names: Set<String>) -> Clock? {

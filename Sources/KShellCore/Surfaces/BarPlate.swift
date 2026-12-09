@@ -232,7 +232,8 @@ final class SunSweep {
             CGPoint(x: ((x - f.minX) / f.width - 0.5) * aspect * 2, y: ((y - f.minY) / f.height - 0.5) * 2)
         }
         // the sun, as the shader places it
-        let sun = CGPoint(x: aspect * 0.46, y: -0.30)
+        let place = SlateSky.sun(in: clock.name)
+        let sun = CGPoint(x: aspect * place.x, y: place.y)
         let left = sky(rect.minX, rect.midY), right = sky(rect.maxX, rect.midY)
         let dl = hypot(left.x - sun.x, left.y - sun.y), dr = hypot(right.x - sun.x, right.y - sun.y)
         // seconds into each ten-second cycle that the front reaches each end
