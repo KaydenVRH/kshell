@@ -2,7 +2,8 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
-/// The calm themes — Dusk, Paper and Moss — and the look they share.
+/// The calm themes — Paper and Moss — and the look they share. (Dusk grew
+/// out of it into a flagship of its own: `Dusk`.)
 ///
 /// Everyday themes: as quick as Solitude, but warm. Each has two colours that
 /// meet — its accent running into its highlight (lavender into peach, rust
@@ -62,7 +63,7 @@ public enum Calm {
         }
     }
 
-    static let names: Set<String> = ["dusk", "paper", "moss"]
+    static let names: Set<String> = ["paper", "moss"]
 
     public static func isCalm(_ theme: Theme) -> Bool {
         theme.effects == "calm" || names.contains(theme.name?.lowercased() ?? "")

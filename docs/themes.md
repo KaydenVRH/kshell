@@ -105,20 +105,36 @@ is a frame of that same scene.
   horizon. Switching draws one ember line across the screen and leaves slate
   behind it.
 
+- **Dusk** — the sky just after sunset, over a still lake: lavender into
+  peach on a plum-indigo evening, rose between them. It grew out of the calm
+  themes and keeps their speed. Menus rise like the moon: a line of afterglow
+  draws out along the horizon, its reflection glittering under it, and the
+  panel rises out of it; closing, it sets back into the line. Inside, each
+  menu is a patch of that sky, deepening toward the top and warming toward
+  the foot, a crescent moon rising in its corner and the stars coming out one
+  by one and twinkling; now and then a meteor crosses it. The frame goes from
+  lavender at the top into the afterglow along its foot; a meteor falls along
+  the bar's foot every so often and a moonlit light runs round the focused
+  window, where a star comes out on the corner as focus lands. Fireflies and
+  the odd star drift up after the pointer. Toggles' knobs are moons — a thin
+  crescent off, full on — and lit pills carry a star. Its wallpaper (lwp's
+  `dusk`) is that evening: mountains, a crescent moon with the old moon in
+  its arms, the galaxy, fireflies over the lake and the odd meteor.
+  Switching lets night fall across every display (`kshell trigger
+  dusk_fall`).
+
 ## The calm themes
 
-**Dusk**, **Paper** and **Moss** are everyday themes: as quick as Solitude,
-but warm. They share one look and differ in colour. Each has two colours that
-meet, its accent running into its highlight, and they meet everywhere: along
-the bar's foot, round the menus' rims, in the armed row's soft pill and
-round the frame's corner. Panels are plain soft rectangles that rise out of
-96% of their size in about a seventh of a second, overshooting by a hair,
-and close faster still. Nothing trails the pointer. Switching to one blooms
-a wash of its colours across the screen and lets it go.
+**Paper** and **Moss** are everyday themes: as quick as Solitude, but warm.
+They share one look and differ in colour. Each has two colours that meet, its
+accent running into its highlight, and they meet everywhere: along the bar's
+foot, round the menus' rims, in the armed row's soft pill and round the
+frame's corner. Panels are plain soft rectangles that rise out of 96% of
+their size in about a seventh of a second, overshooting by a hair, and close
+faster still. Nothing trails the pointer on Paper; Moss has a few fireflies.
+Switching to one blooms a wash of its colours across the screen and lets it
+go.
 
-- **Dusk** — the sky just after sunset: lavender into peach on a plum-indigo
-  ground. Its wallpaper (lwp's `dusk`) is a twilight sky over soft hills, a
-  crescent moon and the first stars, the clouds drifting over minutes.
 - **Paper** — a notebook, and the one light theme: ink on warm cream, rust
   into a deep ink teal. Its wallpaper (`paper`) is an ink-wash range of
   mountains with a rust sun, mist drifting between the ranges.
@@ -126,9 +142,9 @@ a wash of its colours across the screen and lets it go.
   Its wallpaper (`moss`) is a valley of pines going back into the mist, a
   terracotta glow at its far end.
 
-Their kitty, neovim and Claude files are built by `scripts/calm-themes.py`
-from one table of palettes. Any theme of your own can wear the look with
-`effects = "calm"`.
+Their kitty, neovim and Claude files, and Dusk's, are built by
+`scripts/calm-themes.py` from one table of palettes. Any theme of your own
+can wear the look with `effects = "calm"`.
 
 ## Animations off
 

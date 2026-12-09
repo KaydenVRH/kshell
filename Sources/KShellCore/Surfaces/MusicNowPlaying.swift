@@ -151,7 +151,7 @@ struct NowPlayingCard: View {
                     AbyssCover(player: player, path: path, teal: theme.accent?.color ?? tint,
                                jelly: theme.highlight?.color ?? tint)
                 } else if let flagship = Flagship(theme: theme),
-                          [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian, .solitude, .calm].contains(flagship) {
+                          [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian, .solitude, .dusk, .calm].contains(flagship) {
                     NewerFlagshipCover(flagship: flagship, player: player, path: path,
                                        accent: theme.accent?.color ?? tint, highlight: theme.highlight?.color ?? tint)
                 } else {
@@ -604,7 +604,7 @@ struct PlayButton: View {
 
     /// Which of the newer flagships, if one is on.
     private var newer: Flagship? {
-        guard let flagship, [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian, .solitude, .calm].contains(flagship)
+        guard let flagship, [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian, .solitude, .dusk, .calm].contains(flagship)
         else { return nil }
         return flagship
     }
@@ -1354,6 +1354,7 @@ struct NewerFlagshipPlayFace: View {
         case .sakura: return Color(nsColor: Sakura.dusk)
         case .obsidian: return Color(nsColor: Obsidian.glass)
         case .solitude: return Color(nsColor: Solitude.night)
+        case .dusk: return Color(nsColor: Dusk.ground)
         case .calm: return Color(nsColor: Calm.ground)
         default: return Color(nsColor: Tempest.slate)
         }
@@ -1429,6 +1430,32 @@ struct NewerFlagshipPlayFace: View {
             .frame(width: 52, height: 52)
             .animation(Solitude.snap, value: playing)
             .animation(.linear(duration: 0.06), value: hovering)
+        case .dusk:
+            // a moon of the evening's colours, a ring of stars turning slowly
+            // round it while it plays
+            ZStack {
+                Spinning(period: 30) {
+                    ZStack {
+                        ForEach(0..<6, id: \.self) { index in
+                            DuskStarShape()
+                                .fill(index % 2 == 0 ? Color(nsColor: Dusk.moon) : Color(nsColor: Dusk.glow))
+                                .frame(width: index % 3 == 0 ? 7 : 4.5, height: index % 3 == 0 ? 7 : 4.5)
+                                .offset(y: -36)
+                                .rotationEffect(.degrees(Double(index) * 60))
+                        }
+                    }
+                    .frame(width: 76, height: 76)
+                }
+                .opacity(playing ? 1 : 0)
+                Circle()
+                    .fill(LinearGradient(colors: [tint, Color(nsColor: Dusk.rose), Color(nsColor: Dusk.glow)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: 54, height: 54)
+                    .shadow(color: Color(nsColor: Dusk.glow).opacity(hovering ? 0.7 : 0.4), radius: hovering ? 14 : 9)
+                    .scaleEffect(hovering ? 1.04 : 1)
+            }
+            .animation(Dusk.rise, value: playing)
+            .animation(Dusk.snap, value: hovering)
         case .calm:
             // a soft tile of both colours, a ring breathing round it while
             // it plays
@@ -1547,6 +1574,19 @@ private struct NewerFlagshipCover: View {
             }
             .frame(width: 176, height: 176)
             .animation(Solitude.snap, value: player.isPlaying)
+        case .dusk:
+            // the evening behind the cover, a few stars out round it
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(colors: [accent.opacity(player.isPlaying ? 0.3 : 0.12),
+                                                  Color(nsColor: Dusk.rose).opacity(player.isPlaying ? 0.14 : 0.05),
+                                                  highlight.opacity(player.isPlaying ? 0.1 : 0.03), .clear],
+                                         center: .center, startRadius: 50, endRadius: 122))
+                DuskTwinkle(size: 8, period: 2.8, live: player.isPlaying).offset(x: 86, y: -70)
+                DuskTwinkle(colour: highlight, size: 5, period: 3.6, live: player.isPlaying).offset(x: -90, y: -52)
+                DuskTwinkle(colour: accent, size: 5, period: 2.2, live: player.isPlaying).offset(x: 78, y: 64)
+            }
+            .animation(.easeOut(duration: 0.3), value: player.isPlaying)
         case .calm:
             // a soft halo of both colours behind the cover
             Circle()
@@ -1577,6 +1617,8 @@ private struct NewerFlagshipCover: View {
                                            removal: .scale(scale: 1.03).combined(with: .opacity))
         case .solitude: return .asymmetric(insertion: .offset(x: 14).combined(with: .opacity),
                                            removal: .offset(x: -14).combined(with: .opacity))
+        case .dusk: return .asymmetric(insertion: .offset(y: 16).combined(with: .opacity),
+                                       removal: .offset(y: 16).combined(with: .opacity))
         case .calm: return .asymmetric(insertion: .scale(scale: 0.94).combined(with: .opacity),
                                        removal: .opacity)
         default: return .asymmetric(insertion: .scale(scale: 1.15).combined(with: .opacity), removal: .opacity)
@@ -1619,8 +1661,8 @@ private struct NewerFlagshipCover: View {
                                              startPoint: .topLeading, endPoint: .bottomTrailing),
                               lineWidth: flagship == .solitude ? 1 : 1.4))
         // Solitude doesn't glow
-        .shadow(color: accent.opacity(flagship == .solitude ? 0 : flagship == .calm ? 0.35 : 0.8), radius: 16)
-        .shadow(color: highlight.opacity(flagship == .solitude ? 0 : flagship == .calm ? 0.2 : 0.35), radius: 30)
+        .shadow(color: accent.opacity(flagship == .solitude ? 0 : flagship == .calm || flagship == .dusk ? 0.35 : 0.8), radius: 16)
+        .shadow(color: highlight.opacity(flagship == .solitude ? 0 : flagship == .calm ? 0.2 : flagship == .dusk ? 0.28 : 0.35), radius: 30)
     }
 
     private var coverShape: AnyShape {
@@ -1631,6 +1673,7 @@ private struct NewerFlagshipCover: View {
         case .sakura: return AnyShape(Circle())
         case .obsidian: return AnyShape(ChippedRect(chip: 22, radius: 4))
         case .solitude: return AnyShape(FoldedRect(fold: 20))
+        case .dusk: return AnyShape(Circle())
         case .calm: return AnyShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         default: return AnyShape(DiamondShape())
         }
@@ -1644,6 +1687,7 @@ private struct NewerFlagshipCover: View {
         case .sakura: return "leaf"
         case .obsidian: return "diamond"
         case .solitude: return "moon"
+        case .dusk: return "moon.stars"
         case .calm: return "music.note"
         default: return "cloud.bolt"
         }

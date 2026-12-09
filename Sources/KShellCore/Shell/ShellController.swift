@@ -280,6 +280,7 @@ public final class ShellController {
         eventTokens.append(bus.observe("hud_boot") { _ in HudBoot.play() })
         // Replay the Arcane theme's casting.
         eventTokens.append(bus.observe("arcane_cast") { _ in ArcaneCast.play() })
+        eventTokens.append(bus.observe("dusk_fall") { _ in DuskFall.play() })
         // Replay the Neon theme's glitch-in.
         eventTokens.append(bus.observe("neon_boot") { _ in NeonBoot.play() })
         eventTokens.append(bus.observe("visualiser_toggle") { [weak self] _ in
@@ -327,6 +328,7 @@ public final class ShellController {
         if Tempest.active { return .tempest }
         if Obsidian.active { return .obsidian }
         if Solitude.active { return .solitude }
+        if Dusk.active { return .dusk }
         if Calm.active { return .calm }
         return nil
     }
@@ -919,6 +921,7 @@ public final class ShellController {
                     case .sakura: frame = SakuraFramePanel(screen: screen, inset: inset, radius: radius)
                     case .obsidian: frame = ObsidianFramePanel(screen: screen, inset: inset, radius: radius)
                     case .solitude: frame = SolitudeFramePanel(screen: screen, inset: inset, radius: radius)
+                    case .dusk: frame = DuskFramePanel(screen: screen, inset: inset, radius: radius)
                     case .calm: frame = CalmFramePanel(screen: screen, inset: inset, radius: radius)
                     default: frame = TempestFramePanel(screen: screen, inset: inset, radius: radius)
                     }
@@ -926,10 +929,12 @@ public final class ShellController {
                     return frame
                 }
             }
-            // Solitude and Paper leave nothing after the pointer; Dusk and
-            // Moss a few fireflies.
+            // Solitude and Paper leave nothing after the pointer; Moss a few
+            // fireflies; Dusk fireflies and the odd star.
             if flagship != .solitude, !(flagship == .calm && Calm.light) { cursorTrail = ParticleCursorTrail {
                 switch flagship {
+                case .dusk:
+                    return Dusk.fireflies(rate: 8, velocity: 8, lifetime: 2.2, scale: 0.15)
                 case .calm:
                     return Calm.fireflies(rate: 7, velocity: 7, lifetime: 1.9, scale: 0.15)
                 case .forge:

@@ -100,8 +100,14 @@ public struct BarView: View {
                         SolitudeBarTrim()
                             .frame(height: 2)
                             .allowsHitTesting(false)
+                    } else if Dusk.isDusk(viewModel.theme) {
+                        // Dusk: lavender through rose into the afterglow, a
+                        // meteor falling along it now and then.
+                        DuskBarTrim()
+                            .frame(height: 4)
+                            .allowsHitTesting(false)
                     } else if Calm.isCalm(viewModel.theme) {
-                        // Dusk, Paper, Moss: the accent running into the glow,
+                        // Paper, Moss: the accent running into the glow,
                         // a soft light gliding along it now and then.
                         CalmBarTrim()
                             .frame(height: 4)

@@ -14,12 +14,16 @@ import SwiftUI
 /// flowering sprig with petals falling past; Tempest's flickers like a
 /// failing light with current running beneath it; Obsidian's is cut in
 /// black glass, a glint crossing the letters and a hairline beneath them;
-/// Solitude's is plain lowercase, an ember cursor blinking after it.
+/// Solitude's is plain lowercase, an ember cursor blinking after it; Dusk's
+/// warms from lavender into peach beside a crescent, a star coming out at the
+/// end of the line drawn under it.
 /// Quiet at rest, alive when the row is armed or under the pointer.
 enum Flagship {
     case neon, arcane, stark, eclipse, abyss
     case forge, frost, phosphor, sakura, tempest, obsidian, solitude
-    /// Dusk, Paper and Moss: one look, three palettes.
+    /// The evening sky: a crescent moon, stars and meteors.
+    case dusk
+    /// Paper and Moss: one look, two palettes.
     case calm
 
     init?(_ theme: ThemeDefinition) {
@@ -46,7 +50,8 @@ enum Flagship {
         case "tempest": self = .tempest
         case "obsidian": self = .obsidian
         case "solitude": self = .solitude
-        case "calm", "dusk", "paper", "moss": self = .calm
+        case "dusk": self = .dusk
+        case "calm", "paper", "moss": self = .calm
         default: return nil
         }
     }
@@ -141,6 +146,8 @@ struct FlagshipName: View {
                 EmberCursor(colour: highlight, width: 7, height: 14, live: open)
                     .opacity(open ? 1 : 0)
             }
+        case .dusk:
+            DuskName(name: name, accent: accent, highlight: highlight, foreground: foreground, open: open)
         case .calm:
             CalmName(name: name, accent: accent, highlight: highlight, foreground: foreground, open: open)
         }
@@ -330,6 +337,35 @@ struct FlagshipFlair: ViewModifier {
                     }
                 }
                 .animation(Solitude.snap, value: open)
+        case .dusk:
+            content
+                .background {
+                    if open {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(LinearGradient(colors: [accent.opacity(0.16), Color(nsColor: Dusk.rose).opacity(0.07),
+                                                          highlight.opacity(0.08)],
+                                                 startPoint: .leading, endPoint: .trailing))
+                            .overlay(alignment: .bottom) {
+                                Capsule()
+                                    .fill(LinearGradient(colors: [highlight.opacity(0), highlight.opacity(0.6),
+                                                                  highlight.opacity(0)],
+                                                         startPoint: .leading, endPoint: .trailing))
+                                    .frame(height: 1)
+                                    .padding(.horizontal, 24)
+                            }
+                            .overlay(alignment: .topTrailing) {
+                                HStack(spacing: 10) {
+                                    DuskTwinkle(colour: highlight, size: 5, period: 3.4)
+                                    DuskTwinkle(size: 7, period: 2.6).offset(y: -4)
+                                }
+                                .padding(.trailing, 22)
+                                .padding(.top, 8)
+                            }
+                            .allowsHitTesting(false)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(Dusk.snap, value: open)
         case .calm:
             content
                 .background {

@@ -9,7 +9,8 @@ Edit a palette and run it again:
 
     scripts/calm-themes.py
 
-kshell's own look for them is `Calm` (Sources/KShellCore/Surfaces/Calm.swift);
+kshell's own look for Paper and Moss is `Calm` (Sources/KShellCore/Surfaces/Calm.swift),
+for Dusk its own flagship (Dusk.swift, DuskMotion.swift);
 their wallpapers are lwp's `dusk`, `paper` and `moss` shaders.
 """
 
