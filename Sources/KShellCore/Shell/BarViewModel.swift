@@ -93,7 +93,8 @@ public final class BarViewModel: ObservableObject {
             petal: Sakura.isSakura(theme) ? Sakura.panelPetal : 0,
             bolt: Tempest.isTempest(theme) ? Tempest.panelBolt : 0,
             fracture: Obsidian.isObsidian(theme) ? Obsidian.panelFracture : 0,
-            fold: Solitude.isSolitude(theme) ? Solitude.panelFold : 0
+            fold: Solitude.isSolitude(theme) ? Solitude.panelFold : 0,
+            limb: Dusk.isDusk(theme) ? Dusk.panelLimb : 0
         )
     }
 

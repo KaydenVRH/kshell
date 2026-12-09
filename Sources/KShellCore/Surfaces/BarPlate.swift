@@ -27,6 +27,8 @@ enum BarPlate {
         }()
         // fillets no wider than the gap they curve across
         style.filletRadius = min(style.filletRadius, gap)
+        // too thin to bow like a menu's horizon
+        style.limb = 0
         return style
     }
 

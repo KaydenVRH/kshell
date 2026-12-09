@@ -930,11 +930,11 @@ public final class ShellController {
                 }
             }
             // Solitude and Paper leave nothing after the pointer; Moss a few
-            // fireflies; Dusk fireflies and the odd star.
+            // fireflies; Dusk stardust.
             if flagship != .solitude, !(flagship == .calm && Calm.light) { cursorTrail = ParticleCursorTrail {
                 switch flagship {
                 case .dusk:
-                    return Dusk.fireflies(rate: 8, velocity: 8, lifetime: 2.2, scale: 0.15)
+                    return Dusk.stardust(rate: 16, velocity: 12, lifetime: 1.4, scale: 0.16)
                 case .calm:
                     return Calm.fireflies(rate: 7, velocity: 7, lifetime: 1.9, scale: 0.15)
                 case .forge:

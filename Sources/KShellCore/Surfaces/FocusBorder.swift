@@ -232,7 +232,7 @@ enum FocusChromes {
         if Obsidian.isObsidian(theme) { return ObsidianFocusChrome(config: config) }
         if Solitude.isSolitude(theme) { return SolitudeFocusChrome(config: config) }
         if Neon.isNeon(theme) { return NeonFocusChrome(config: config) }
-        if Dusk.isDusk(theme) { return CalmFocusChrome(config: config, theme: theme, dusk: true) }
+        if Dusk.isDusk(theme) { return DuskFocusChrome(config: config) }
         if Calm.isCalm(theme) { return CalmFocusChrome(config: config, theme: theme) }
         return PlainFocusChrome(config: config, theme: theme)
     }
@@ -279,7 +279,7 @@ final class PlainFocusChrome: FocusChrome {
     }
 }
 
-// MARK: - Calm (Paper, Moss) and Dusk
+// MARK: - Calm (Paper, Moss)
 
 /// The calm themes: a soft hairline round the window, its two colours meeting
 /// along it — the accent at the top leading corner warming into the highlight
@@ -305,14 +305,7 @@ final class CalmFocusChrome: FocusChrome {
     private let runner = CAShapeLayer()
     private var recurring: [Recurring] = []
 
-    /// Dusk wears it as the evening: the line running down from lavender
-    /// through rose into the afterglow at the foot, the light that runs round
-    /// it moonlight, and a star coming out on the corner as focus lands.
-    private let dusk: Bool
-    private let star = CAShapeLayer()
-
-    init(config: WindowBorderConfig, theme: Theme, dusk: Bool = false) {
-        self.dusk = dusk
+    init(config: WindowBorderConfig, theme: Theme) {
         let accent = theme.accent?.nsColor ?? Calm.accent
         let glowColour = theme.highlight?.nsColor ?? Calm.glow
         let ground = (theme.background?.nsColor ?? Calm.ground).usingColorSpace(.sRGB) ?? Calm.ground
@@ -343,20 +336,11 @@ final class CalmFocusChrome: FocusChrome {
         flare.opacity = 0
         layer?.addSublayer(flare)
 
-        if dusk {
-            let rose = theme.mid?.nsColor ?? Dusk.rose
-            line.colors = [accent.withAlphaComponent(0.85).cgColor, rose.withAlphaComponent(0.45).cgColor,
-                           glowColour.withAlphaComponent(0.6).cgColor]
-            line.locations = [0, 0.55, 1]
-            line.startPoint = CGPoint(x: 0.3, y: 1)
-            line.endPoint = CGPoint(x: 0.7, y: 0)
-        } else {
-            line.colors = [accent.withAlphaComponent(0.85).cgColor, glowColour.withAlphaComponent(0.6).cgColor,
-                           accent.withAlphaComponent(light ? 0.3 : 0.2).cgColor]
-            line.locations = [0, 0.4, 1]
-            line.startPoint = CGPoint(x: 0, y: 1)
-            line.endPoint = CGPoint(x: 0.85, y: 0)
-        }
+        line.colors = [accent.withAlphaComponent(0.85).cgColor, glowColour.withAlphaComponent(0.6).cgColor,
+                       accent.withAlphaComponent(light ? 0.3 : 0.2).cgColor]
+        line.locations = [0, 0.4, 1]
+        line.startPoint = CGPoint(x: 0, y: 1)
+        line.endPoint = CGPoint(x: 0.85, y: 0)
         lineMask.fillColor = nil
         lineMask.strokeColor = NSColor.black.cgColor
         lineMask.lineCap = .round
@@ -375,7 +359,7 @@ final class CalmFocusChrome: FocusChrome {
         mark.mask = markMask
         layer?.addSublayer(mark)
 
-        for (shape, colour) in [(wash, accent), (runner, dusk ? Dusk.moon : glowColour)] {
+        for (shape, colour) in [(wash, accent), (runner, glowColour)] {
             shape.fillColor = nil
             shape.strokeColor = colour.cgColor
             shape.lineCap = .round
@@ -385,16 +369,7 @@ final class CalmFocusChrome: FocusChrome {
             shape.opacity = 0
             layer?.addSublayer(shape)
         }
-        if dusk {
-            star.fillColor = Dusk.moon.cgColor
-            star.shadowColor = glowColour.cgColor
-            star.shadowRadius = 4
-            star.shadowOpacity = 1
-            star.shadowOffset = .zero
-            star.opacity = 0
-            layer?.addSublayer(star)
-        }
-        let period = dusk ? Dusk.driftPeriod : Calm.driftPeriod
+        let period = Calm.driftPeriod
         recurring = [Recurring(every: period, after: Recurring.untilNext(period) + 0.9) { [weak self] in self?.glide() }]
     }
 
@@ -435,12 +410,6 @@ final class CalmFocusChrome: FocusChrome {
         markMask.frame = CGRect(origin: .zero, size: box.size)
         markMask.path = stroke.copy(using: [CGAffineTransform(translationX: -box.minX, y: -box.minY)])
         markMask.lineWidth = width + 0.75
-        if dusk {
-            let c = CGPoint(x: ring.minX + r * 0.3, y: ring.maxY - r * 0.3)
-            star.frame = bounds
-            star.path = Dusk.star(centre: c, radius: 6 + width)
-            star.shadowPath = star.path
-        }
 
         // starting from the top leading corner, where the mark is, clockwise
         let fromCorner = CGMutablePath()
@@ -501,17 +470,6 @@ final class CalmFocusChrome: FocusChrome {
         lift.keyTimes = [0, 0.2, 1]
         lift.duration = 0.45
         flare.add(lift, forKey: "lift")
-
-        if dusk {
-            let out = CAKeyframeAnimation(keyPath: "opacity")
-            out.values = [0, 1, 0]
-            out.keyTimes = [0, 0.25, 1]
-            out.duration = 0.9
-            let group = CAAnimationGroup()
-            group.animations = [out]
-            group.duration = 0.9
-            star.add(group, forKey: "out")
-        }
     }
 }
 

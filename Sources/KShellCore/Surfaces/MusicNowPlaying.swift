@@ -1431,29 +1431,41 @@ struct NewerFlagshipPlayFace: View {
             .animation(Solitude.snap, value: playing)
             .animation(.linear(duration: 0.06), value: hovering)
         case .dusk:
-            // a moon of the evening's colours, a ring of stars turning slowly
-            // round it while it plays
+            // a ringed planet lit from the sunset side, a ring of stars
+            // turning slowly round it while it plays
             ZStack {
-                Spinning(period: 30) {
+                Spinning(period: 36) {
                     ZStack {
-                        ForEach(0..<6, id: \.self) { index in
+                        ForEach(0..<8, id: \.self) { index in
                             DuskStarShape()
                                 .fill(index % 2 == 0 ? Color(nsColor: Dusk.moon) : Color(nsColor: Dusk.glow))
-                                .frame(width: index % 3 == 0 ? 7 : 4.5, height: index % 3 == 0 ? 7 : 4.5)
-                                .offset(y: -36)
-                                .rotationEffect(.degrees(Double(index) * 60))
+                                .frame(width: index % 3 == 0 ? 7 : 4, height: index % 3 == 0 ? 7 : 4)
+                                .offset(y: -40)
+                                .rotationEffect(.degrees(Double(index) * 45))
                         }
                     }
-                    .frame(width: 76, height: 76)
+                    .frame(width: 84, height: 84)
                 }
                 .opacity(playing ? 1 : 0)
+                Ellipse().trim(from: 0.5, to: 1)
+                    .stroke(LinearGradient(colors: [tint.opacity(0.4), Color(nsColor: Dusk.glow).opacity(0.8)],
+                                           startPoint: .leading, endPoint: .trailing), lineWidth: 2)
+                    .frame(width: 84, height: 22)
+                    .rotationEffect(.degrees(-14))
                 Circle()
-                    .fill(LinearGradient(colors: [tint, Color(nsColor: Dusk.rose), Color(nsColor: Dusk.glow)],
-                                         startPoint: .top, endPoint: .bottom))
-                    .frame(width: 54, height: 54)
-                    .shadow(color: Color(nsColor: Dusk.glow).opacity(hovering ? 0.7 : 0.4), radius: hovering ? 14 : 9)
-                    .scaleEffect(hovering ? 1.04 : 1)
+                    .fill(RadialGradient(colors: [Color(nsColor: Dusk.glow), Color(nsColor: Dusk.rose), tint,
+                                                  Color(nsColor: Dusk.plum)],
+                                         center: UnitPoint(x: 0.72, y: 0.25), startRadius: 0, endRadius: 50))
+                    .overlay(Circle().stroke(Color(nsColor: Dusk.moon).opacity(0.5), lineWidth: 1))
+                    .frame(width: 50, height: 50)
+                    .shadow(color: Color(nsColor: Dusk.glow).opacity(hovering ? 0.8 : 0.45), radius: hovering ? 16 : 10)
+                Ellipse().trim(from: 0, to: 0.5)
+                    .stroke(LinearGradient(colors: [tint.opacity(0.8), Color(nsColor: Dusk.moon)],
+                                           startPoint: .leading, endPoint: .trailing), lineWidth: 2)
+                    .frame(width: 84, height: 22)
+                    .rotationEffect(.degrees(-14))
             }
+            .scaleEffect(hovering ? 1.05 : 1)
             .animation(Dusk.rise, value: playing)
             .animation(Dusk.snap, value: hovering)
         case .calm:

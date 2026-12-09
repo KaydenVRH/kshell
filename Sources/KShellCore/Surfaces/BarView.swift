@@ -29,6 +29,11 @@ public struct BarView: View {
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .background {
                     viewModel.appearance.background.color
+                    // Dusk: a strip of night sky behind the widgets.
+                    if Dusk.isDusk(viewModel.theme) {
+                        DuskBarSky(style: plate, edge: edge)
+                            .allowsHitTesting(false)
+                    }
                 }
                 .overlay {
                     // Cut as a panel: the theme's menu chrome on the plate.
@@ -177,7 +182,11 @@ private struct WidgetItemView: View {
                 Spacer(minLength: 0)
             } else {
                 HStack(spacing: model.spacing) {
-                    if let icon = model.icon, !icon.isEmpty {
+                    if duskMoon {
+                        // Dusk: tonight's moon, in its phase, for the clock
+                        DuskMoonPhase(size: iconSize * 0.78)
+                            .padding(.horizontal, 2)
+                    } else if let icon = model.icon, !icon.isEmpty {
                         NerdIcon(
                             symbol: icon,
                             fontName: iconFontName,
@@ -219,6 +228,10 @@ private struct WidgetItemView: View {
                                 .padding(.vertical, 5)
                                 .modifier(NeonStrikeUp())
                                 .matchedGeometryEffect(id: "active", in: pill)
+                        } else if Dusk.isDusk(theme) {
+                            // Dusk: a ringed planet, a moon on its ring.
+                            DuskPlanet(colour: labelColor)
+                                .matchedGeometryEffect(id: "active", in: pill)
                         } else if Hud.isHud(theme) {
                             // Stark: a targeting bracket instead of a pill.
                             ZStack {
@@ -236,6 +249,18 @@ private struct WidgetItemView: View {
                                 .padding(.vertical, 5)
                                 .matchedGeometryEffect(id: "active", in: pill)
                         }
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    // Dusk: a star comes out over whatever is under the pointer
+                    if hovered && Dusk.isDusk(theme) && model.action != nil {
+                        DuskStarShape()
+                            .fill(Color(nsColor: Dusk.moon))
+                            .frame(width: 6, height: 6)
+                            .shadow(color: Color(nsColor: Dusk.glow), radius: 3)
+                            .offset(x: 1, y: 3)
+                            .transition(.scale(scale: 0.1).combined(with: .opacity))
+                            .allowsHitTesting(false)
                     }
                 }
                 .contentShape(Rectangle())
@@ -258,6 +283,9 @@ private struct WidgetItemView: View {
     }
 
     private var neonHover: Bool { hovered && Neon.isNeon(theme) }
+
+    /// The clock, in Dusk: tonight's moon instead of its icon.
+    private var duskMoon: Bool { model.spec.type == "clock" && Dusk.isDusk(theme) }
 
     private var label: Text {
         Text(model.label).font(.custom(appearance.fontFamily, size: appearance.fontSize))

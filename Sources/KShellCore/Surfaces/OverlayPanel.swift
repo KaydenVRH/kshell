@@ -188,7 +188,8 @@ public final class OverlayPanel: NSPanel {
                           petal: Sakura.active ? Sakura.panelPetal : 0,
                           bolt: Tempest.active ? Tempest.panelBolt : 0,
                           fracture: Obsidian.active ? Obsidian.panelFracture : 0,
-                          fold: Solitude.active ? Solitude.panelFold : 0)
+                          fold: Solitude.active ? Solitude.panelFold : 0,
+                          limb: Dusk.active ? Dusk.panelLimb : 0)
 
         // Never activating, keyboard or not. A popup that doesn't take the
         // keyboard must not activate the app when clicked, or a stray

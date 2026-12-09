@@ -369,7 +369,8 @@ public final class MediaIslandPanel: NSPanel {
                    petal: Sakura.active ? Sakura.panelPetal * 0.7 : 0,
                    bolt: Tempest.active ? Tempest.panelBolt * 0.7 : 0,
                    fracture: Obsidian.active ? Obsidian.panelFracture * 0.7 : 0,
-                   fold: Solitude.active ? Solitude.panelFold * 0.7 : 0)
+                   fold: Solitude.active ? Solitude.panelFold * 0.7 : 0,
+                   limb: Dusk.active ? Dusk.panelLimb * 0.7 : 0)
     }
 
     /// Put the island where its theme's timeline has it. Revealed (not

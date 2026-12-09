@@ -2,29 +2,34 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
-/// The Dusk theme: the sky just after sunset, over a still lake.
+/// The Dusk theme: the evening, seen from orbit.
 ///
-/// Lavender into peach on a plum-indigo evening, rose between them, a thin
-/// crescent moon with the old moon in its arms, the first stars and the odd
-/// meteor — the same evening its wallpaper (lwp's `dusk`) paints. It stays as
-/// quick and as quiet as the calm themes it grew out of, and everything that
-/// moves moves the way an evening does: slowly, softly, now and then.
+/// Lavender into peach on a plum-indigo night, rose between them — the
+/// colours of its wallpaper (lwp's `dusk`), a lake under the first stars.
+/// Everything kshell draws for it is the sky above that lake, taken out
+/// past the atmosphere: star fields with depth, nebulae, the galaxy's band,
+/// constellations, a crescent moon, meteors, and a planet's horizon with the
+/// sun coming up over it.
 ///
-/// - Menus are a patch of that sky. They rise out of a line of afterglow
-///   drawn along their foot like the moon over the horizon, a reflection
-///   shimmering under them, and set back into it when they close. Inside,
-///   the sky deepens toward the top and warms toward the foot, a crescent
-///   moon rises in the top trailing corner, the stars come out one by one
-///   and twinkle while it's open, and now and then a meteor crosses it.
-/// - The frame is a hairline going from evening lavender at the top to
-///   afterglow at the foot, the colours meeting round its top leading corner.
-/// - The bar's foot runs from lavender through rose into peach; once every
-///   `driftPeriod` a meteor falls along it and, just after, a light runs
-///   round the focused window — on every display together, resting between.
-/// - Fireflies and the odd star drift up after the pointer.
-/// - Switching to it lets night fall across every display: the sky
-///   deepens, the afterglow lies along the horizon, the moon rises, the stars
-///   come out and a meteor falls, then it all lifts off the wallpaper.
+/// - Menus open like a star being born: a point of light ignites in the
+///   middle of where the menu will be and bursts into stardust, and the menu
+///   opens out of it as a widening portal, a shockwave of light riding its
+///   edge. Closing, the portal collapses back into the star, which flares and
+///   goes out. Each menu is a patch of deep sky — stars on three layers
+///   drifting at their own speeds, nebulae, the galaxy's band, a
+///   constellation that draws itself, a crescent moon, the odd meteor — and
+///   its far edge bows like a planet's horizon seen from orbit, a thin
+///   atmosphere lit along it and the sun rising over it.
+/// - The bar is a strip of that sky (`DuskBar.swift`): stars, a nebula band
+///   warming toward the sunset end, a constellation in the middle, meteors.
+///   The focused workspace is a planet with a moon in orbit, the clock
+///   carries tonight's moon, and a light falls along its foot now and then.
+/// - Switching workspaces goes to warp: the stars stream past behind the
+///   windows and each window trails a comet's tail.
+/// - The focused window has a star on each corner, a comet that runs round
+///   it now and then, and a shockwave of light as focus lands on it.
+/// - Stardust trails the pointer.
+/// - Switching to it jumps out of hyperspace into the evening.
 ///
 /// A theme wears it by its name or with `effects = "dusk"`.
 public enum Dusk {
@@ -41,21 +46,26 @@ public enum Dusk {
     static var ink = NSColor(red: 0.89, green: 0.86, blue: 0.95, alpha: 1)
     /// Firefly gold.
     static let gold = NSColor(red: 0.922, green: 0.788, blue: 0.498, alpha: 1)
-    /// Moonlight: a warm white.
+    /// Moonlight and starlight: a warm white.
     static let moon = NSColor(red: 1, green: 0.95, blue: 0.90, alpha: 1)
+    /// A cool star, blue-white.
+    static let ice = NSColor(red: 0.84, green: 0.88, blue: 1, alpha: 1)
     /// The plum of the sky between the night and the afterglow.
     static let plum = NSColor(red: 0.369, green: 0.247, blue: 0.471, alpha: 1)
     /// Deep indigo overhead.
     static let indigo = NSColor(red: 0.149, green: 0.114, blue: 0.290, alpha: 1)
 
-    /// The kit's motion: quick, the smallest bounce.
-    static let snap = Animation.spring(response: 0.22, dampingFraction: 0.8)
-    /// Slower, for things that rise and set.
-    static let rise = Animation.spring(response: 0.42, dampingFraction: 0.86)
+    /// How far a menu's far edge bows, like a planet's horizon.
+    static let panelLimb: CGFloat = 7
 
-    /// How often a meteor falls along the bar and a light runs round the
-    /// focused window.
-    static let driftPeriod: TimeInterval = 26
+    /// The kit's motion: quick, the smallest bounce.
+    static let snap = Animation.spring(response: 0.24, dampingFraction: 0.78)
+    /// Slower, for things that rise and set.
+    static let rise = Animation.spring(response: 0.45, dampingFraction: 0.82)
+
+    /// How often a meteor falls along the bar and a comet runs round the
+    /// focused window, on every display together.
+    static let driftPeriod: TimeInterval = 24
 
     public static func isDusk(_ theme: Theme) -> Bool {
         if let effects = theme.effects?.lowercased() { return effects == "dusk" }
@@ -73,6 +83,132 @@ public enum Dusk {
         if let colour = theme.background?.nsColor { ground = colour.withAlphaComponent(1) }
         if let colour = theme.foreground?.nsColor { ink = colour }
         return active && !was
+    }
+
+    // MARK: randomness that repeats
+
+    /// SplitMix64: the same sky for the same seed, every time.
+    struct Random: RandomNumberGenerator {
+        var state: UInt64
+        init(_ seed: UInt64) { state = seed &+ 0x9E37_79B9_7F4A_7C15 }
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+        mutating func unit() -> CGFloat { CGFloat(Double(next() >> 11) / Double(1 << 53)) }
+        mutating func range(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * unit() }
+        /// Roughly normal, mean 0, deviation 1.
+        mutating func gauss() -> CGFloat { (unit() + unit() + unit() + unit() - 2) * 1.7 }
+    }
+
+    // MARK: stars
+
+    struct Star {
+        /// Where, in the unit square (y up).
+        var point: CGPoint
+        var size: CGFloat
+        var alpha: Float
+        /// 0 dust, 1 a star, 2 a bright one with spikes.
+        var tier: Int
+        var colour: NSColor
+    }
+
+    /// A field of `count` stars over the unit square: most scattered, a third
+    /// crowded into the galaxy's band running down from the top leading side
+    /// to the trailing one, a few bright.
+    static func starField(count: Int, seed: UInt64, band: Bool = true) -> [Star] {
+        var rng = Random(seed)
+        return (0..<count).map { index in
+            var p: CGPoint
+            if band && index % 3 == 0 {
+                // along the band: from (0, 0.8) to (1, 0.3), spread across it
+                let t = rng.unit()
+                let across = rng.gauss() * 0.07
+                p = CGPoint(x: t + across * 0.45, y: 0.8 - 0.5 * t + across)
+            } else {
+                p = CGPoint(x: rng.unit(), y: rng.unit())
+            }
+            p.x = p.x * 1.08 - 0.04
+            p.y = p.y * 1.08 - 0.04
+            let roll = rng.unit()
+            let tier = roll > 0.95 ? 2 : roll > 0.68 ? 1 : 0
+            let hue = rng.unit()
+            let colour = hue < 0.16 ? glow.blended(withFraction: 0.55, of: moon)!
+                : hue < 0.34 ? accent.blended(withFraction: 0.5, of: moon)!
+                : hue < 0.44 ? ice : moon
+            let size: CGFloat = tier == 2 ? rng.range(2.2, 3) : tier == 1 ? rng.range(1.3, 1.9) : rng.range(0.6, 1.15)
+            let alpha = Float(tier == 0 ? rng.range(0.25, 0.6) : tier == 1 ? rng.range(0.5, 0.85) : rng.range(0.85, 1))
+            return Star(point: p, size: size, alpha: alpha, tier: tier, colour: colour)
+        }
+    }
+
+    /// A star of light: a soft dot, or for the bright ones the four-point
+    /// twinkle, glowing, in `colour`.
+    static func starLayer(size: CGFloat, colour: NSColor, bright: Bool) -> CALayer {
+        let dot = CALayer()
+        if bright {
+            dot.bounds = CGRect(x: 0, y: 0, width: size * 4, height: size * 4)
+            let tint = CALayer()
+            tint.frame = dot.bounds
+            tint.backgroundColor = colour.cgColor
+            let mask = CALayer()
+            mask.frame = dot.bounds
+            mask.contents = Arcane.twinkle
+            tint.mask = mask
+            dot.addSublayer(tint)
+        } else {
+            dot.bounds = CGRect(x: 0, y: 0, width: size, height: size)
+            dot.cornerRadius = size / 2
+            dot.backgroundColor = colour.cgColor
+            dot.shadowColor = colour.cgColor
+            dot.shadowRadius = size * 1.3
+            dot.shadowOpacity = 0.9
+            dot.shadowOffset = .zero
+            dot.shadowPath = CGPath(ellipseIn: dot.bounds, transform: nil)
+        }
+        return dot
+    }
+
+    /// Dust: many faint stars as one path, nothing to animate.
+    static func dustPath(_ stars: [Star], in bounds: CGRect) -> CGPath {
+        let path = CGMutablePath()
+        for star in stars where star.tier == 0 {
+            let c = CGPoint(x: bounds.minX + star.point.x * bounds.width, y: bounds.minY + star.point.y * bounds.height)
+            path.addEllipse(in: CGRect(x: c.x - star.size / 2, y: c.y - star.size / 2, width: star.size, height: star.size))
+        }
+        return path
+    }
+
+    /// A slow twinkle, forever, from the star's brightness down to `low` of
+    /// it, at a gentle frame rate.
+    static func twinkle(_ layer: CALayer, period: Double, low: Float, offset: Double) {
+        let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.fromValue = layer.opacity
+        pulse.toValue = layer.opacity * low
+        pulse.duration = period / 2
+        pulse.autoreverses = true
+        pulse.repeatCount = .infinity
+        pulse.beginTime = CACurrentMediaTime() + offset
+        pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        pulse.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 24, preferred: 15)
+        layer.add(pulse, forKey: "twinkle")
+    }
+
+    /// A slow drift back and forth by `by`, forever: the parallax of a layer
+    /// of the sky.
+    static func drift(_ layer: CALayer, by: CGSize, period: Double) {
+        let move = CABasicAnimation(keyPath: "transform.translation")
+        move.fromValue = NSValue(size: CGSize(width: -by.width / 2, height: -by.height / 2))
+        move.toValue = NSValue(size: CGSize(width: by.width / 2, height: by.height / 2))
+        move.duration = period
+        move.autoreverses = true
+        move.repeatCount = .infinity
+        move.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        move.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 30, preferred: 20)
+        layer.add(move, forKey: "drift")
     }
 
     // MARK: shapes
@@ -106,10 +242,19 @@ public enum Dusk {
         let holder = CALayer()
         holder.frame = rect
         let local = CGRect(origin: .zero, size: rect.size)
+        let halo = CAGradientLayer()
+        halo.type = .radial
+        halo.frame = local.insetBy(dx: -rect.width * 0.9, dy: -rect.height * 0.9)
+        halo.colors = [glow.withAlphaComponent(0.22).cgColor, accent.withAlphaComponent(0.08).cgColor,
+                       accent.withAlphaComponent(0).cgColor]
+        halo.locations = [0, 0.4, 1]
+        halo.startPoint = CGPoint(x: 0.5, y: 0.5)
+        halo.endPoint = CGPoint(x: 1, y: 1)
+        holder.addSublayer(halo)
         let earthshine = CAShapeLayer()
         earthshine.frame = local
         earthshine.path = CGPath(ellipseIn: local.insetBy(dx: 0.4, dy: 0.4), transform: nil)
-        earthshine.fillColor = accent.withAlphaComponent(0.16).cgColor
+        earthshine.fillColor = accent.withAlphaComponent(0.18).cgColor
         holder.addSublayer(earthshine)
         let lit = CAShapeLayer()
         lit.frame = local
@@ -124,53 +269,113 @@ public enum Dusk {
         return holder
     }
 
-    /// A star of light: a soft dot, or for the bright ones the four-point
-    /// twinkle, glowing.
-    static func starLayer(size: CGFloat, colour: NSColor, bright: Bool) -> CALayer {
-        let dot = CALayer()
-        if bright {
-            dot.bounds = CGRect(x: 0, y: 0, width: size * 4, height: size * 4)
-            dot.contents = Arcane.twinkle
-            dot.contentsGravity = .resizeAspect
-            // tint the white twinkle
-            let tint = CALayer()
-            tint.frame = dot.bounds
-            tint.backgroundColor = colour.cgColor
-            let mask = CALayer()
-            mask.frame = dot.bounds
-            mask.contents = Arcane.twinkle
-            tint.mask = mask
-            dot.contents = nil
-            dot.addSublayer(tint)
-        } else {
-            dot.bounds = CGRect(x: 0, y: 0, width: size, height: size)
-            dot.cornerRadius = size / 2
-            dot.backgroundColor = colour.cgColor
-            dot.shadowColor = colour.cgColor
-            dot.shadowRadius = size * 1.2
-            dot.shadowOpacity = 0.9
-            dot.shadowOffset = .zero
-            dot.shadowPath = CGPath(ellipseIn: dot.bounds, transform: nil)
-        }
-        return dot
+    /// A soft cloud of colour: a nebula.
+    static func nebula(_ colour: NSColor, alpha: CGFloat) -> CAGradientLayer {
+        let cloud = CAGradientLayer()
+        cloud.type = .radial
+        cloud.colors = [colour.withAlphaComponent(alpha).cgColor, colour.withAlphaComponent(alpha * 0.45).cgColor,
+                        colour.withAlphaComponent(0).cgColor]
+        cloud.locations = [0, 0.45, 1]
+        cloud.startPoint = CGPoint(x: 0.5, y: 0.5)
+        cloud.endPoint = CGPoint(x: 1, y: 1)
+        return cloud
     }
 
-    /// A slow twinkle, forever, from `low` up to the star's own brightness.
-    static func twinkle(_ layer: CALayer, period: Double, low: Float, offset: Double) {
-        let pulse = CABasicAnimation(keyPath: "opacity")
-        pulse.fromValue = layer.opacity
-        pulse.toValue = layer.opacity * low
-        pulse.duration = period / 2
-        pulse.autoreverses = true
-        pulse.repeatCount = .infinity
-        pulse.beginTime = CACurrentMediaTime() + offset
-        pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        pulse.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 20)
-        layer.add(pulse, forKey: "twinkle")
+    /// Constellations, as stars (in a unit box, y up) and the lines between
+    /// them (pairs of indices).
+    struct Constellation {
+        var stars: [CGPoint]
+        var lines: [(Int, Int)]
+        /// Width over height of its box.
+        var aspect: CGFloat
     }
+
+    /// Cassiopeia, the W.
+    static let cassiopeia = Constellation(
+        stars: [CGPoint(x: 0, y: 0.72), CGPoint(x: 0.24, y: 0.12), CGPoint(x: 0.47, y: 0.6),
+                CGPoint(x: 0.72, y: 0), CGPoint(x: 1, y: 0.5)],
+        lines: [(0, 1), (1, 2), (2, 3), (3, 4)], aspect: 2.3)
+
+    /// The Plough: the bowl and the handle.
+    static let plough = Constellation(
+        stars: [CGPoint(x: 0, y: 0.82), CGPoint(x: 0.2, y: 0.95), CGPoint(x: 0.38, y: 0.78), CGPoint(x: 0.53, y: 0.6),
+                CGPoint(x: 0.56, y: 0.22), CGPoint(x: 0.9, y: 0.12), CGPoint(x: 1, y: 0.5)],
+        lines: [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 3)], aspect: 2.0)
+
+    /// Orion: shoulders, belt and feet.
+    static let orion = Constellation(
+        stars: [CGPoint(x: 0.12, y: 1), CGPoint(x: 0.82, y: 0.92), CGPoint(x: 0.36, y: 0.52), CGPoint(x: 0.5, y: 0.48),
+                CGPoint(x: 0.64, y: 0.44), CGPoint(x: 0.2, y: 0), CGPoint(x: 0.92, y: 0.06)],
+        lines: [(0, 2), (1, 4), (2, 3), (3, 4), (2, 5), (4, 6)], aspect: 0.85)
+
+    /// A constellation drawn into `box`: its lines (one path) and its stars.
+    final class ConstellationLayer {
+        let layer = CALayer()
+        private let lines = CAShapeLayer()
+        private var stars: [CALayer] = []
+        let figure: Constellation
+
+        init(_ figure: Constellation, lineAlpha: CGFloat = 0.32, starSize: CGFloat = 1.8) {
+            self.figure = figure
+            lines.fillColor = nil
+            lines.strokeColor = accent.withAlphaComponent(lineAlpha).cgColor
+            lines.lineWidth = 0.8
+            lines.lineCap = .round
+            lines.lineDashPattern = [2.5, 2.5]
+            layer.addSublayer(lines)
+            stars = figure.stars.enumerated().map { index, _ in
+                let bright = index % 3 == 1
+                let star = starLayer(size: bright ? starSize * 1.1 : starSize, colour: index % 2 == 0 ? moon : ice,
+                                     bright: bright)
+                star.opacity = bright ? 1 : 0.85
+                layer.addSublayer(star)
+                return star
+            }
+        }
+
+        func fit(_ box: CGRect) {
+            layer.frame = box
+            let local = CGRect(origin: .zero, size: box.size)
+            func at(_ p: CGPoint) -> CGPoint { CGPoint(x: local.minX + p.x * local.width, y: local.minY + p.y * local.height) }
+            let path = CGMutablePath()
+            for (a, b) in figure.lines {
+                path.move(to: at(figure.stars[a]))
+                path.addLine(to: at(figure.stars[b]))
+            }
+            lines.frame = local
+            lines.path = path
+            for (star, p) in zip(stars, figure.stars) { star.position = at(p) }
+        }
+
+        /// Draw it: each star comes out, then the lines run between them.
+        func draw(after delay: Double) {
+            guard !Motion.reduced else { return }
+            let now = CACurrentMediaTime()
+            for (index, star) in stars.enumerated() {
+                let out = CAKeyframeAnimation(keyPath: "opacity")
+                out.values = [0, 1.4 * star.opacity, star.opacity]
+                out.keyTimes = [0, 0.4, 1]
+                out.duration = 0.4
+                out.beginTime = now + delay + Double(index) * 0.06
+                out.fillMode = .backwards
+                star.add(out, forKey: "out")
+                twinkle(star, period: 2.2 + Double(index % 3) * 0.7, low: 0.45, offset: delay + 0.6 + Double(index) * 0.2)
+            }
+            let trace = CABasicAnimation(keyPath: "strokeEnd")
+            trace.fromValue = 0
+            trace.toValue = 1
+            trace.duration = 0.7
+            trace.beginTime = now + delay + 0.15
+            trace.fillMode = .backwards
+            trace.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0, 0.2, 1)
+            lines.add(trace, forKey: "trace")
+        }
+    }
+
+    // MARK: meteors
 
     /// A meteor falling across `host` from `from` to `to`: a bright head and a
-    /// tail of moonlight warming into the afterglow, gone in `duration`.
+    /// tail of starlight warming into the afterglow, gone in `duration`.
     static func meteor(in host: CALayer, from: CGPoint, to: CGPoint, length: CGFloat = 70, width: CGFloat = 1.4,
                        duration: Double = 0.7, delay: Double = 0) {
         guard !Motion.reduced else { return }
@@ -186,9 +391,9 @@ public enum Dusk {
         let tail = CAGradientLayer()
         tail.frame = CGRect(x: 0, y: width * 1.5, width: length, height: width)
         tail.cornerRadius = width / 2
-        tail.colors = [glow.withAlphaComponent(0).cgColor, rose.withAlphaComponent(0.35).cgColor,
-                       moon.withAlphaComponent(0.95).cgColor]
-        tail.locations = [0, 0.55, 1]
+        tail.colors = [glow.withAlphaComponent(0).cgColor, rose.withAlphaComponent(0.4).cgColor,
+                       accent.withAlphaComponent(0.7).cgColor, moon.withAlphaComponent(0.95).cgColor]
+        tail.locations = [0, 0.45, 0.8, 1]
         tail.startPoint = CGPoint(x: 0, y: 0.5)
         tail.endPoint = CGPoint(x: 1, y: 0.5)
         streak.addSublayer(tail)
@@ -228,34 +433,52 @@ public enum Dusk {
 
     // MARK: particles
 
-    /// After the pointer: fireflies drifting up — gold, the afterglow, a
-    /// little lavender — fading as they go, and now and then a tiny star.
-    static func fireflies(rate: Float, velocity: CGFloat, lifetime: Float, scale: CGFloat) -> [CAEmitterCell] {
-        var cells = [(gold, Float(0.45)), (glow, Float(0.35)), (accent, Float(0.2))].map { colour, share in
-            let cell = Arcane.cell(Arcane.mote, colour: colour, birthRate: rate * share, lifetime: lifetime,
+    /// After the pointer: stardust — tiny stars of starlight, lavender and
+    /// the afterglow winking out as they drift, motes of gold dust between.
+    static func stardust(rate: Float, velocity: CGFloat, lifetime: Float, scale: CGFloat) -> [CAEmitterCell] {
+        let stars = [(moon, Float(0.35)), (accent, Float(0.25)), (glow, Float(0.2))].map { colour, share in
+            let cell = Arcane.cell(Arcane.twinkle, colour: colour, birthRate: rate * share, lifetime: lifetime,
                                    velocity: velocity, scale: scale)
             cell.emissionRange = .pi * 2
-            cell.yAcceleration = velocity * 0.6
-            cell.xAcceleration = 0
-            cell.spin = 0
-            cell.spinRange = 0
-            cell.scaleSpeed = -scale * 0.08
-            cell.alphaRange = 0.5
-            cell.alphaSpeed = -0.85 / lifetime
+            cell.yAcceleration = velocity * 0.4
+            cell.spin = 0.8
+            cell.spinRange = 1.6
+            cell.scaleSpeed = -scale * 0.5
+            cell.alphaRange = 0.3
+            cell.alphaSpeed = -1 / lifetime
             return cell
         }
-        let star = Arcane.cell(Arcane.twinkle, colour: moon, birthRate: rate * 0.12, lifetime: lifetime * 0.7,
-                               velocity: velocity * 0.5, scale: scale * 0.55)
-        star.emissionRange = .pi * 2
-        star.yAcceleration = velocity * 0.3
-        star.spin = 0.4
-        star.spinRange = 0.8
-        star.alphaSpeed = -1 / (lifetime * 0.7)
-        cells.append(star)
-        return cells
+        let dust = [(gold, Float(0.35)), (rose, Float(0.25))].map { colour, share in
+            let cell = Arcane.cell(Arcane.mote, colour: colour, birthRate: rate * share, lifetime: lifetime * 1.3,
+                                   velocity: velocity * 0.6, scale: scale * 0.5)
+            cell.emissionRange = .pi * 2
+            cell.yAcceleration = velocity * 0.5
+            cell.spin = 0
+            cell.spinRange = 0
+            cell.scaleSpeed = 0
+            cell.alphaSpeed = -0.8 / (lifetime * 1.3)
+            return cell
+        }
+        return stars + dust
     }
 
-    /// A line of the theme's colours masked by a stroked path.
+    /// A burst of stardust: what a star throws off as it's born, or as it
+    /// collapses.
+    static func burstCells(rate: Float, velocity: CGFloat, lifetime: Float, scale: CGFloat) -> [CAEmitterCell] {
+        [(moon, Arcane.twinkle, Float(0.3)), (accent, Arcane.twinkle, Float(0.25)), (glow, Arcane.mote, Float(0.25)),
+         (rose, Arcane.mote, Float(0.2))].map { colour, image, share in
+            let cell = Arcane.cell(image, colour: colour, birthRate: rate * share, lifetime: lifetime,
+                                   velocity: velocity, scale: image === Arcane.twinkle ? scale : scale * 0.7)
+            cell.emissionRange = .pi * 2
+            cell.yAcceleration = 0
+            cell.velocityRange = velocity * 0.7
+            cell.alphaSpeed = -1 / lifetime
+            cell.scaleSpeed = -scale * 0.6
+            return cell
+        }
+    }
+
+    /// A line of colours masked by a stroked path.
     final class GradientLine {
         let layer = CAGradientLayer()
         let mask = CAShapeLayer()
@@ -284,82 +507,134 @@ public enum Dusk {
 
 // MARK: - menus
 
-/// Over a Dusk menu: a patch of the evening sky. A hairline round it going
-/// from lavender at the top through rose into the afterglow at its foot; the
-/// sky deepening toward the top and warming toward the foot; a line of
-/// afterglow on the horizon along its foot; a crescent moon in the top
-/// trailing corner; and the first stars, which come out one by one as the
-/// panel arrives and twinkle while it's open. Now and then a meteor crosses.
+/// Over a Dusk menu: a patch of deep sky.
+///
+/// From the back: the sky's colour, deepest at the top, warming toward the
+/// foot; nebulae of the three colours; the galaxy's faint band; stars on
+/// three layers — dust, stars and a few bright ones with spikes — drifting
+/// at their own speeds; a constellation in the foot's trailing corner; a
+/// crescent moon in the top trailing corner. Along the bowed top edge, a
+/// planet's thin atmosphere, lit, and the sun coming up over it on the
+/// leading side; along the foot, the last of the afterglow. A hairline
+/// round it all, lavender at the top, peach at the foot.
+///
+/// As the panel opens the stars come out from its middle outward, behind
+/// the portal's edge, the sun flares over the horizon, the atmosphere lights
+/// along it either way from the sunrise, the moon rises and the
+/// constellation draws itself. While it's open the stars twinkle and drift
+/// and now and then a meteor falls.
 final class DuskChromeView: NSView, ThemeChrome {
-    private let rim = Dusk.GradientLine(width: 1, colours: [
-        Dusk.accent.withAlphaComponent(0.6), Dusk.rose.withAlphaComponent(0.32), Dusk.glow.withAlphaComponent(0.5),
-    ], locations: [0, 0.55, 1], start: CGPoint(x: 0.5, y: 1), end: CGPoint(x: 0.5, y: 0))
-    /// The sky over the panel: evening at the top, afterglow at the foot.
-    private let sky = CAGradientLayer()
+    /// Everything that's sky, masked to the panel.
+    private let sky = CALayer()
     private let skyMask = CAShapeLayer()
-    /// The afterglow lying on the horizon, along the foot.
-    private let horizon = Dusk.GradientLine(width: 1.5, colours: [
-        Dusk.glow.withAlphaComponent(0), Dusk.rose.withAlphaComponent(0.8), Dusk.glow, Dusk.rose.withAlphaComponent(0.8),
-        Dusk.glow.withAlphaComponent(0),
-    ], locations: [0, 0.25, 0.5, 0.75, 1])
-    /// The glow above the horizon line.
-    private let afterglow = CAGradientLayer()
-    private var moon: CALayer?
-    private var stars: [(layer: CALayer, alpha: Float)] = []
-    /// A layer the meteors fall in, clipped to the panel.
-    private let night = CALayer()
-    private let nightMask = CAShapeLayer()
-    private var recurring: [Recurring] = []
-
-    /// Where the stars sit from the top trailing corner: dx, dy, size, alpha,
-    /// and whether it's one of the bright four-point ones.
-    private static let starField: [(dx: CGFloat, dy: CGFloat, size: CGFloat, alpha: Float, bright: Bool)] = [
-        (-58, -10, 2.4, 0.95, true), (-84, -20, 1.3, 0.55, false), (-108, -8, 1.6, 0.65, false),
-        (-40, -32, 1.1, 0.45, false), (-134, -16, 1.2, 0.5, false), (-162, -7, 1.9, 0.75, true),
-        (-190, -24, 1.0, 0.4, false), (-22, -44, 1.2, 0.4, false), (-226, -12, 1.3, 0.45, false),
+    private let wash = CAGradientLayer()
+    private let clouds: [CAGradientLayer] = [
+        Dusk.nebula(Dusk.accent, alpha: 0.17), Dusk.nebula(Dusk.rose, alpha: 0.11), Dusk.nebula(Dusk.glow, alpha: 0.12),
     ]
+    private let band = CAGradientLayer()
+    private let dust = CAShapeLayer()
+    private let starDeck = CALayer()
+    private var starLayers: [(layer: CALayer, star: Dusk.Star)] = []
+    private var field: [Dusk.Star] = []
+    private let constellation = Dusk.ConstellationLayer(Dusk.cassiopeia)
+    private let moon = Dusk.moonLayer(CGRect(x: 0, y: 0, width: 15, height: 15))
+    /// Meteors fall here.
+    private let night = CALayer()
+    private let afterglow = CAGradientLayer()
+
+    /// The planet's atmosphere along the top edge.
+    private let atmosphere = Dusk.GradientLine(width: 1.6, colours: [
+        Dusk.accent.withAlphaComponent(0.15), Dusk.accent.withAlphaComponent(0.75), Dusk.rose, Dusk.glow, Dusk.moon,
+        Dusk.glow, Dusk.rose.withAlphaComponent(0.8), Dusk.accent.withAlphaComponent(0.6),
+        Dusk.accent.withAlphaComponent(0.1),
+    ], locations: [0, 0.1, 0.2, 0.25, 0.28, 0.32, 0.45, 0.75, 1])
+    private let haze = CAShapeLayer()
+    /// The sun coming up over it.
+    private let sunrise = CALayer()
+    private let sunGlow = CAGradientLayer()
+    private let sunStreak = CAGradientLayer()
+    private let sunStar = Dusk.starLayer(size: 4.5, colour: Dusk.moon, bright: true)
+    /// Where along the top the sun comes up, 0…1.
+    private static let sunAt: CGFloat = 0.28
+
+    private let rim = Dusk.GradientLine(width: 1, colours: [
+        Dusk.accent.withAlphaComponent(0.55), Dusk.rose.withAlphaComponent(0.3), Dusk.glow.withAlphaComponent(0.45),
+    ], locations: [0, 0.55, 1], start: CGPoint(x: 0.5, y: 1), end: CGPoint(x: 0.5, y: 0))
+
+    private var fitted: CGSize = .zero
+    private var recurring: [Recurring] = []
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
         layer?.masksToBounds = false
 
-        sky.colors = [Dusk.accent.withAlphaComponent(0.11).cgColor, Dusk.plum.withAlphaComponent(0.06).cgColor,
-                      Dusk.plum.withAlphaComponent(0).cgColor, Dusk.rose.withAlphaComponent(0.04).cgColor,
-                      Dusk.glow.withAlphaComponent(0.11).cgColor]
-        sky.locations = [0, 0.22, 0.55, 0.85, 1]
-        sky.startPoint = CGPoint(x: 0.5, y: 1)
-        sky.endPoint = CGPoint(x: 0.5, y: 0)
         skyMask.fillColor = NSColor.black.cgColor
         sky.mask = skyMask
         layer?.addSublayer(sky)
 
+        wash.colors = [Dusk.indigo.withAlphaComponent(0.35).cgColor, Dusk.accent.withAlphaComponent(0.07).cgColor,
+                       Dusk.plum.withAlphaComponent(0).cgColor, Dusk.rose.withAlphaComponent(0.05).cgColor,
+                       Dusk.glow.withAlphaComponent(0.12).cgColor]
+        wash.locations = [0, 0.25, 0.55, 0.85, 1]
+        wash.startPoint = CGPoint(x: 0.5, y: 1)
+        wash.endPoint = CGPoint(x: 0.5, y: 0)
+        sky.addSublayer(wash)
+        for cloud in clouds { sky.addSublayer(cloud) }
+
+        band.colors = [Dusk.accent.withAlphaComponent(0).cgColor, Dusk.accent.withAlphaComponent(0.06).cgColor,
+                       Dusk.rose.withAlphaComponent(0.05).cgColor, Dusk.accent.withAlphaComponent(0).cgColor]
+        band.locations = [0.3, 0.46, 0.54, 0.7]
+        band.startPoint = CGPoint(x: 0.3, y: 0)
+        band.endPoint = CGPoint(x: 0.7, y: 1)
+        sky.addSublayer(band)
+
+        dust.fillColor = Dusk.moon.withAlphaComponent(0.5).cgColor
+        sky.addSublayer(dust)
+        sky.addSublayer(starDeck)
+        sky.addSublayer(constellation.layer)
+        sky.addSublayer(moon)
+
         afterglow.type = .radial
-        afterglow.colors = [Dusk.glow.withAlphaComponent(0.22).cgColor, Dusk.rose.withAlphaComponent(0.08).cgColor,
+        afterglow.colors = [Dusk.glow.withAlphaComponent(0.2).cgColor, Dusk.rose.withAlphaComponent(0.07).cgColor,
                             Dusk.glow.withAlphaComponent(0).cgColor]
         afterglow.locations = [0, 0.45, 1]
         afterglow.startPoint = CGPoint(x: 0.5, y: 0)
         afterglow.endPoint = CGPoint(x: 1, y: 1)
-        layer?.addSublayer(afterglow)
+        sky.addSublayer(afterglow)
 
-        nightMask.fillColor = NSColor.black.cgColor
-        night.mask = nightMask
-        layer?.addSublayer(night)
+        // the haze under the atmosphere: a baked glow along the limb
+        haze.fillColor = nil
+        haze.strokeColor = Dusk.accent.withAlphaComponent(0.25).cgColor
+        haze.lineWidth = 1
+        haze.shadowColor = Dusk.accent.cgColor
+        haze.shadowRadius = 7
+        haze.shadowOpacity = 0.9
+        haze.shadowOffset = .zero
+        sky.addSublayer(haze)
+        sky.addSublayer(atmosphere.layer)
 
-        for star in Self.starField {
-            let colour = star.bright ? Dusk.moon : star.size > 1.5 ? Dusk.accent.blended(withFraction: 0.5, of: Dusk.moon)!
-                : Dusk.ink
-            let dot = Dusk.starLayer(size: star.size, colour: colour, bright: star.bright)
-            dot.opacity = star.alpha
-            night.addSublayer(dot)
-            stars.append((dot, star.alpha))
-        }
-        let moon = Dusk.moonLayer(CGRect(x: 0, y: 0, width: 13, height: 13))
-        night.addSublayer(moon)
-        self.moon = moon
+        sunGlow.type = .radial
+        sunGlow.colors = [Dusk.moon.withAlphaComponent(0.9).cgColor, Dusk.glow.withAlphaComponent(0.55).cgColor,
+                          Dusk.rose.withAlphaComponent(0.15).cgColor, Dusk.glow.withAlphaComponent(0).cgColor]
+        sunGlow.locations = [0, 0.12, 0.45, 1]
+        sunGlow.startPoint = CGPoint(x: 0.5, y: 0.5)
+        sunGlow.endPoint = CGPoint(x: 1, y: 1)
+        sunGlow.bounds = CGRect(x: 0, y: 0, width: 90, height: 46)
+        sunrise.addSublayer(sunGlow)
+        sunStreak.colors = [Dusk.moon.withAlphaComponent(0).cgColor, Dusk.glow.withAlphaComponent(0.6).cgColor,
+                            Dusk.moon.cgColor, Dusk.glow.withAlphaComponent(0.6).cgColor,
+                            Dusk.moon.withAlphaComponent(0).cgColor]
+        sunStreak.locations = [0, 0.35, 0.5, 0.65, 1]
+        sunStreak.startPoint = CGPoint(x: 0, y: 0.5)
+        sunStreak.endPoint = CGPoint(x: 1, y: 0.5)
+        sunStreak.bounds = CGRect(x: 0, y: 0, width: 190, height: 1.2)
+        sunrise.addSublayer(sunStreak)
+        sunrise.addSublayer(sunStar)
+        sky.addSublayer(sunrise)
 
+        sky.addSublayer(night)
         layer?.addSublayer(rim.layer)
-        layer?.addSublayer(horizon.layer)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -372,138 +647,198 @@ final class DuskChromeView: NSView, ThemeChrome {
         defer { CATransaction.commit() }
         let bounds = CGRect(origin: .zero, size: size)
         let inner = bounds.insetBy(dx: 0.5, dy: 0.5)
-        let edge = style.map { PanelGeometry.path(in: inner, style: $0) } ?? CGPath(rect: inner, transform: nil)
+        var resting = style
+        resting?.iris = 1
+        let edge = resting.map { PanelGeometry.path(in: inner, style: $0) } ?? CGPath(rect: inner, transform: nil)
         rim.fit(bounds, path: edge)
         sky.frame = bounds
         skyMask.frame = bounds
         skyMask.path = edge
         night.frame = bounds
-        nightMask.frame = bounds
-        nightMask.path = edge
 
-        let roomy = size.width >= 220 && size.height >= 90
-        for (star, place) in zip(stars, Self.starField) {
-            star.layer.position = CGPoint(x: bounds.maxX + place.dx, y: bounds.maxY + place.dy)
-            star.layer.isHidden = !roomy || -place.dx > size.width * 0.7
-        }
-        moon?.position = CGPoint(x: bounds.maxX - 24, y: bounds.maxY - 20)
-        moon?.isHidden = !roomy
-
-        // the horizon: most of the foot, just inside it
-        let span = min(size.width - 24, max(80, size.width * 0.8))
-        let line = CGMutablePath()
-        line.move(to: CGPoint(x: 0, y: 2.5))
-        line.addLine(to: CGPoint(x: span, y: 2.5))
-        horizon.fit(CGRect(x: bounds.midX - span / 2, y: 0, width: span, height: 5), path: line)
-        let glowHeight = min(54, size.height * 0.35)
-        afterglow.frame = CGRect(x: bounds.midX - span * 0.6, y: -glowHeight * 0.2, width: span * 1.2,
-                                 height: glowHeight * 1.2)
-        afterglow.mask = {
-            let mask = CAShapeLayer()
-            mask.frame = CGRect(origin: .zero, size: afterglow.frame.size)
-            mask.path = edge.copy(using: [CGAffineTransform(translationX: -afterglow.frame.minX,
-                                                             y: -afterglow.frame.minY)])
-            return mask
+        // the limb: the bowed top edge, or a straight one without a bow
+        let limb = resting.flatMap { PanelGeometry.limbEdge(in: inner.insetBy(dx: 0, dy: 0.6), style: $0) } ?? {
+            let line = CGMutablePath()
+            line.move(to: CGPoint(x: inner.minX + 10, y: inner.maxY - 0.6))
+            line.addLine(to: CGPoint(x: inner.maxX - 10, y: inner.maxY - 0.6))
+            return line
         }()
+        atmosphere.fit(bounds, path: limb)
+        haze.frame = bounds
+        haze.path = limb
+        haze.shadowPath = limb.copy(strokingWithWidth: 2, lineCap: .round, lineJoin: .round, miterLimit: 4)
+        let crest = limb.boundingBox
+        let bow = resting.map { PanelGeometry.limbSize($0, w: size.width, h: size.height) } ?? 0
+        let u = Self.sunAt * 2 - 1
+        sunrise.position = CGPoint(x: crest.minX + crest.width * Self.sunAt, y: crest.maxY - bow * u * u - 1)
+
+        guard size != fitted else { return }
+        fitted = size
+        wash.frame = bounds
+        let w = size.width, h = size.height
+        clouds[0].frame = CGRect(x: -w * 0.25, y: h * 0.35, width: w * 0.95, height: h * 0.95)
+        clouds[1].frame = CGRect(x: w * 0.45, y: h * 0.05, width: w * 0.75, height: h * 0.8)
+        clouds[2].frame = CGRect(x: -w * 0.1, y: -h * 0.3, width: w * 0.7, height: h * 0.6)
+        band.frame = bounds
+        afterglow.frame = CGRect(x: w * 0.1, y: -min(40, h * 0.25), width: w * 0.8, height: min(80, h * 0.5))
+
+        // the stars: about one to every 1,600 square points
+        let count = max(18, min(120, Int(w * h / 1600)))
+        field = Dusk.starField(count: count, seed: UInt64(count) &* 2654435761)
+        dust.frame = bounds
+        dust.path = Dusk.dustPath(field, in: bounds)
+        starDeck.frame = bounds
+        for item in starLayers { item.layer.removeFromSuperlayer() }
+        starLayers = field.filter { $0.tier > 0 }.map { star in
+            let dot = Dusk.starLayer(size: star.size, colour: star.colour, bright: star.tier == 2)
+            dot.position = CGPoint(x: star.point.x * w, y: star.point.y * h)
+            dot.opacity = star.alpha
+            starDeck.addSublayer(dot)
+            return (dot, star)
+        }
+
+        let roomy = w >= 300 && h >= 180
+        constellation.layer.isHidden = !roomy
+        if roomy {
+            let boxH: CGFloat = 40, boxW = boxH * Dusk.cassiopeia.aspect
+            constellation.fit(CGRect(x: w - boxW - 26, y: 22, width: boxW, height: boxH))
+        }
+        moon.isHidden = w < 220 || h < 90
+        moon.position = CGPoint(x: w - 28, y: h - 24 - bow)
     }
 
     func powerOn() {
-        horizon.layer.removeAllAnimations()
         guard !Motion.reduced else { return }
         let now = CACurrentMediaTime()
         let ease = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+        let centre = CGPoint(x: bounds.midX, y: bounds.midY)
+        let reach = max(1, hypot(bounds.width, bounds.height) / 2)
 
-        // the horizon draws out from the middle
-        let grow = CABasicAnimation(keyPath: "transform.scale.x")
-        grow.fromValue = 0.05
-        grow.toValue = 1
-        grow.duration = 0.3
-        grow.beginTime = now
-        grow.fillMode = .backwards
-        grow.timingFunction = ease
-        horizon.layer.add(grow, forKey: "grow")
-        let swell = CAKeyframeAnimation(keyPath: "opacity")
-        swell.values = [0, 1, 0.7, 1]
-        swell.keyTimes = [0, 0.3, 0.6, 1]
-        swell.duration = 0.6
-        swell.beginTime = now
-        swell.fillMode = .backwards
-        afterglow.add(swell, forKey: "swell")
+        // the stars come out behind the portal's edge, from the middle out
+        for (index, item) in starLayers.enumerated() {
+            let p = item.layer.position
+            let delay = 0.05 + Double(hypot(p.x - centre.x, p.y - centre.y) / reach) * 0.24
+            item.layer.removeAllAnimations()
+            let out = CAKeyframeAnimation(keyPath: "opacity")
+            out.values = [0, min(1, item.star.alpha * 1.6), item.star.alpha]
+            out.keyTimes = [0, 0.3, 1]
+            out.duration = 0.45
+            out.beginTime = now + delay
+            out.fillMode = .backwards
+            item.layer.add(out, forKey: "out")
+            if item.star.tier == 2 || index % 3 == 0 {
+                Dusk.twinkle(item.layer, period: 1.8 + Double(index % 5) * 0.6, low: 0.3, offset: delay + 0.45)
+            }
+        }
+        let dustIn = CABasicAnimation(keyPath: "opacity")
+        dustIn.fromValue = 0
+        dustIn.toValue = 1
+        dustIn.duration = 0.5
+        dustIn.beginTime = now + 0.05
+        dustIn.fillMode = .backwards
+        dust.add(dustIn, forKey: "in")
 
-        // the moon rises into its corner
-        if let moon, !moon.isHidden {
+        // the layers of the sky drift at their own speeds
+        Dusk.drift(dust, by: CGSize(width: 8, height: 3), period: 26)
+        Dusk.drift(starDeck, by: CGSize(width: 16, height: 6), period: 22)
+        for (index, cloud) in clouds.enumerated() {
+            Dusk.drift(cloud, by: CGSize(width: 18 - CGFloat(index) * 5, height: 8), period: 17 + Double(index) * 4)
+        }
+
+        // the sun comes up over the horizon and the atmosphere lights either
+        // way from it
+        let flare = CAKeyframeAnimation(keyPath: "transform.scale")
+        flare.values = [0.1, 1.5, 1]
+        flare.keyTimes = [0, 0.45, 1]
+        flare.duration = 0.7
+        flare.beginTime = now + 0.16
+        flare.fillMode = .backwards
+        flare.timingFunction = ease
+        sunrise.add(flare, forKey: "flare")
+        let shine = CAKeyframeAnimation(keyPath: "opacity")
+        shine.values = [0, 1, 0.85]
+        shine.keyTimes = [0, 0.4, 1]
+        shine.duration = 0.7
+        shine.beginTime = now + 0.16
+        shine.fillMode = .backwards
+        sunrise.add(shine, forKey: "shine")
+        let stretch = CABasicAnimation(keyPath: "transform.scale.x")
+        stretch.fromValue = 0
+        stretch.toValue = 1
+        stretch.duration = 0.6
+        stretch.beginTime = now + 0.2
+        stretch.fillMode = .backwards
+        stretch.timingFunction = ease
+        sunStreak.add(stretch, forKey: "stretch")
+        let sunPulse = CABasicAnimation(keyPath: "opacity")
+        sunPulse.fromValue = 1
+        sunPulse.toValue = 0.65
+        sunPulse.duration = 2.6
+        sunPulse.autoreverses = true
+        sunPulse.repeatCount = .infinity
+        sunPulse.beginTime = now + 0.9
+        sunPulse.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 24, preferred: 15)
+        sunGlow.add(sunPulse, forKey: "pulse")
+
+        for (key, from, to) in [("strokeStart", Self.sunAt, CGFloat(0)), ("strokeEnd", Self.sunAt, CGFloat(1))] {
+            let light = CABasicAnimation(keyPath: key)
+            light.fromValue = from
+            light.toValue = to
+            light.duration = 0.6
+            light.beginTime = now + 0.18
+            light.fillMode = .backwards
+            light.timingFunction = ease
+            atmosphere.mask.add(light, forKey: key)
+            haze.add(light, forKey: key)
+        }
+
+        if !moon.isHidden {
             let up = CABasicAnimation(keyPath: "transform.translation.y")
-            up.fromValue = -10
+            up.fromValue = -12
             up.toValue = 0
-            up.duration = 0.7
-            up.beginTime = now + 0.05
+            up.duration = 0.8
+            up.beginTime = now + 0.12
             up.fillMode = .backwards
             up.timingFunction = ease
             let fade = CABasicAnimation(keyPath: "opacity")
             fade.fromValue = 0
             fade.toValue = 1
-            fade.duration = 0.45
-            fade.beginTime = now + 0.05
+            fade.duration = 0.5
+            fade.beginTime = now + 0.12
             fade.fillMode = .backwards
             moon.add(up, forKey: "rise")
             moon.add(fade, forKey: "fade")
         }
+        if !constellation.layer.isHidden { constellation.draw(after: 0.32) }
 
-        // the stars come out one by one, the brightest first, then twinkle
-        let order = stars.indices.sorted { stars[$0].alpha > stars[$1].alpha }
-        for (rank, index) in order.enumerated() {
-            let star = stars[index]
-            guard !star.layer.isHidden else { continue }
-            star.layer.removeAllAnimations()
-            let delay = 0.12 + Double(rank) * 0.06
-            let out = CAKeyframeAnimation(keyPath: "opacity")
-            out.values = [0, min(1, star.alpha * 1.3), star.alpha]
-            out.keyTimes = [0, 0.45, 1]
-            out.duration = 0.5
-            out.beginTime = now + delay
-            out.fillMode = .backwards
-            out.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            star.layer.add(out, forKey: "out")
-            let period = 2.4 + Double((index * 7) % 5) * 0.55
-            Dusk.twinkle(star.layer, period: period, low: 0.35, offset: delay + 0.5)
-        }
-
-        // a meteor across the sky, now and then
         recurring = []
-        if Double.random(in: 0..<1) < 0.45 { fallingStar(delay: 0.5) }
-        recurring = [Recurring(every: 9, after: 9) { [weak self] in
-            if Double.random(in: 0..<1) < 0.4 { self?.fallingStar(delay: 0) }
+        if Double.random(in: 0..<1) < 0.55 { fallingStar(delay: 0.55) }
+        recurring = [Recurring(every: 6, after: 6) { [weak self] in
+            if Double.random(in: 0..<1) < 0.5 { self?.fallingStar(delay: 0) }
         }]
     }
 
     func powerOff() {
         recurring = []
-        guard !Motion.reduced else { return }
-        // the afterglow brightens as the panel sets into it
-        let flare = CABasicAnimation(keyPath: "opacity")
-        flare.fromValue = 1
-        flare.toValue = 1.6
-        flare.duration = 0.12
-        afterglow.add(flare, forKey: "set")
     }
 
     private func fallingStar(delay: Double) {
         let b = night.bounds
-        guard b.width > 220, b.height > 90, window != nil else { return }
-        let fromX = b.maxX - CGFloat.random(in: 40...min(240, b.width * 0.6))
-        let from = CGPoint(x: fromX, y: b.maxY - CGFloat.random(in: 6...22))
-        let travel = CGFloat.random(in: 90...150)
-        let to = CGPoint(x: from.x - travel, y: from.y - travel * 0.42)
-        Dusk.meteor(in: night, from: from, to: to, length: 56, width: 1.1, duration: 0.75, delay: delay)
+        guard b.width > 200, b.height > 80, window != nil else { return }
+        let from = CGPoint(x: b.minX + CGFloat.random(in: 0.35...0.95) * b.width,
+                           y: b.maxY - CGFloat.random(in: 10...min(60, b.height * 0.4)))
+        let travel = CGFloat.random(in: 90...min(220, b.width * 0.5))
+        let to = CGPoint(x: from.x - travel, y: from.y - travel * CGFloat.random(in: 0.3...0.6))
+        Dusk.meteor(in: night, from: from, to: to, length: 64, width: 1.2, duration: 0.8, delay: delay)
     }
 }
 
 // MARK: - the frame
 
 /// Over the frame, per display: a hairline round the opening going from
-/// evening lavender at the top into the afterglow at its foot, a brighter
-/// stroke of the two colours round its top leading corner, and the
-/// afterglow lying brighter along the middle of its foot. Nothing moves.
+/// lavender at the top into the afterglow at its foot, a brighter stroke of
+/// the colours round its top leading corner, the afterglow lying along the
+/// middle of its foot, and a star on each corner, twinkling.
 final class DuskFramePanel: FrameOverlayPanel {
     init(screen: NSScreen, inset: CGFloat, radius: CGFloat) {
         super.init(screen: screen)
@@ -516,26 +851,23 @@ final class DuskFramePanel: FrameOverlayPanel {
         let outline = CGPath(roundedRect: opening, cornerWidth: radius, cornerHeight: radius, transform: nil)
 
         let edge = Dusk.GradientLine(width: 1, colours: [
-            Dusk.accent.withAlphaComponent(0.22), Dusk.plum.withAlphaComponent(0.3), Dusk.rose.withAlphaComponent(0.2),
-            Dusk.glow.withAlphaComponent(0.3),
+            Dusk.accent.withAlphaComponent(0.3), Dusk.plum.withAlphaComponent(0.35), Dusk.rose.withAlphaComponent(0.25),
+            Dusk.glow.withAlphaComponent(0.35),
         ], locations: [0, 0.4, 0.8, 1], start: CGPoint(x: 0.5, y: 1), end: CGPoint(x: 0.5, y: 0))
         edge.fit(bounds, path: outline)
         root.layer?.addSublayer(edge.layer)
 
-        // the afterglow along the foot, brightest in the middle
         let foot = CGMutablePath()
         foot.move(to: CGPoint(x: opening.minX + radius, y: opening.minY))
         foot.addLine(to: CGPoint(x: opening.maxX - radius, y: opening.minY))
         let horizon = Dusk.GradientLine(width: 1.5, colours: [
-            Dusk.glow.withAlphaComponent(0), Dusk.rose.withAlphaComponent(0.45), Dusk.glow.withAlphaComponent(0.7),
-            Dusk.rose.withAlphaComponent(0.45), Dusk.glow.withAlphaComponent(0),
+            Dusk.glow.withAlphaComponent(0), Dusk.rose.withAlphaComponent(0.5), Dusk.glow.withAlphaComponent(0.8),
+            Dusk.rose.withAlphaComponent(0.5), Dusk.glow.withAlphaComponent(0),
         ], locations: [0, 0.3, 0.5, 0.7, 1])
         horizon.fit(bounds, path: foot)
         root.layer?.addSublayer(horizon.layer)
 
-        // the corner: down the side and along the top, colour fading out at
-        // both ends
-        let arm: CGFloat = 90
+        let arm: CGFloat = 110
         let r = max(0, radius)
         let corner = CGPoint(x: opening.minX, y: opening.maxY)
         let path = CGMutablePath()
@@ -551,72 +883,219 @@ final class DuskFramePanel: FrameOverlayPanel {
         ], locations: [0, 0.25, 0.5, 0.7, 1], start: CGPoint(x: 0, y: 0), end: CGPoint(x: 1, y: 0.75))
         mark.fit(box, path: path.copy(using: [CGAffineTransform(translationX: -box.minX, y: -box.minY)])!)
         root.layer?.addSublayer(mark.layer)
+
+        // a star on each corner, on the curve
+        let k = r * 0.29
+        let corners = [CGPoint(x: opening.minX + k, y: opening.maxY - k), CGPoint(x: opening.maxX - k, y: opening.maxY - k),
+                       CGPoint(x: opening.minX + k, y: opening.minY + k), CGPoint(x: opening.maxX - k, y: opening.minY + k)]
+        for (index, point) in corners.enumerated() {
+            let star = Dusk.starLayer(size: index == 0 ? 3 : 2.2, colour: index < 2 ? Dusk.moon : Dusk.glow, bright: true)
+            star.position = point
+            star.opacity = index == 0 ? 1 : 0.75
+            root.layer?.addSublayer(star)
+            if !Motion.reduced { Dusk.twinkle(star, period: 3 + Double(index) * 0.7, low: 0.35, offset: Double(index)) }
+        }
     }
 }
 
-// MARK: - the bar
+// MARK: - the focused window
 
-/// Along the bar's foot: lavender through rose into the afterglow, fading
-/// out; a meteor falling along it now and then.
-struct DuskBarTrim: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView { DuskBarTrimView() }
-    func updateNSView(_ view: NSView, context: Context) {}
-}
-
-final class DuskBarTrimView: NSView {
+/// Dusk round the focused window: a hairline going from lavender at the top
+/// through rose into the afterglow at the foot, a low glow, and a star on
+/// each corner, twinkling. Focus landing on a window sends a shockwave of
+/// light out from it and flares the stars; once every `driftPeriod` a comet
+/// runs once round it, a beat after the meteor along the bar.
+///
+/// Its layers are the size of the window, so nothing here moves every frame
+/// for good: the stars are small, twinkle at a gentle rate, and the rest
+/// only plays now and then.
+final class DuskFocusChrome: FocusChrome {
+    private let edge = CAShapeLayer()
+    private let halo = CAShapeLayer()
     private let line = CAGradientLayer()
+    private let lineMask = CAShapeLayer()
+    private let shock = CAShapeLayer()
+    private let shockWarm = CAShapeLayer()
+    private var stars: [CALayer] = []
+    private let tail = CAShapeLayer()
+    private let comet = CAShapeLayer()
     private var recurring: [Recurring] = []
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        layer?.masksToBounds = false
-        line.colors = [Dusk.accent.withAlphaComponent(0.65).cgColor, Dusk.rose.withAlphaComponent(0.5).cgColor,
-                       Dusk.glow.withAlphaComponent(0.45).cgColor, Dusk.glow.withAlphaComponent(0).cgColor]
-        line.locations = [0, 0.25, 0.5, 1]
-        line.startPoint = CGPoint(x: 0, y: 0.5)
-        line.endPoint = CGPoint(x: 1, y: 0.5)
+    override init(config: WindowBorderConfig) {
+        super.init(config: config)
+
+        edge.fillColor = nil
+        edge.strokeColor = Dusk.accent.withAlphaComponent(0.2).cgColor
+        layer?.addSublayer(edge)
+
+        halo.fillColor = nil
+        halo.strokeColor = nil
+        halo.shadowColor = Dusk.accent.cgColor
+        halo.shadowRadius = 4 + 4 * CGFloat(min(glow, 2))
+        halo.shadowOpacity = 0.4 * min(1.5, glow)
+        halo.shadowOffset = .zero
+        layer?.addSublayer(halo)
+
+        // the shockwave as focus lands: two baked glows, scaled out
+        for (shape, colour) in [(shock, Dusk.accent), (shockWarm, Dusk.glow)] {
+            shape.fillColor = nil
+            shape.strokeColor = colour.withAlphaComponent(0.8).cgColor
+            shape.shadowColor = colour.cgColor
+            shape.shadowRadius = 10
+            shape.shadowOpacity = 0.9 * min(1, glow)
+            shape.shadowOffset = .zero
+            shape.opacity = 0
+            layer?.addSublayer(shape)
+        }
+
+        line.colors = [Dusk.accent.withAlphaComponent(0.95).cgColor, Dusk.rose.withAlphaComponent(0.55).cgColor,
+                       Dusk.glow.withAlphaComponent(0.7).cgColor]
+        line.locations = [0, 0.55, 1]
+        line.startPoint = CGPoint(x: 0.3, y: 1)
+        line.endPoint = CGPoint(x: 0.7, y: 0)
+        lineMask.fillColor = nil
+        lineMask.strokeColor = NSColor.black.cgColor
+        lineMask.lineCap = .round
+        line.mask = lineMask
         layer?.addSublayer(line)
 
-        // a beat before the focused window's light, in step on every display
-        let period = Dusk.driftPeriod
-        recurring = [Recurring(every: period, after: Recurring.untilNext(period)) { [weak self] in self?.fall() }]
-    }
+        for (shape, colour) in [(tail, Dusk.accent), (comet, Dusk.moon)] {
+            shape.fillColor = nil
+            shape.strokeColor = colour.cgColor
+            shape.lineCap = .round
+            shape.lineJoin = .round
+            shape.strokeStart = 0
+            shape.strokeEnd = 0
+            shape.opacity = 0
+            layer?.addSublayer(shape)
+        }
+        comet.shadowColor = Dusk.moon.cgColor
+        comet.shadowRadius = 4
+        comet.shadowOpacity = 1
+        comet.shadowOffset = .zero
 
-    private func fall() {
-        guard let layer, bounds.width > 120, window != nil else { return }
-        let length = min(220, bounds.width * 0.14)
-        let y: CGFloat = 1
-        Dusk.meteor(in: layer, from: CGPoint(x: -4, y: y + 3), to: CGPoint(x: bounds.width * 0.75, y: y),
-                    length: length, width: 1.3, duration: 2.4)
+        stars = (0..<4).map { index in
+            let star = Dusk.starLayer(size: index == 0 ? 3.2 : 2.4, colour: index == 3 ? Dusk.glow : Dusk.moon, bright: true)
+            star.opacity = index == 0 ? 1 : 0.8
+            layer?.addSublayer(star)
+            if !Motion.reduced { Dusk.twinkle(star, period: 2.6 + Double(index) * 0.6, low: 0.35, offset: Double(index) * 0.7) }
+            return star
+        }
+
+        let period = Dusk.driftPeriod
+        recurring = [Recurring(every: period, after: Recurring.untilNext(period) + 0.9) { [weak self] in self?.orbit() }]
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func fit(ring: CGRect, radius: CGFloat) {
+        let path = Self.outline(ring, radius)
+        edge.frame = bounds
+        edge.path = path
+        edge.lineWidth = max(1, width * 0.75)
+        halo.frame = bounds
+        halo.bakeGlow(shape: path, width: width)
+        line.frame = bounds
+        lineMask.frame = bounds
+        lineMask.path = path
+        lineMask.lineWidth = width
+        for shape in [shock, shockWarm] {
+            shape.frame = bounds
+            shape.path = path
+            shape.lineWidth = width
+            shape.bakeGlow(shape: path, width: width + 1)
+        }
 
-    override func layout() {
-        super.layout()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        line.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 1)
-        CATransaction.commit()
+        let r = min(radius, min(ring.width, ring.height) / 2)
+        let k = r * 0.29
+        let corners = [CGPoint(x: ring.minX + k, y: ring.maxY - k), CGPoint(x: ring.maxX - k, y: ring.maxY - k),
+                       CGPoint(x: ring.minX + k, y: ring.minY + k), CGPoint(x: ring.maxX - k, y: ring.minY + k)]
+        for (star, point) in zip(stars, corners) { star.position = point }
+
+        // the comet's way round: clockwise from the top leading corner
+        let way = CGMutablePath()
+        way.move(to: CGPoint(x: ring.minX + r, y: ring.maxY))
+        way.addArc(tangent1End: CGPoint(x: ring.maxX, y: ring.maxY), tangent2End: CGPoint(x: ring.maxX, y: ring.minY), radius: r)
+        way.addArc(tangent1End: CGPoint(x: ring.maxX, y: ring.minY), tangent2End: CGPoint(x: ring.minX, y: ring.minY), radius: r)
+        way.addArc(tangent1End: CGPoint(x: ring.minX, y: ring.minY), tangent2End: CGPoint(x: ring.minX, y: ring.maxY), radius: r)
+        way.addArc(tangent1End: CGPoint(x: ring.minX, y: ring.maxY), tangent2End: CGPoint(x: ring.maxX, y: ring.maxY), radius: r)
+        way.closeSubpath()
+        for shape in [tail, comet] {
+            shape.frame = bounds
+            shape.path = way
+        }
+        tail.lineWidth = width + 2.5
+        comet.lineWidth = width + 0.6
+    }
+
+    /// The comet, once round, slowly, its tail behind it.
+    private func orbit() {
+        guard !Motion.reduced, bounds.width > 60 else { return }
+        let duration = 3.8
+        let ease = CAMediaTimingFunction(controlPoints: 0.45, 0, 0.35, 1)
+        for (shape, length, peak) in [(tail, CGFloat(0.16), Float(0.3)), (comet, CGFloat(0.05), Float(0.95))] {
+            let start = CAKeyframeAnimation(keyPath: "strokeStart")
+            start.values = [0, 1 - length]
+            let end = CAKeyframeAnimation(keyPath: "strokeEnd")
+            end.values = [length, 1]
+            let show = CAKeyframeAnimation(keyPath: "opacity")
+            show.values = [0, peak, peak, 0]
+            show.keyTimes = [0, 0.12, 0.8, 1]
+            let group = CAAnimationGroup()
+            group.animations = [start, end, show]
+            group.duration = duration
+            group.timingFunction = ease
+            group.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+            shape.add(group, forKey: "orbit")
+        }
+    }
+
+    override func arrived() {
+        guard !Motion.reduced else { return }
+        // a shockwave out from the window, lavender then the afterglow
+        for (index, shape) in [shock, shockWarm].enumerated() {
+            let out = CABasicAnimation(keyPath: "transform.scale")
+            let grow = min(0.06, 40 / max(bounds.width, bounds.height))
+            out.fromValue = 1
+            out.toValue = 1 + grow * (index == 0 ? 1 : 0.6)
+            let fade = CAKeyframeAnimation(keyPath: "opacity")
+            fade.values = [0, 0.9, 0]
+            fade.keyTimes = [0, 0.15, 1]
+            let group = CAAnimationGroup()
+            group.animations = [out, fade]
+            group.duration = 0.55 + Double(index) * 0.15
+            group.beginTime = CACurrentMediaTime() + Double(index) * 0.05
+            group.timingFunction = CAMediaTimingFunction(controlPoints: 0.15, 0.8, 0.3, 1)
+            shape.add(group, forKey: "shock")
+        }
+        // the stars flare in turn
+        for (index, star) in stars.enumerated() {
+            let flare = CAKeyframeAnimation(keyPath: "transform.scale")
+            flare.values = [1, 2.2, 1]
+            flare.keyTimes = [0, 0.3, 1]
+            flare.duration = 0.5
+            flare.beginTime = CACurrentMediaTime() + Double(index) * 0.05
+            star.add(flare, forKey: "flare")
+        }
     }
 }
 
 // MARK: - switching in
 
-/// Switching to Dusk lets night fall across every display: the sky deepens
-/// from the top, the afterglow lies along the horizon, the crescent moon
-/// rises, the stars come out a few at a time and a meteor falls — then it
-/// all lifts off the wallpaper. About two seconds. `kshell trigger dusk_fall`
-/// plays it again.
+/// Switching to Dusk jumps out of hyperspace into the evening.
+///
+/// The screen darkens and the stars stream out from its middle, faster and
+/// longer, until the jump ends in a flash; then the evening is there —
+/// nebulae blooming in its three colours, the stars coming out, the moon
+/// rising, the afterglow lying along the horizon and a meteor falling — and
+/// it all lifts off the wallpaper. About two and a half seconds.
+/// `kshell trigger dusk_fall` plays it again.
 enum DuskFall {
     private static var panels: [NSPanel] = []
 
     static func play() {
         guard panels.isEmpty, !Motion.reduced else { return }
-        let total = 2.1
+        let total = 2.6
         panels = NSScreen.screens.map { screen in
             let panel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
                                 backing: .buffered, defer: false)
@@ -642,7 +1121,7 @@ enum DuskFall {
     private static func stage(_ root: CALayer, bounds: CGRect, total: Double) {
         let now = CACurrentMediaTime()
         func animate(_ layer: CALayer, _ key: String, values: [Any], times: [NSNumber], duration: Double,
-                     delay: Double = 0) {
+                     delay: Double = 0, into parent: CALayer? = nil) {
             let a = CAKeyframeAnimation(keyPath: key)
             a.values = values
             a.keyTimes = times
@@ -651,44 +1130,104 @@ enum DuskFall {
             a.fillMode = .both
             a.isRemovedOnCompletion = false
             a.calculationMode = .cubic
-            root.addSublayer(layer)
+            if layer.superlayer == nil { (parent ?? root).addSublayer(layer) }
             layer.add(a, forKey: key)
         }
+        var rng = SystemRandomNumberGenerator()
+        let centre = CGPoint(x: bounds.midX, y: bounds.midY)
+        let far = hypot(bounds.width, bounds.height) / 2
+        let warp = 0.95
 
-        // the evening falling: deep at the top, warm at the horizon
+        // the dark of space, then the evening's colours through it
         let veil = CAGradientLayer()
         veil.frame = bounds
-        veil.colors = [Dusk.ground.withAlphaComponent(0.62).cgColor, Dusk.indigo.withAlphaComponent(0.5).cgColor,
-                       Dusk.plum.withAlphaComponent(0.36).cgColor, Dusk.rose.withAlphaComponent(0.26).cgColor,
-                       Dusk.glow.withAlphaComponent(0.34).cgColor, Dusk.ground.withAlphaComponent(0.4).cgColor]
+        veil.colors = [Dusk.ground.withAlphaComponent(0.8).cgColor, Dusk.indigo.withAlphaComponent(0.66).cgColor,
+                       Dusk.plum.withAlphaComponent(0.5).cgColor, Dusk.rose.withAlphaComponent(0.32).cgColor,
+                       Dusk.glow.withAlphaComponent(0.4).cgColor, Dusk.ground.withAlphaComponent(0.55).cgColor]
         veil.locations = [0, 0.3, 0.55, 0.72, 0.8, 1]
         veil.startPoint = CGPoint(x: 0.5, y: 1)
         veil.endPoint = CGPoint(x: 0.5, y: 0)
         veil.opacity = 0
-        animate(veil, "opacity", values: [0, 1, 1, 0], times: [0, 0.2, 0.65, 1], duration: total)
-        let descend = CABasicAnimation(keyPath: "transform.translation.y")
-        descend.fromValue = bounds.height * 0.25
-        descend.toValue = 0
-        descend.duration = total * 0.45
-        descend.beginTime = now
-        descend.fillMode = .both
-        descend.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.3, 1)
-        veil.add(descend, forKey: "descend")
+        animate(veil, "opacity", values: [0, 1, 1, 0], times: [0, 0.12, 0.62, 1], duration: total)
+
+        // hyperspace: streaks out from the middle, faster and longer
+        let streaks = CALayer()
+        streaks.frame = bounds
+        root.addSublayer(streaks)
+        for index in 0..<240 {
+            let angle = CGFloat.random(in: 0..<(2 * .pi), using: &rng)
+            let start = CGFloat.random(in: 0.02...0.35, using: &rng) * far
+            let colour = index % 4 == 0 ? Dusk.glow : index % 3 == 0 ? Dusk.accent : index % 5 == 0 ? Dusk.rose : Dusk.moon
+            let width = CGFloat.random(in: 1.2...2.8, using: &rng)
+            let streak = CAGradientLayer()
+            streak.bounds = CGRect(x: 0, y: 0, width: 200, height: width)
+            streak.anchorPoint = CGPoint(x: 1, y: 0.5)
+            streak.colors = [colour.withAlphaComponent(0).cgColor, colour.withAlphaComponent(0.8).cgColor,
+                             Dusk.moon.cgColor]
+            streak.locations = [0, 0.8, 1]
+            streak.startPoint = CGPoint(x: 0, y: 0.5)
+            streak.endPoint = CGPoint(x: 1, y: 0.5)
+            streak.cornerRadius = width / 2
+            let from = CGPoint(x: centre.x + cos(angle) * start, y: centre.y + sin(angle) * start)
+            let to = CGPoint(x: centre.x + cos(angle) * far * 1.25, y: centre.y + sin(angle) * far * 1.25)
+            streak.position = from
+            streak.setAffineTransform(CGAffineTransform(rotationAngle: angle))
+            streak.opacity = 0
+            streaks.addSublayer(streak)
+            let delay = Double.random(in: 0...0.55, using: &rng)
+            let length = Double.random(in: 0.3...0.5, using: &rng)
+            let move = CABasicAnimation(keyPath: "position")
+            move.fromValue = NSValue(point: from)
+            move.toValue = NSValue(point: to)
+            move.timingFunction = CAMediaTimingFunction(controlPoints: 0.6, 0, 0.9, 0.6)
+            let stretch = CABasicAnimation(keyPath: "transform.scale.x")
+            stretch.fromValue = 0.05
+            stretch.toValue = 1.6
+            stretch.timingFunction = move.timingFunction
+            let show = CAKeyframeAnimation(keyPath: "opacity")
+            show.values = [0, 1, 1, 0]
+            show.keyTimes = [0, 0.2, 0.8, 1]
+            let group = CAAnimationGroup()
+            group.animations = [move, stretch, show]
+            group.duration = length
+            group.beginTime = now + delay
+            group.fillMode = .both
+            group.isRemovedOnCompletion = false
+            group.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+            streak.add(group, forKey: "warp")
+        }
+
+        // the jump ends in a flash
+        let flash = CAGradientLayer()
+        flash.type = .radial
+        flash.bounds = CGRect(x: 0, y: 0, width: far * 2, height: far * 2)
+        flash.position = centre
+        flash.colors = [Dusk.moon.withAlphaComponent(0.95).cgColor, Dusk.accent.withAlphaComponent(0.55).cgColor,
+                        Dusk.rose.withAlphaComponent(0.2).cgColor, Dusk.glow.withAlphaComponent(0).cgColor]
+        flash.locations = [0, 0.15, 0.45, 1]
+        flash.startPoint = CGPoint(x: 0.5, y: 0.5)
+        flash.endPoint = CGPoint(x: 1, y: 1)
+        flash.opacity = 0
+        animate(flash, "opacity", values: [0, 0.85, 0], times: [0, 0.2, 1], duration: 0.55, delay: warp - 0.12)
+        animate(flash, "transform.scale", values: [0.05, 0.7, 1.3], times: [0, 0.3, 1], duration: 0.55, delay: warp - 0.12)
+
+        // the evening: nebulae blooming in its three colours
+        for (index, (colour, place, size)) in [
+            (Dusk.accent, CGPoint(x: 0.25, y: 0.7), CGFloat(0.9)), (Dusk.rose, CGPoint(x: 0.72, y: 0.55), CGFloat(0.75)),
+            (Dusk.glow, CGPoint(x: 0.5, y: 0.15), CGFloat(0.8)),
+        ].enumerated() {
+            let cloud = Dusk.nebula(colour, alpha: 0.34)
+            let side = max(bounds.width, bounds.height) * size
+            cloud.bounds = CGRect(x: 0, y: 0, width: side, height: side * 0.7)
+            cloud.position = CGPoint(x: bounds.width * place.x, y: bounds.height * place.y)
+            cloud.opacity = 0
+            let delay = warp - 0.05 + Double(index) * 0.08
+            animate(cloud, "opacity", values: [0, 1, 0.8, 0], times: [0, 0.25, 0.6, 1], duration: total - delay, delay: delay)
+            animate(cloud, "transform.scale", values: [0.6, 1.1], times: [0, 1], duration: total - delay, delay: delay)
+        }
 
         // the afterglow on the horizon, a fifth of the way up
         let horizonY = bounds.height * 0.2
-        let glow = CAGradientLayer()
-        glow.type = .radial
-        glow.frame = CGRect(x: -bounds.width * 0.1, y: horizonY - bounds.height * 0.18, width: bounds.width * 1.2,
-                            height: bounds.height * 0.36)
-        glow.colors = [Dusk.glow.withAlphaComponent(0.5).cgColor, Dusk.rose.withAlphaComponent(0.2).cgColor,
-                       Dusk.glow.withAlphaComponent(0).cgColor]
-        glow.locations = [0, 0.4, 1]
-        glow.startPoint = CGPoint(x: 0.5, y: 0.5)
-        glow.endPoint = CGPoint(x: 1, y: 1)
-        glow.opacity = 0
-        animate(glow, "opacity", values: [0, 1, 0.8, 0], times: [0, 0.25, 0.6, 1], duration: total, delay: 0.05)
-
         let line = Dusk.GradientLine(width: 2, colours: [
             Dusk.glow.withAlphaComponent(0), Dusk.rose, Dusk.moon, Dusk.rose, Dusk.glow.withAlphaComponent(0),
         ], locations: [0, 0.3, 0.5, 0.7, 1])
@@ -697,44 +1236,31 @@ enum DuskFall {
         linePath.addLine(to: CGPoint(x: bounds.width, y: 2))
         line.fit(CGRect(x: 0, y: horizonY - 2, width: bounds.width, height: 4), path: linePath)
         line.layer.opacity = 0
-        animate(line.layer, "opacity", values: [0, 1, 0.8, 0], times: [0, 0.15, 0.55, 1], duration: total * 0.85,
-                delay: 0.05)
-        let draw = CABasicAnimation(keyPath: "transform.scale.x")
-        draw.fromValue = 0.02
-        draw.toValue = 1
-        draw.duration = 0.6
-        draw.beginTime = now + 0.05
-        draw.fillMode = .both
-        draw.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
-        line.layer.add(draw, forKey: "draw")
+        animate(line.layer, "opacity", values: [0, 1, 0.8, 0], times: [0, 0.15, 0.55, 1], duration: total - warp,
+                delay: warp)
+        animate(line.layer, "transform.scale.x", values: [0.02, 1, 1], times: [0, 0.35, 1], duration: total - warp,
+                delay: warp)
 
         // the moon rises in the upper trailing sky
-        let moonSize = min(64, bounds.height * 0.07)
+        let moonSize = min(70, bounds.height * 0.075)
         let moon = Dusk.moonLayer(CGRect(x: bounds.width * 0.76, y: bounds.height * 0.7, width: moonSize,
                                          height: moonSize))
         moon.opacity = 0
-        animate(moon, "opacity", values: [0, 1, 1, 0], times: [0, 0.3, 0.75, 1], duration: total - 0.2, delay: 0.2)
-        let rise = CABasicAnimation(keyPath: "transform.translation.y")
-        rise.fromValue = -moonSize * 1.2
-        rise.toValue = 0
-        rise.duration = 1.1
-        rise.beginTime = now + 0.2
-        rise.fillMode = .both
-        rise.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.3, 1)
-        moon.add(rise, forKey: "rise")
+        animate(moon, "opacity", values: [0, 1, 1, 0], times: [0, 0.3, 0.75, 1], duration: total - warp, delay: warp)
+        animate(moon, "transform.translation.y", values: [-moonSize * 1.2, 0, 0], times: [0, 0.6, 1],
+                duration: total - warp, delay: warp)
 
-        // the stars: a few at a time, over the upper sky
-        var rng = SystemRandomNumberGenerator()
-        for index in 0..<46 {
-            let bright = index % 9 == 0
-            let size: CGFloat = bright ? 2.4 : CGFloat.random(in: 1...2.1, using: &rng)
+        // the stars come out over the whole sky, a few at a time
+        for index in 0..<70 {
+            let bright = index % 7 == 0
+            let size: CGFloat = bright ? 2.6 : CGFloat.random(in: 1...2.1, using: &rng)
             let colour = index % 5 == 0 ? Dusk.glow.blended(withFraction: 0.5, of: Dusk.moon)!
                 : index % 3 == 0 ? Dusk.accent.blended(withFraction: 0.6, of: Dusk.moon)! : Dusk.moon
             let star = Dusk.starLayer(size: size, colour: colour, bright: bright)
             star.position = CGPoint(x: CGFloat.random(in: 0...bounds.width, using: &rng),
-                                    y: bounds.height * CGFloat.random(in: 0.38...0.98, using: &rng))
+                                    y: bounds.height * CGFloat.random(in: 0.3...0.98, using: &rng))
             star.opacity = 0
-            let delay = 0.25 + Double.random(in: 0...0.75, using: &rng)
+            let delay = warp + Double.random(in: 0...0.6, using: &rng)
             let peak = Float.random(in: 0.55...1, using: &rng)
             animate(star, "opacity", values: [0, peak, peak * 0.5, peak, 0], times: [0, 0.2, 0.45, 0.65, 1],
                     duration: total - delay, delay: delay)
@@ -743,399 +1269,6 @@ enum DuskFall {
         // and a meteor falls across the upper sky
         let from = CGPoint(x: bounds.width * CGFloat.random(in: 0.55...0.8, using: &rng), y: bounds.height * 0.9)
         Dusk.meteor(in: root, from: from, to: CGPoint(x: from.x - bounds.width * 0.28, y: from.y - bounds.height * 0.2),
-                    length: min(260, bounds.width * 0.16), width: 2, duration: 0.9, delay: 0.75)
-    }
-}
-
-// MARK: - the kit's shapes
-
-/// A crescent: the lit limb toward the trailing side and up.
-struct CrescentShape: Shape {
-    var thickness: CGFloat = 0.34
-
-    func path(in rect: CGRect) -> Path {
-        // SwiftUI's y runs down: draw in a flipped space so it lies the same
-        // way as the layers' moon
-        let flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: rect.minY * 2 + rect.height)
-        return Path(Dusk.crescent(in: rect, thickness: thickness).copy(using: [flip]) ?? CGPath(rect: rect, transform: nil))
-    }
-}
-
-/// A four-point star.
-struct DuskStarShape: Shape {
-    var waist: CGFloat = 0.22
-
-    func path(in rect: CGRect) -> Path {
-        Path(Dusk.star(centre: CGPoint(x: rect.midX, y: rect.midY), radius: min(rect.width, rect.height) / 2,
-                       waist: waist))
-    }
-}
-
-/// A star that twinkles slowly while it's on screen.
-struct DuskTwinkle: View {
-    var colour: Color = Color(nsColor: Dusk.moon)
-    var size: CGFloat = 8
-    var period: Double = 2.6
-    var live = true
-
-    @State private var dim = false
-
-    var body: some View {
-        DuskStarShape()
-            .fill(colour)
-            .frame(width: size, height: size)
-            .shadow(color: colour.opacity(0.9), radius: size * 0.4)
-            .opacity(dim ? 0.35 : 1)
-            .scaleEffect(dim ? 0.78 : 1)
-            .onAppear {
-                guard live, !Motion.reduced else { return }
-                withAnimation(.easeInOut(duration: period / 2).repeatForever(autoreverses: true)) { dim = true }
-            }
-    }
-}
-
-/// A small moon: the old moon faint in its arms, the crescent lit.
-struct DuskMoon: View {
-    let size: CGFloat
-    var palette: KitPalette?
-
-    var body: some View {
-        ZStack {
-            Circle().fill((palette?.accent ?? Color(nsColor: Dusk.accent)).opacity(0.16))
-            CrescentShape()
-                .fill(Color(nsColor: Dusk.moon))
-                .shadow(color: (palette?.highlight ?? Color(nsColor: Dusk.glow)).opacity(0.8), radius: size * 0.3)
-        }
-        .frame(width: size, height: size)
-    }
-}
-
-/// A short capsule going from lavender through rose into the afterglow.
-struct DuskDash: View {
-    let palette: KitPalette
-    var width: CGFloat = 18
-    var height: CGFloat = 2
-
-    var body: some View {
-        Capsule()
-            .fill(LinearGradient(colors: [palette.accent, Color(nsColor: Dusk.rose), palette.highlight],
-                                 startPoint: .leading, endPoint: .trailing))
-            .frame(width: width, height: height)
-    }
-}
-
-/// The evening as a fill: lavender at the top through rose into the
-/// afterglow at the foot.
-private func duskSky(_ palette: KitPalette, _ alpha: (top: Double, mid: Double, foot: Double)) -> LinearGradient {
-    LinearGradient(colors: [palette.accent.opacity(alpha.top), Color(nsColor: Dusk.rose).opacity(alpha.mid),
-                            palette.highlight.opacity(alpha.foot)],
-                   startPoint: .top, endPoint: .bottom)
-}
-
-// MARK: - the kit
-
-/// The header: the icon on a tile of evening sky, a star on its corner; the
-/// title in rounded semibold; a faint rule under it all, the evening's
-/// colours drawn out at its start with a star at the end.
-struct DuskHeader<Trailing: View>: View {
-    let icon: String
-    let title: String
-    var subtitle: String?
-    let palette: KitPalette
-    let trailing: Trailing
-
-    @State private var arrived = false
-
-    var body: some View {
-        HStack(spacing: 12) {
-            ZStack(alignment: .topTrailing) {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(duskSky(palette, (0.3, 0.16, 0.22)))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(LinearGradient(colors: [palette.accent.opacity(0.5), palette.highlight.opacity(0.35)],
-                                               startPoint: .top, endPoint: .bottom), lineWidth: 1))
-                    .overlay {
-                        Image(systemName: icon)
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(LinearGradient(colors: [Color(nsColor: Dusk.moon), palette.accent],
-                                                            startPoint: .top, endPoint: .bottom))
-                    }
-                DuskTwinkle(size: 7, period: 3.2)
-                    .offset(x: 3, y: -3)
-                    .opacity(arrived ? 1 : 0)
-            }
-            .frame(width: 34, height: 34)
-            .scaleEffect(arrived ? 1 : 0.85)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundColor(palette.foreground)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 11, design: .rounded))
-                        .foregroundColor(palette.dim)
-                        .contentTransition(.numericText())
-                }
-            }
-            Spacer(minLength: 8)
-            trailing
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 11)
-        .overlay(alignment: .bottom) {
-            ZStack(alignment: .leading) {
-                Rectangle()
-                    .fill(LinearGradient(colors: [palette.foreground.opacity(0.1), palette.foreground.opacity(0.03)],
-                                         startPoint: .leading, endPoint: .trailing))
-                    .frame(height: 1)
-                HStack(spacing: 4) {
-                    DuskDash(palette: palette, width: arrived ? 30 : 0)
-                    DuskStarShape()
-                        .fill(palette.highlight)
-                        .frame(width: 5, height: 5)
-                        .opacity(arrived ? 1 : 0)
-                }
-            }
-            .frame(height: 5)
-            .padding(.horizontal, 16)
-        }
-        .offset(y: arrived ? 0 : 5)
-        .opacity(arrived ? 1 : 0)
-        .onAppear {
-            guard !Motion.reduced else {
-                arrived = true
-                return
-            }
-            withAnimation(Dusk.snap.delay(0.04)) { arrived = true }
-        }
-    }
-}
-
-/// The armed row: a soft pill washed in lavender warming toward the
-/// afterglow, gliding row to row, the afterglow lying along its foot.
-struct DuskCard: ViewModifier {
-    let selected: Bool
-    let hovered: Bool
-    let palette: KitPalette
-    let highlight: Namespace.ID
-
-    func body(content: Content) -> some View {
-        content
-            .background {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(palette.foreground.opacity(hovered ? 0.05 : 0))
-                    if selected {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(LinearGradient(colors: [palette.accent.opacity(0.24),
-                                                          Color(nsColor: Dusk.rose).opacity(0.1),
-                                                          palette.highlight.opacity(0.08)],
-                                                 startPoint: .leading, endPoint: .trailing))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .stroke(LinearGradient(colors: [palette.accent.opacity(0.35),
-                                                                palette.highlight.opacity(0.22)],
-                                                       startPoint: .top, endPoint: .bottom), lineWidth: 0.8))
-                            .overlay(alignment: .bottom) {
-                                Capsule()
-                                    .fill(LinearGradient(colors: [palette.highlight.opacity(0),
-                                                                  palette.highlight.opacity(0.75),
-                                                                  palette.highlight.opacity(0)],
-                                                         startPoint: .leading, endPoint: .trailing))
-                                    .frame(height: 1)
-                                    .padding(.horizontal, 18)
-                                    .shadow(color: palette.highlight.opacity(0.6), radius: 3)
-                            }
-                            .matchedGeometryEffect(id: "kit-armed", in: highlight)
-                    }
-                }
-            }
-            .animation(Dusk.snap, value: selected)
-            .animation(.easeOut(duration: 0.08), value: hovered)
-    }
-}
-
-/// The icon on a soft tile: quiet at rest; live, a tile of the evening sky.
-struct DuskIconBubble: View {
-    let symbol: String
-    let active: Bool
-    let palette: KitPalette
-    let size: CGFloat
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-                .fill(active ? AnyShapeStyle(duskSky(palette, (1, 0.9, 1)))
-                             : AnyShapeStyle(palette.accent.opacity(0.1)))
-                .overlay(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-                    .stroke(palette.accent.opacity(active ? 0 : 0.25), lineWidth: 1))
-                .shadow(color: palette.highlight.opacity(active ? 0.35 : 0), radius: 6, y: 2)
-            Image(systemName: symbol)
-                .font(.system(size: size * 0.36, weight: .medium))
-                .foregroundColor(active ? Color(nsColor: Dusk.ground) : palette.foreground.opacity(0.85))
-        }
-        .frame(width: size, height: size)
-        .scaleEffect(active ? 1 : 0.96)
-        .frame(width: size + 8, height: size + 8)
-        .animation(Dusk.snap, value: active)
-    }
-}
-
-/// The toggle: a capsule of the evening while on; its knob a moon — a thin
-/// crescent while off, full and glowing while on.
-struct DuskToggle: View {
-    let isOn: Bool
-    let travelling: Bool
-    let palette: KitPalette
-
-    var body: some View {
-        ZStack(alignment: isOn ? .trailing : .leading) {
-            Capsule()
-                .fill(isOn
-                      ? AnyShapeStyle(LinearGradient(colors: [palette.accent, Color(nsColor: Dusk.rose), palette.highlight],
-                                                     startPoint: .leading, endPoint: .trailing))
-                      : AnyShapeStyle(palette.foreground.opacity(0.12)))
-            ZStack {
-                Circle()
-                    .fill(isOn ? Color(nsColor: Dusk.moon) : palette.foreground.opacity(0.1))
-                    .shadow(color: Color(nsColor: Dusk.moon).opacity(isOn ? 0.8 : 0), radius: 4)
-                CrescentShape(thickness: 0.4)
-                    .fill(palette.foreground.opacity(0.8))
-                    .opacity(isOn ? 0 : 1)
-            }
-            .frame(width: travelling ? 19 : 15, height: 15)
-            .padding(.horizontal, 3)
-        }
-        .frame(width: 40, height: 21)
-        .contentShape(Capsule())
-        .animation(Dusk.snap, value: isOn)
-        .animation(Dusk.snap, value: travelling)
-    }
-}
-
-/// A status word in a soft capsule, a star beside it while lit.
-struct DuskPill: View {
-    let text: String
-    let lit: Bool
-    let palette: KitPalette
-
-    var body: some View {
-        HStack(spacing: 5) {
-            ZStack {
-                Circle()
-                    .fill(palette.dim.opacity(0.6))
-                    .frame(width: 5, height: 5)
-                    .opacity(lit ? 0 : 1)
-                DuskStarShape()
-                    .fill(palette.highlight)
-                    .frame(width: 9, height: 9)
-                    .shadow(color: palette.highlight.opacity(0.8), radius: 3)
-                    .scaleEffect(lit ? 1 : 0.2)
-                    .opacity(lit ? 1 : 0)
-            }
-            .frame(width: 9, height: 9)
-            Text(text)
-                .font(.system(size: 10, weight: .medium, design: .rounded))
-        }
-        .foregroundColor(lit ? palette.foreground : palette.dim)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(Capsule().fill(lit ? AnyShapeStyle(LinearGradient(colors: [palette.accent.opacity(0.2),
-                                                                                palette.highlight.opacity(0.12)],
-                                                                       startPoint: .leading, endPoint: .trailing))
-                                       : AnyShapeStyle(palette.foreground.opacity(0.06))))
-        .animation(Dusk.snap, value: lit)
-    }
-}
-
-/// Keys on soft caps tinted from the text colour, labels quiet beside them.
-struct DuskHints: View {
-    let hints: [(key: String, label: String)]
-    let palette: KitPalette
-
-    var body: some View {
-        HStack(spacing: 12) {
-            ForEach(Array(hints.enumerated()), id: \.offset) { _, hint in
-                HStack(spacing: 5) {
-                    Text(hint.key)
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                        .foregroundColor(palette.foreground.opacity(0.9))
-                        .padding(.horizontal, 6)
-                        .frame(minWidth: 20, minHeight: 19)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(palette.foreground.opacity(0.08))
-                                .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                    .stroke(LinearGradient(colors: [palette.accent.opacity(0.3),
-                                                                    palette.highlight.opacity(0.2)],
-                                                           startPoint: .top, endPoint: .bottom), lineWidth: 0.8))
-                        )
-                    Text(hint.label)
-                        .font(.system(size: 11, design: .rounded))
-                        .foregroundColor(palette.dim)
-                }
-            }
-        }
-        .lineLimit(1)
-    }
-}
-
-/// The empty state: a crescent moon over two soft hills, a few stars out.
-struct DuskEmpty: View {
-    let palette: KitPalette
-
-    var body: some View {
-        ZStack {
-            Ellipse().fill(palette.accent.opacity(0.13)).frame(width: 130, height: 46).offset(x: -18, y: 34)
-            Ellipse().fill(palette.highlight.opacity(0.12)).frame(width: 110, height: 38).offset(x: 26, y: 40)
-            DuskMoon(size: 38, palette: palette).offset(x: 14, y: -14)
-            DuskTwinkle(size: 8, period: 2.8).offset(x: -34, y: -26)
-            DuskTwinkle(colour: palette.highlight, size: 5, period: 3.6).offset(x: -10, y: -40)
-            DuskTwinkle(colour: palette.accent, size: 5, period: 2.2).offset(x: 46, y: 6)
-        }
-        .frame(width: 140, height: 110)
-    }
-}
-
-/// The theme picker's lettering: the name in rounded semibold, the evening's
-/// colours drawn under it and a star coming out at their end while it's armed.
-struct DuskName: View {
-    let name: String
-    let accent: Color
-    let highlight: Color
-    let foreground: Color
-    let open: Bool
-
-    @State private var drawn = false
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Text(name)
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                .foregroundStyle(LinearGradient(colors: open ? [foreground, accent, highlight] : [foreground, foreground],
-                                                startPoint: .leading, endPoint: .trailing))
-            CrescentShape()
-                .fill(open ? Color(nsColor: Dusk.moon) : foreground.opacity(0.5))
-                .frame(width: 10, height: 10)
-                .shadow(color: highlight.opacity(open ? 0.8 : 0), radius: 3)
-        }
-        .overlay(alignment: .bottomLeading) {
-            HStack(spacing: 3) {
-                Capsule()
-                    .fill(LinearGradient(colors: [accent, Color(nsColor: Dusk.rose), highlight],
-                                         startPoint: .leading, endPoint: .trailing))
-                    .frame(width: drawn ? 28 : 0, height: 2)
-                DuskStarShape()
-                    .fill(highlight)
-                    .frame(width: 5, height: 5)
-                    .opacity(drawn ? 1 : 0)
-            }
-            .offset(y: 5)
-        }
-        .onAppear {
-            guard open else { return }
-            if Motion.reduced { drawn = true } else { withAnimation(Dusk.snap.delay(0.05)) { drawn = true } }
-        }
+                    length: min(280, bounds.width * 0.17), width: 2, duration: 0.9, delay: warp + 0.5)
     }
 }

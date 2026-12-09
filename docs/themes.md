@@ -105,23 +105,28 @@ is a frame of that same scene.
   horizon. Switching draws one ember line across the screen and leaves slate
   behind it.
 
-- **Dusk** — the sky just after sunset, over a still lake: lavender into
-  peach on a plum-indigo evening, rose between them. It grew out of the calm
-  themes and keeps their speed. Menus rise like the moon: a line of afterglow
-  draws out along the horizon, its reflection glittering under it, and the
-  panel rises out of it; closing, it sets back into the line. Inside, each
-  menu is a patch of that sky, deepening toward the top and warming toward
-  the foot, a crescent moon rising in its corner and the stars coming out one
-  by one and twinkling; now and then a meteor crosses it. The frame goes from
-  lavender at the top into the afterglow along its foot; a meteor falls along
-  the bar's foot every so often and a moonlit light runs round the focused
-  window, where a star comes out on the corner as focus lands. Fireflies and
-  the odd star drift up after the pointer. Toggles' knobs are moons — a thin
-  crescent off, full on — and lit pills carry a star. Its wallpaper (lwp's
-  `dusk`) is that evening: mountains, a crescent moon with the old moon in
-  its arms, the galaxy, fireflies over the lake and the odd meteor.
-  Switching lets night fall across every display (`kshell trigger
-  dusk_fall`).
+- **Dusk** — the evening, seen from orbit: lavender into peach on a
+  plum-indigo night, rose between them. Menus are born out of a star: a
+  point of light ignites where the menu will be and bursts into stardust,
+  and the menu opens out of it as a widening portal with a shockwave of
+  light riding its edge; closing, the portal collapses back into the star,
+  which flares and goes out. Each menu is a patch of deep sky — stars on
+  three layers drifting at their own speeds, nebulae, the galaxy's band, a
+  constellation that draws itself, a crescent moon, the odd meteor — and its
+  top edge bows like a planet's horizon seen from orbit, a thin atmosphere
+  lit along it and the sun coming up over it. The bar is a strip of night
+  sky: stars, a nebula band warming toward the sunset end, the Plough in the
+  middle, meteors, and every few minutes a satellite drifting across. The
+  focused workspace is a ringed planet with a moon on its ring, and the clock
+  carries tonight's moon in its real phase. Switching workspaces goes to warp
+  — the stars stream past behind the windows and each window trails a
+  comet's tail. The focused window has a star on each corner, a comet that
+  runs round it now and then and a shockwave of light as focus lands; the
+  pointer trails stardust. Toggles' knobs are moons — a crescent off, full
+  on — and the empty states are ringed planets. Its wallpaper (lwp's `dusk`)
+  is the evening over a lake: mountains, a crescent moon with the old moon in
+  its arms, the galaxy, fireflies and meteors. Switching jumps out of
+  hyperspace into the evening (`kshell trigger dusk_fall`).
 
 ## The calm themes
 

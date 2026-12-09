@@ -373,6 +373,8 @@ final class WorkspaceOverlay: NSPanel {
     /// the old workspace in place, 1 the new one. Nil for a move, whose
     /// windows each go their own way.
     private var strip: SpringValue?
+    /// Dusk: the stars streaming past behind the windows.
+    private var warp: DuskWarp?
 
     /// `departing`: the one window leaving for another workspace, the rest
     /// staying to be laid out again (`relayout`) — or nil when they all go
@@ -414,6 +416,11 @@ final class WorkspaceOverlay: NSPanel {
             background.contents = scene.background
             background.contentsGravity = .resize
             root.addSublayer(background)
+        }
+        if Dusk.active {
+            let warp = DuskWarp(bounds: view.bounds)
+            root.addSublayer(warp.layer)
+            self.warp = warp
         }
         base = root.sublayers?.count ?? 0
 
@@ -616,6 +623,8 @@ final class WorkspaceOverlay: NSPanel {
                 slide.update(width: width)
             }
             CATransaction.commit()
+            // the windows go toward -direction
+            warp?.update(speed: CGFloat(strip.velocity), sign: -direction, dt: dt)
             if !entered {
                 if elapsed > Self.patience { abandon() }
                 return true
@@ -643,6 +652,10 @@ final class WorkspaceOverlay: NSPanel {
             slide.update(width: width)
         }
         CATransaction.commit()
+        if let warp {
+            let fastest = slides.map { $0.pace(width: width) }.max(by: { abs($0) < abs($1) }) ?? 0
+            warp.update(speed: abs(fastest), sign: fastest >= 0 ? 1 : -1, dt: dt)
+        }
 
         if !entered {
             if elapsed > Self.patience { abandon() }
@@ -664,6 +677,8 @@ private final class Slide {
     private let room = CAShapeLayer()
     private let shade = CALayer()
     private let ring = CALayer()
+    /// Dusk: a comet's tail off its trailing side while it moves.
+    private let tail: DuskCometTail? = Dusk.active ? DuskCometTail() : nil
     /// A live blur of what's behind, for a translucent window's glass.
     private var glass: CALayer?
     var translucent: Bool { glass != nil }
@@ -742,6 +757,7 @@ private final class Slide {
         outside.fillRule = .evenOdd
         shade.mask = outside
         layer.insertSublayer(shade, at: 0)
+        if let tail { layer.insertSublayer(tail.layer, above: shade) }
 
         // A neon edge that lights up with speed and is gone at rest.
         ring.frame = CGRect(origin: .zero, size: shot.frame.size)
@@ -893,5 +909,11 @@ private final class Slide {
         transform = CATransform3DScale(transform, lift, lift, 1)
         layer.transform = transform
         ring.opacity = config.glow ? Float(min(1, abs(pace) * 0.45)) : 0
+        tail?.update(size: layer.bounds.size, pace: pace)
+    }
+
+    /// How fast it's going, in screen-widths a second (positive to the right).
+    func pace(width: CGFloat) -> CGFloat {
+        CGFloat(progress.velocity) * (travel.to - travel.from) / max(width, 1)
     }
 }

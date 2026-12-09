@@ -97,6 +97,13 @@ public struct PanelStyle: Equatable, Sendable {
     /// 45-degree bevel this big — a sheet of slate with one corner turned.
     /// 0 is the usual panel.
     public var fold: CGFloat
+    /// Dusk: the far edge (the one away from the frame) bows outward this
+    /// many points at its middle, the curve of a planet's horizon seen from
+    /// orbit. 0 is a straight edge.
+    public var limb: CGFloat
+    /// Dusk: how much of the panel is there, 0…1, as a disc growing out of
+    /// its middle — a portal opening. 1 is all of it.
+    public var iris: CGFloat
 
     public init(
         radius: CGFloat = SheetShape.defaultRadius,
@@ -120,7 +127,9 @@ public struct PanelStyle: Equatable, Sendable {
         petal: CGFloat = 0,
         bolt: CGFloat = 0,
         fracture: CGFloat = 0,
-        fold: CGFloat = 0
+        fold: CGFloat = 0,
+        limb: CGFloat = 0,
+        iris: CGFloat = 1
     ) {
         self.radius = radius
         self.filletRadius = filletRadius
@@ -144,6 +153,8 @@ public struct PanelStyle: Equatable, Sendable {
         self.bolt = bolt
         self.fracture = fracture
         self.fold = fold
+        self.limb = limb
+        self.iris = iris
     }
 
     /// The big cut's corner: the one a reader's eye lands on first. The other
@@ -189,6 +200,7 @@ public enum PanelGeometry {
         guard style.shade <= 0.001 else { return shaded(in: rect, style: style) }
         guard style.shatter <= 0.001 else { return shattered(in: rect, style: style) }
         guard style.freeze >= 0.999 else { return frozen(in: rect, style: style) }
+        guard style.iris >= 0.999 else { return irised(in: rect, style: style) }
         guard style.interlace < 1 else { return solidPath(in: rect, style: style) }
         // A hologram resolving: the outline, kept only where the scanlines are.
         guard style.interlace > 0.002, rect.width > 0, rect.height > 0 else { return CGMutablePath() }
@@ -278,6 +290,7 @@ public enum PanelGeometry {
         if style.bolt > 0 { return boltPath(in: rect, style: style) }
         if style.fracture > 0 { return fracturePath(in: rect, style: style) }
         if style.fold > 0 { return foldPath(in: rect, style: style) }
+        if style.limb > 0 { return limbPath(in: rect, style: style) }
         if style.hud > 0 { return hudPath(in: rect, style: style) }
         if style.cut > 0 { return cutPath(in: rect, style: style) }
         if style.notch > 0 { return notchPath(in: rect, style: style) }
@@ -880,6 +893,85 @@ public enum PanelGeometry {
         let a = mirrored ? CGPoint(x: w, y: h - f) : CGPoint(x: 0, y: h - f)
         let b = mirrored ? CGPoint(x: w - f, y: h) : CGPoint(x: f, y: h)
         return (orient(a, in: rect, attachment: style.attachment), orient(b, in: rect, attachment: style.attachment))
+    }
+
+    /// The Dusk portal: how far the disc it opens through reaches, for a
+    /// panel this size — at 1, past every corner.
+    public static func irisRadius(in rect: CGRect, iris: CGFloat) -> CGFloat {
+        hypot(rect.width, rect.height) / 2 * 1.02 * max(0, iris)
+    }
+
+    /// The outline, only where the Dusk portal has opened.
+    private static func irised(in rect: CGRect, style: PanelStyle) -> CGPath {
+        var whole = style
+        whole.iris = 1
+        let outline = path(in: rect, style: whole)
+        let r = irisRadius(in: rect, iris: style.iris)
+        guard r > 0.5 else { return CGMutablePath() }
+        let disc = CGPath(ellipseIn: CGRect(x: rect.midX - r, y: rect.midY - r, width: r * 2, height: r * 2),
+                          transform: nil)
+        return outline.intersection(disc)
+    }
+
+    /// How far the Dusk limb bows on a panel this size: never more than a
+    /// sixth of its depth or a fortieth of its length.
+    static func limbSize(_ style: PanelStyle, w: CGFloat, h: CGFloat) -> CGFloat {
+        max(0, min(style.limb, h / 6, w / 40))
+    }
+
+    /// The Dusk outline: generously rounded, its far edge bowed outward in
+    /// one long curve, the horizon of a planet seen from orbit.
+    private static func limbPath(in rect: CGRect, style: PanelStyle) -> CGPath {
+        oriented(in: rect, style: style) { w, h, floating in
+            let bow = limbSize(style, w: w, h: h)
+            let r = max(0, min(style.radius * 1.15, min(w, h - bow) / 2))
+            var points: [CGPoint] = []
+            if floating {
+                points += arcPoints(CGPoint(x: r, y: r), r, from: .pi * 1.5, to: .pi)
+            } else {
+                points.append(CGPoint(x: 0, y: 0))
+            }
+            // the corners sit `bow` below the crest
+            let shoulder = h - bow
+            points += arcPoints(CGPoint(x: r, y: shoulder - r), r, from: .pi, to: .pi / 2)
+            let span = w - 2 * r
+            let count = max(16, Int(span / 6))
+            for i in 1..<count {
+                let u = CGFloat(i) / CGFloat(count) * 2 - 1   // -1…1 along the edge
+                points.append(CGPoint(x: r + span * CGFloat(i) / CGFloat(count), y: shoulder + bow * (1 - u * u)))
+            }
+            points += arcPoints(CGPoint(x: w - r, y: shoulder - r), r, from: .pi / 2, to: 0)
+            if floating {
+                points += arcPoints(CGPoint(x: w - r, y: r), r, from: 0, to: -.pi / 2)
+            } else {
+                points.append(CGPoint(x: w, y: 0))
+            }
+            return points
+        }
+    }
+
+    /// The Dusk limb's crest line — the far edge between its shoulders — as
+    /// a path, for the atmosphere drawn along it; nil without a limb.
+    static func limbEdge(in rect: CGRect, style: PanelStyle) -> CGPath? {
+        guard style.limb > 0 else { return nil }
+        let vertical = style.attachment == .leading || style.attachment == .trailing
+        let w = vertical ? rect.height : rect.width
+        let h = vertical ? rect.width : rect.height
+        guard w > 0, h > 0 else { return nil }
+        let bow = limbSize(style, w: w, h: h)
+        let r = max(0, min(style.radius * 1.15, min(w, h - bow) / 2))
+        let shoulder = h - bow
+        var points = arcPoints(CGPoint(x: r, y: shoulder - r), r, from: .pi * 0.75, to: .pi / 2)
+        let span = w - 2 * r
+        let count = max(16, Int(span / 6))
+        for i in 1..<count {
+            let u = CGFloat(i) / CGFloat(count) * 2 - 1
+            points.append(CGPoint(x: r + span * CGFloat(i) / CGFloat(count), y: shoulder + bow * (1 - u * u)))
+        }
+        points += arcPoints(CGPoint(x: w - r, y: shoulder - r), r, from: .pi / 2, to: .pi / 4)
+        let path = CGMutablePath()
+        path.addLines(between: points.map { orient($0, in: rect, attachment: style.attachment) })
+        return path
     }
 
     /// The Stark outline, drawn as if the panel sat on the bottom edge — the
