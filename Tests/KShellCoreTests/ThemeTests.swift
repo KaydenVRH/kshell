@@ -300,3 +300,67 @@ final class ThemeTests: XCTestCase {
 private extension String {
     var url: URL { URL(fileURLWithPath: self) }
 }
+
+/// Chameleon's palette, read off pictures made here.
+final class WallpaperPaletteTests: XCTestCase {
+    /// A picture of blocks of colour, each a share of the width.
+    private func picture(_ blocks: [(r: CGFloat, g: CGFloat, b: CGFloat, share: CGFloat)]) -> CGImage {
+        let width = 200, height = 120
+        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        var x: CGFloat = 0
+        for block in blocks {
+            context.setFillColor(red: block.r, green: block.g, blue: block.b, alpha: 1)
+            let w = CGFloat(width) * block.share
+            context.fill(CGRect(x: x, y: 0, width: w, height: CGFloat(height)))
+            x += w
+        }
+        return context.makeImage()!
+    }
+
+    func testANightWithAnOrangeSunGivesAnOrangeAccentOnADarkGround() throws {
+        // mostly navy night, a little orange sun
+        let image = picture([(0.05, 0.07, 0.18, 0.85), (1.0, 0.55, 0.15, 0.15)])
+        let palette = try XCTUnwrap(WallpaperColours.palette(for: image))
+        XCTAssertFalse(palette.light)
+        let accent = try XCTUnwrap(OKLab(hex: palette.accent))
+        XCTAssertLessThan(abs(OKLab.hueStep(from: accent.hue, to: 60)), 30, "accent \(palette.accent) should be orange")
+        let ground = try XCTUnwrap(OKLab(hex: palette.bg))
+        XCTAssertLessThan(ground.L, 0.25)
+        XCTAssertLessThan(abs(OKLab.hueStep(from: ground.hue, to: 265)), 40, "ground \(palette.bg) should lean navy")
+        let text = try XCTUnwrap(OKLab(hex: palette.text))
+        XCTAssertGreaterThan(text.L - ground.L, 0.6, "text must read on the ground")
+        XCTAssertEqual(palette.ansi.count, 16)
+    }
+
+    func testALightPictureMakesALightScheme() throws {
+        let image = picture([(0.96, 0.93, 0.86, 0.9), (0.6, 0.3, 0.2, 0.1)])
+        let palette = try XCTUnwrap(WallpaperColours.palette(for: image))
+        XCTAssertTrue(palette.light)
+        XCTAssertGreaterThan(try XCTUnwrap(OKLab(hex: palette.bg)).L, 0.9)
+        XCTAssertLessThan(try XCTUnwrap(OKLab(hex: palette.text)).L, 0.4)
+    }
+
+    func testAGreyPictureStillGetsAColourfulTerminal() throws {
+        let image = picture([(0.2, 0.2, 0.2, 0.5), (0.5, 0.5, 0.5, 0.5)])
+        let palette = try XCTUnwrap(WallpaperColours.palette(for: image))
+        let hues = palette.ansi[1...6].compactMap { OKLab(hex: $0) }
+        XCTAssertTrue(hues.allSatisfy { $0.chroma > 0.06 }, "red, green, … must stay colours: \(palette.ansi)")
+    }
+
+    func testTheKittyThemeHasAllSixteenColours() throws {
+        let palette = try XCTUnwrap(WallpaperColours.palette(for: picture([(0.1, 0.1, 0.2, 1)])))
+        let kitty = Chameleon.kitty(palette)
+        for i in 0..<16 { XCTAssertTrue(kitty.contains("\ncolor\(i) #"), "color\(i)") }
+        XCTAssertTrue(kitty.contains("\nbackground \(palette.bg.uppercased())"))
+        let claude = Chameleon.claude(palette)
+        XCTAssertNoThrow(try JSONSerialization.jsonObject(with: Data(claude.utf8)))
+    }
+
+    func testOKLabRoundTrips() throws {
+        for hex in ["#16122a", "#e9c46a", "#6ff2c2", "#ffffff", "#000000"] {
+            XCTAssertEqual(try XCTUnwrap(OKLab(hex: hex)).hex, hex)
+        }
+    }
+}

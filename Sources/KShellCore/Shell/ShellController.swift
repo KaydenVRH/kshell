@@ -659,10 +659,14 @@ public final class ShellController {
 
     private func makeWallpaperLauncher() {
         let directories = loader.config.wallpaperDirectories.map { KShellPaths.resolve($0) }
+        wallpaperLauncher?.hide()
         wallpaperLauncher = WallpaperLauncher(
             viewModel: viewModel,
             directories: directories,
-            margin: panelMargin
+            downloads: KShellPaths.resolve(loader.config.wallpaperDownloads),
+            margin: panelMargin,
+            themes: { [weak self] in self?.loader.config.themeLauncher ?? ThemeLauncherConfig() },
+            reload: { [weak self] in self?.loader.reloadNow() }
         )
     }
 

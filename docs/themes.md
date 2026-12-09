@@ -152,6 +152,41 @@ Their kitty, neovim and Claude files, and Dusk's, are built by
 `scripts/calm-themes.py` from one table of palettes. Any theme of your own
 can wear the look with `effects = "calm"`.
 
+## Chameleon
+
+**Chameleon** has no colours of its own. Put on, it reads the wallpaper on
+the desktop (the still, a frame of the video, or a still of lwp's shader) and
+builds a whole scheme from it, the same table the calm themes are made from:
+the ground and the text, three colours of the picture's own for anything that
+moves, the syntax, and the terminal's sixteen, their usual hues leaned toward
+the picture's. A light picture makes a light scheme. The colours are found by
+grouping the picture's pixels in OKLab, once over the whole picture and once
+over its most colourful fifth, so a lake's teal or a sign's neon isn't
+averaged into grey (`Services/WallpaperPalette.swift`).
+
+It writes `~/.config/kshell/chameleon.json` (the palette, and the picture it
+came from), `chameleon.conf` beside kitty.conf and
+`~/.claude/themes/chameleon.json`. Neovim's `chameleon` colorscheme, ked,
+yt-tui and recall read the JSON, and read it again whenever it changes, so a
+running editor changes with the wallpaper. tmux, the window borders and
+kshell itself take it from the `[theme]` section, as with any theme; kshell
+wears the calm look.
+
+Change the wallpaper while wearing it and everything follows. In the
+wallpaper deck, `c` puts the picture on and Chameleon with it. `kshell
+palette [picture]` prints what it would take from a picture, the wallpaper by
+default. A theme opts in with `from_wallpaper = true`:
+
+```toml
+[[theme_launcher.themes]]
+name           = "Chameleon"
+from_wallpaper = true
+kitty          = "chameleon.conf"
+nvim           = "chameleon"
+claude         = "chameleon"
+effects        = "calm"
+```
+
 ## Animations off
 
 `kshell trigger animations_toggle` (or the `animations` bar widget) switches

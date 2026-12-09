@@ -120,9 +120,24 @@ removes it.
 
 ## Wallpapers — `alt-w`
 
-Every image and video in `[wallpaper_launcher] directories`, the chosen one
-shown big. `⏎` (or a second click) sets it on every display. Videos are played
-by [lwp](https://github.com/KaydenVRH/lwp) when it's installed.
+A deck of cards along the bottom of the screen: every image and video in
+`[wallpaper_launcher] directories`, fanned round a gentle curve, the chosen
+one big in the middle with its name and the colours it would bring. `←` `→`
+(or `h` `l`, the wheel, a swipe, a drag) slide the hand along; `⏎` (or a click
+on the middle card) puts it on every display; `space` shows it across the
+whole screen first; `c` puts it on and dresses everything in its colours
+([Chameleon](themes.md#chameleon)); `/` filters; `g` `G` jump to the ends,
+`r` to one at random. A still that pictures one of
+[lwp](https://github.com/KaydenVRH/lwp)'s shaders (a theme pairs them, or it
+is named after one) is that shader, marked LIVE, and is put on live; videos
+are played by lwp too.
+
+`tab` turns the deck to [wallhaven.cc](https://wallhaven.cc): its top list,
+hot, latest or random (`s`), a search (`/`), wallpapers in your theme's
+colour (`m`), anime too (`a`). Safe-for-work only, at least 2560×1440, 16:10
+or 16:9, no account needed. Putting one on saves it into
+`[wallpaper_launcher] downloads` (`~/Pictures/Wallpapers/Wallhaven`), which
+the deck lists with the rest.
 
 `wallpaper_launcher_toggle`
 

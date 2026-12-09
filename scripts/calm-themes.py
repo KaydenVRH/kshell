@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Build the calm themes' files — Dusk, Paper and Moss — from one table.
+"""Build the calm themes' files — Dusk, Paper and Moss — from one table, and
+Chameleon's neovim colorscheme, which takes its table from the wallpaper.
 
 Each palette below makes three files: the kitty theme
 (themes/kitty/<name>.conf), the neovim colorscheme
@@ -227,7 +228,70 @@ def claude(name, p):
     return json.dumps(theme, indent=2) + "\n"
 
 
+def chameleon_nvim():
+    """Chameleon's colorscheme: no palette of its own — it reads the one kshell
+    writes from the wallpaper, and wears the new one whenever kshell writes it."""
+    source = (THEMES / "nvim" / "colors" / "solitude.lua").read_text()
+    body = source[source.index("local hi = vim.api.nvim_set_hl"):]
+    keys = {k: k for k in ["bg", "bg_dark", "bg_light", "text", "dim", "accent", "type", "type_b", "func", "string",
+                           "string_b", "number", "number_b", "error", "error_b", "selection", "keyword", "kind",
+                           "property", "label", "boolean", "escape", "comment", "doc", "operator", "punct", "delim",
+                           "special"]}
+    keys.update(accent_b="highlight", info="dim", info_b="doc", ember="accent")
+    fallback = PALETTES["dusk"]
+    width = max(map(len, keys))
+    rows = "\n".join(f'  {k.ljust(width)} = pick("{v}", "#{fallback[v]}"),' for k, v in keys.items())
+    return f"""-- chameleon.lua — Chameleon colorscheme
+--
+-- The wallpaper's own colours. kshell reads them off the desktop and writes
+-- ~/.config/kshell/chameleon.json; this wears them, and wears the new ones
+-- whenever kshell writes them (the wallpaper changed under it). Built by
+-- kshell's scripts/calm-themes.py: the highlight groups are Solitude's, like
+-- the calm themes'. Until kshell has written any, it wears Dusk's.
+
+vim.cmd("hi clear")
+if vim.fn.exists("syntax_on") then vim.cmd("syntax reset") end
+
+local path = vim.fn.expand("~/.config/kshell/chameleon.json")
+local ok, state = pcall(function()
+  return vim.json.decode(table.concat(vim.fn.readfile(path), "\\n"))
+end)
+local palette = (ok and type(state) == "table" and state.palette) or {{}}
+local function pick(key, fallback) return palette[key] or fallback end
+
+vim.o.background = palette.light and "light" or "dark"
+vim.g.colors_name = "chameleon"
+
+local c = {{
+{rows}
+}}
+
+{body}
+-- ── following the wallpaper ──────────────────────────────────────
+-- kshell replaces the file when the wallpaper changes; watch for that, wear
+-- the new colours, and watch the new file.
+if not _G.__chameleon_watch then
+  _G.__chameleon_watch = vim.uv.new_fs_event()
+  local function watch()
+    local w = _G.__chameleon_watch
+    pcall(function() w:stop() end)
+    pcall(function()
+      w:start(path, {{}}, vim.schedule_wrap(function()
+        vim.defer_fn(function()
+          if vim.g.colors_name == "chameleon" then pcall(vim.cmd.colorscheme, "chameleon") end
+          watch()
+        end, 120)
+      end))
+    end)
+  end
+  watch()
+end
+"""
+
+
 def main():
+    (THEMES / "nvim" / "colors" / "chameleon.lua").write_text(chameleon_nvim())
+    print("Chameleon: nvim")
     for name, p in PALETTES.items():
         (THEMES / "kitty" / f"{name}.conf").write_text(kitty(name, p))
         (THEMES / "nvim" / "colors" / f"{name}.lua").write_text(nvim(name, p))

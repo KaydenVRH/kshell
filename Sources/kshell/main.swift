@@ -9,7 +9,7 @@ let arguments = CommandLine.arguments
 // checks in with the WindowServer as an app carrying the shell's own bundle
 // id, right as the shell is asking to take the keyboard — and the shell's
 // panels came up without it.
-let messaging: Set<String> = ["trigger", "reload", "notify", "notifications", "notification", "theme", "workspace", "move", "doctor", "setup",
+let messaging: Set<String> = ["trigger", "reload", "notify", "notifications", "notification", "theme", "palette", "workspace", "move", "doctor", "setup",
                               "--version", "-v", "--help", "-h"]
 if arguments.count < 2 || !messaging.contains(arguments[1]) {
     // `.accessory` = no Dock icon, no app menu — a background "shell" process.
@@ -37,6 +37,8 @@ if arguments.count >= 2 {
           kshell reload                       reload the config
           kshell theme                        list configured themes
           kshell theme <name>                 apply a theme (kitty/nvim/kshell/wallpaper)
+          kshell palette [picture]            the colours Chameleon would take from a picture
+                                              (default: the wallpaper now)
           kshell workspace <name>             switch aerospace workspace, animated
                                               (or next | prev | back-and-forth)
           kshell move <workspace>             send the focused window there, animated
@@ -78,6 +80,19 @@ if arguments.count >= 2 {
         if !result.failed.isEmpty {
             FileHandle.standardError.write(Data("kshell: could not update: \(result.failed.joined(separator: ", "))\n".utf8))
         }
+        exit(0)
+
+    case "palette":
+        let launcher = ConfigLoader().config.themeLauncher
+        let picture = arguments.count >= 3 ? URL(fileURLWithPath: (arguments[2] as NSString).expandingTildeInPath)
+            : Chameleon.currentWallpaper(config: launcher)
+        guard let picture, let palette = WallpaperColours.palette(for: picture) else {
+            fail("kshell: could not read the colours of \(picture?.path ?? "the wallpaper")")
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        print(picture.path)
+        print(String(data: (try? encoder.encode(palette)) ?? Data(), encoding: .utf8) ?? "")
         exit(0)
 
     case "notify":

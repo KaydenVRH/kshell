@@ -235,6 +235,7 @@ directory = "~/.config/kshell/scripts"    # each *.sh is a tile
 
 [wallpaper_launcher]
 directories = ["wallpapers", "~/Pictures/Wallpapers"]
+downloads   = "~/Pictures/Wallpapers/Wallhaven"   # where wallhaven picks are saved
 
 [music]
 directory      = "~/Music/kshell"         # where downloads land

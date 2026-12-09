@@ -92,6 +92,9 @@ public struct ThemeDefinition {
     public var variantOf: String?
     /// What the picker calls this theme among its family's variants.
     public var variant: String?
+    /// Chameleon: no colours of its own — they're read off the wallpaper each
+    /// time it's put on (`from_wallpaper = true`). See `Chameleon`.
+    public var fromWallpaper: Bool = false
 
     public init(
         name: String,
@@ -111,7 +114,8 @@ public struct ThemeDefinition {
         blur: Double? = nil,
         effects: String? = nil,
         variantOf: String? = nil,
-        variant: String? = nil
+        variant: String? = nil,
+        fromWallpaper: Bool = false
     ) {
         self.name = name
         self.kitty = kitty
@@ -130,6 +134,7 @@ public struct ThemeDefinition {
         self.blur = blur
         self.effects = effects
         self.variantOf = variantOf
+        self.fromWallpaper = fromWallpaper
         self.variant = variant
     }
 
@@ -370,6 +375,9 @@ public struct ShellConfig {
     public var scriptDirectory: String
     /// Directories the wallpaper launcher scans.
     public var wallpaperDirectories: [String]
+    /// Where wallpapers fetched from wallhaven are saved (`[wallpaper_launcher]
+    /// downloads`). The deck lists it with the rest.
+    public var wallpaperDownloads = "~/Pictures/Wallpapers/Wallhaven"
     /// The theme-switcher launcher.
     public var themeLauncher: ThemeLauncherConfig
     /// The media centre.
@@ -481,6 +489,7 @@ public struct ShellConfig {
             let directories = array.compactMap { $0.string }.filter { !$0.isEmpty }
             if !directories.isEmpty { wallpaperDirectories = directories }
         }
+        let wallpaperDownloads = root.table("wallpaper_launcher")?.string("downloads")
         var themeLauncher = ThemeLauncherConfig()
         if let launcher = root.table("theme_launcher") {
             if let v = launcher.string("kitty_config") { themeLauncher.kittyConfig = v }
@@ -512,7 +521,8 @@ public struct ShellConfig {
                         blur: table.number("blur"),
                         effects: table.string("effects")?.lowercased(),
                         variantOf: table.string("variant_of"),
-                        variant: table.string("variant")
+                        variant: table.string("variant"),
+                        fromWallpaper: table.bool("from_wallpaper") ?? false
                     )
                 }
                 // A variant wears its family's effects: Arcane's colours
@@ -623,6 +633,7 @@ public struct ShellConfig {
             workspaces: workspaces
         )
         config.windowBorder = windowBorder
+        if let wallpaperDownloads, !wallpaperDownloads.isEmpty { config.wallpaperDownloads = wallpaperDownloads }
         return config
     }
 

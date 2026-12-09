@@ -29,7 +29,19 @@ public enum ThemeApplier {
         public init() {}
     }
 
-    public static func apply(_ theme: ThemeDefinition, config: ThemeLauncherConfig) -> Result {        var result = Result()
+    /// `picture`: for a Chameleon theme, the wallpaper to take the colours
+    /// from, when it isn't the one on the desktop yet.
+    public static func apply(_ theme: ThemeDefinition, config: ThemeLauncherConfig, picture: URL? = nil) -> Result {
+        var result = Result()
+        var theme = theme
+        if theme.fromWallpaper {
+            guard let dressed = Chameleon.prepare(theme, config: config, picture: picture) else {
+                result.failed.append("wallpaper colours")
+                return result
+            }
+            theme = dressed
+            result.changed.append("colours from the wallpaper")
+        }
 
         if let kitty = theme.kitty, !kitty.isEmpty {
             if applyKitty(kitty, theme: theme, config: config, path: KShellPaths.resolve(config.kittyConfig)) {
@@ -67,6 +79,9 @@ public enum ThemeApplier {
         }
 
         if applyBorders(theme, path: KShellPaths.resolve(config.bordersConfig)) { result.changed.append("borders") }
+
+        // Chameleon wears the wallpaper it finds: it is left as it is.
+        if theme.fromWallpaper { return result }
 
         if let wallpaper = theme.wallpaper, !wallpaper.isEmpty {
             let url = KShellPaths.resolve(wallpaper)
@@ -440,10 +455,17 @@ public final class ThemeLauncher {
 
     func update(config: ThemeLauncherConfig, activeName: String?) {
         store.config = config
+        // Chameleon's card shows the picture it last took its colours from,
+        // and those colours.
+        let themes = config.themes.map(Chameleon.dressedForPicker)
+        let dressing: (ThemeDefinition) -> String = { "\($0.name)|\($0.wallpaper ?? "")|\($0.accent ?? "")" }
         // Only republish when something actually changed — an unrelated config
         // reload shouldn't re-run the cards' animations.
-        if store.themes.map(\.name) != config.themes.map(\.name) {
-            store.themes = config.themes
+        if store.themes.map(dressing) != themes.map(dressing) {
+            for (old, new) in zip(store.themes, themes) where old.name == new.name && old.wallpaper != new.wallpaper {
+                store.previews[new.name] = nil
+            }
+            store.themes = themes
         }
         if store.activeName != activeName {
             store.activeName = activeName
@@ -937,6 +959,7 @@ struct ThemeLauncherView: View {
 
     /// What's behind the desktop with this theme on.
     private func wallpaperKind(_ item: ThemeDefinition) -> (label: String, symbol: String) {
+        if item.fromWallpaper { return ("colours from your wallpaper", "eyedropper.halffull") }
         if let shader = item.shader, !shader.isEmpty { return ("live wallpaper · \(shader)", "sparkles") }
         if item.liveWallpaper?.isEmpty == false { return ("video wallpaper", "play.rectangle") }
         return ("still wallpaper", "photo")
@@ -948,7 +971,9 @@ struct ThemeLauncherView: View {
         if item.kitty?.isEmpty == false { parts.append(("kitty", "terminal")) }
         if item.nvim?.isEmpty == false { parts.append(("nvim", "chevron.left.forwardslash.chevron.right")) }
         if item.claude?.isEmpty == false { parts.append(("claude", "sparkle")) }
-        if item.wallpaper?.isEmpty == false || item.shader?.isEmpty == false { parts.append(("wallpaper", "photo")) }
+        if !item.fromWallpaper, item.wallpaper?.isEmpty == false || item.shader?.isEmpty == false {
+            parts.append(("wallpaper", "photo"))
+        }
         parts += [("tmux", "rectangle.split.2x1"), ("kshell", "menubar.rectangle")]
         return parts
     }
