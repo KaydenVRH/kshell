@@ -44,7 +44,8 @@ public final class BarViewModel: ObservableObject {
         let union = all.dropFirst().reduce(all.first) { reach, next in
             reach.map { min($0.lowerBound, next.lowerBound)...max($0.upperBound, next.upperBound) }
         }
-        withAnimation(.spring(response: 0.46, dampingFraction: 0.8)) {
+        // quick, so the wings are there before the panel has spread
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) {
             wingReach[display] = union
             openings[display] = all
         }

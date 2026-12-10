@@ -80,14 +80,12 @@ public struct BarHang {
         let y = side == .below ? line - gap - size.height : line + gap
         let rect = NSRect(x: x.rounded(), y: y.rounded(), width: size.width, height: size.height)
 
-        // the slit it grows out of: the widget's own extent, kept on the panel
-        var low = max(from?.lowerBound ?? middle - 30, rect.minX)
-        var high = min(from?.upperBound ?? middle + 30, rect.maxX)
-        if high - low < 36 {
-            let mid = min(max((low + high) / 2, rect.minX + 18), rect.maxX - 18)
-            low = mid - 18
-            high = mid + 18
-        }
+        // the slit it folds down out of: nearly its full width (it drops far
+        // more than it spreads), about what it unfolds out of
+        let width = max(min(from.map { $0.length } ?? 0, rect.width), rect.width * 0.82)
+        let mid = min(max(middle, rect.minX + width / 2), rect.maxX - width / 2)
+        let low = mid - width / 2
+        let high = mid + width / 2
         let seed = NSRect(x: low, y: side == .below ? rect.maxY - 2 : rect.minY,
                           width: high - low, height: 2)
         return HangPlacement(rect: rect, attached: attached, seed: seed, side: side)

@@ -40,6 +40,11 @@ public struct Spring: Sendable, Equatable {
     public static let panelAlong = Spring(response: 0.38, damping: 0.82)
     /// Folding away: no bounce, it just goes.
     public static let panelClose = Spring(response: 0.26, damping: 1)
+    /// Hanging from the bar, a panel folds down: a long, calm drop that only
+    /// just settles past its length…
+    public static let panelDrop = Spring(response: 0.42, damping: 0.8)
+    /// …and spreads the little it still has to, quickly and without a swing.
+    public static let panelSpread = Spring(response: 0.26, damping: 1)
 }
 
 /// One value moving under a spring.
@@ -190,13 +195,17 @@ final class PanelMotion {
     /// outward spring's swing is jelly, not growth.
     private var arrived = false
     private var clock: FrameClock?
+    /// Hanging from the bar: it folds down rather than swelling out (see
+    /// `Spring.panelDrop`).
+    private let hanging: Bool
 
     /// Each frame, where the panel is.
     var onStep: ((PanelPose) -> Void)?
     /// Once both springs are at rest; the argument is whether it is open.
     var onSettle: ((Bool) -> Void)?
 
-    init(screen: NSScreen) {
+    init(screen: NSScreen, hanging: Bool = false) {
+        self.hanging = hanging
         clock = FrameClock(screen: screen) { [weak self] dt in
             self?.step(dt) ?? false
         }
@@ -235,8 +244,8 @@ final class PanelMotion {
     }
 
     private func step(_ dt: Double) -> Bool {
-        along.advance(by: dt, spring: opening ? .panelAlong : .panelClose)
-        outward.advance(by: dt, spring: opening ? .panelOutward : .panelClose)
+        along.advance(by: dt, spring: opening ? (hanging ? .panelSpread : .panelAlong) : .panelClose)
+        outward.advance(by: dt, spring: opening ? (hanging ? .panelDrop : .panelOutward) : .panelClose)
         // Closing never goes past the pill; the pill is where it disappears.
         if !opening {
             along.value = max(0, along.value)

@@ -114,7 +114,7 @@ public final class OverlayPanel: NSPanel {
     /// The Stark HUD's brackets and scanlines, over the content.
     private var chrome: ThemeChrome?
     private var glass: SurfaceGlass?
-    private lazy var motion = PanelMotion(screen: targetScreen)
+    private lazy var motion = PanelMotion(screen: targetScreen, hanging: hang != nil)
     /// The window's origin on screen: the shown frame's, or the slack frame's
     /// while the panel is moving.
     private var windowOrigin: CGPoint
@@ -641,12 +641,15 @@ public final class OverlayPanel: NSPanel {
             width: mix(seed.width, shownFrame.width, tx),
             height: mix(seed.height, shownFrame.height, ty)
         )
-        let rect = Jelly.shape(grown, edge: edge, wobble: pose.wobble, travel: travel)
+        // hanging from the bar, only a hint of the jelly as it settles
+        let wobble = hang == nil ? pose.wobble : pose.wobble * 0.4
+        let rect = Jelly.shape(grown, edge: edge, wobble: wobble, travel: travel)
         place(
             rect,
             style: style ?? fallbackStyle,
-            squash: pose.wobble != 0,
-            drift: (1 - pose.reach) * Self.contentDrift,
+            squash: wobble != 0,
+            // folding down, the content comes further with it
+            drift: (1 - pose.reach) * (hang == nil ? Self.contentDrift : 44),
             hostAlpha: Motion.ramp(min(pose.reach, pose.along + 0.2), from: 0.1, to: 0.65),
             glassFade: Motion.ramp(pose.reach, from: 0, to: 0.3),
             chromeAlpha: Motion.ramp(pose.reach, from: 0.2, to: 0.7)
