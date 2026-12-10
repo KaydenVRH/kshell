@@ -63,6 +63,52 @@ public final class BarPanel: NSPanel {
     /// How the bar is cut. The styles that draw their own glass leave the
     /// window a plain, clear strip.
     private var style: BarStyle = .strip
+    /// The display's notch, kept clear (0 without one).
+    private var notchWidth: CGFloat = 0
+
+    /// Which display this bar is on, as the notch's wings know it.
+    var displayKey: String { BarPanel.displayKey(targetScreen) }
+
+    static func displayKey(_ screen: NSScreen) -> String {
+        FullscreenWatch.displayID(screen).map { String($0) } ?? screen.localizedName
+    }
+
+    /// How a panel hangs from this bar: its free edge, where along it its
+    /// surface runs, and — for the notch — that the wings stretch to meet it.
+    func hang(occupy: @escaping (ObjectIdentifier, ClosedRange<CGFloat>?) -> Void) -> BarHang {
+        let bar = shownFrame
+        let screen = targetScreen.frame
+        let notch = notchWidth > 0 ? (screen.midX - notchWidth / 2)...(screen.midX + notchWidth / 2) : nil
+        var hang = BarHang(side: sheetEdge == .top ? .below : .above,
+                           line: sheetEdge == .top ? bar.minY : bar.maxY,
+                           spans: [], stretches: false, black: false, notch: notch,
+                           bar: bar.minX...bar.maxX, screen: targetScreen, display: displayKey,
+                           occupy: occupy)
+        func span(_ low: CGFloat, _ high: CGFloat) -> [ClosedRange<CGFloat>] { high > low ? [low...high] : [] }
+        switch style {
+        case .strip, .float:
+            hang.spans = span(bar.minX + barRadius, bar.maxX - barRadius)
+        case .plate:
+            let inset = plate.map { BarPlate.insets(edge: sheetEdge, style: $0).side } ?? BarPlate.gap
+            hang.spans = span(bar.minX + inset, bar.maxX - inset)
+        case .split:
+            // the two halves, either side of the notch (or a narrow gap)
+            let middle = notchWidth > 0 ? notchWidth / 2 + 10 : 7
+            hang.spans = span(bar.minX + 11, screen.midX - middle - 11) + span(screen.midX + middle + 11, bar.maxX - 11)
+        case .notch:
+            hang.line = bar.minY + 3
+            hang.stretches = true
+            hang.black = true
+        case .dock:
+            if let dock = BarAnchors.shared.rect(of: "dock", on: targetScreen) {
+                hang.spans = span(dock.minX + 16, dock.maxX - 16)
+                hang.line = dock.maxY
+            }
+        case .pills, .bare:
+            break
+        }
+        return hang
+    }
     private var sheetAlign: OverlayAlign = .leading
     private var sheetWidth: CGFloat = 460
     private var sheetContentHeight: CGFloat = 306
@@ -205,6 +251,7 @@ public final class BarPanel: NSPanel {
         barRadius = style.drawsOwnGlass ? 0 : CGFloat(appearance.cornerRadius)
         barInset = CGFloat(appearance.paddingX)
         plate = BarPlate.style(viewModel, edge: appearance.edge)
+        self.notchWidth = notchWidth
 
         // The container holds every surface at a fixed size, anchored to the end
         // of the window the bar hangs from, so the bar's and the sheet's
@@ -248,6 +295,8 @@ public final class BarPanel: NSPanel {
             viewModel: viewModel,
             notchWidth: notchWidth,
             style: style,
+            display: BarPanel.displayKey(targetScreen),
+            originX: BarPanel.frame(for: targetScreen, appearance: appearance).minX,
             shapesChanged: { [weak self] in self?.shapesChanged() }
         ))
         host.frame = barFrame

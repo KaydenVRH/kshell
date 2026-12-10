@@ -13,6 +13,7 @@ margin_x        = 0
 margin_y        = 0
 corner_radius   = 0
 style           = "strip"        # strip | plate | float | split | pills | notch | bare | dock (alt-shift-s)
+menus           = "unfold"       # unfold: menus grow out of the bar | centered
 padding_x       = 12
 background      = "$background"    # from [theme] below
 blur            = true           # frosted-glass via NSVisualEffectView

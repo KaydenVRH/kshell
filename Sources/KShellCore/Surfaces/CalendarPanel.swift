@@ -16,6 +16,7 @@ final class CalendarPanel {
         overlay = OverlayLauncher(
             viewModel: viewModel,
             centered: true,
+            anchor: ["clock"],
             size: MenuSize.large,
             content: { onClose in
                 AnyView(CalendarView(viewModel: viewModel, agenda: agenda, onClose: onClose))

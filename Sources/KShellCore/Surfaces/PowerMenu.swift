@@ -50,6 +50,7 @@ public final class PowerMenu {
         overlay = OverlayLauncher(
             viewModel: viewModel,
             centered: true,
+            anchor: ["apple"],
             size: { screen in
                 NSSize(width: min(screen.frame.width * 0.5, 600), height: min(screen.frame.height * 0.6, 410))
             },

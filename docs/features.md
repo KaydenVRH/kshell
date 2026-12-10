@@ -170,7 +170,29 @@ puts the old one back. `←` `→` (`h` `l`, `j` `k`, the wheel, a swipe, a
 drag) slide the hand, `1`–`8` jump, `r` picks one at random. Bars change
 style with a crossfade. See [`[bar]`](configuration.md#bar).
 
-`bar_style_toggle`, and `bar_style <name>` to put one on without the deck.
+`bar_style_toggle`, and `bar_style <name>` to put one on without the deck;
+`bar_style_try <name>` wears one without keeping it (`bar_style_try off`).
+
+## Menus unfold out of the bar
+
+Every menu grows out of the bar, out of the widget it belongs to — the
+calendar out of the clock, Bluetooth out of its icon, the power menu out of
+the Apple logo, the music player and the media centre out of what's playing —
+and hangs from the bar's edge, curving into it, so bar and menu are one
+piece. Notification cards unfold out of the bar under the bell. A bar cut as
+pills, or a menu too wide for a split half, floats just below instead. See
+`menus` in [`[bar]`](configuration.md#bar).
+
+### The notch, as an island
+
+With the bar cut as the notch, everything unfolds black out of the notch
+and the wings stretch to meet it, so the notch reads as an island growing:
+menus, the media centre, notification cards — and moments. When the song
+changes the island shows it, artwork and all; turn the volume and it shows
+the level as it moves; when a recall reminder comes due it says so. A click
+on a song opens the media centre, on a reminder the recall panel. Moments
+wait while a menu or a notification card is up.
+`kshell trigger notch_moment track|volume|reminder <text>` shows one now.
 
 ## Music — `alt-a`
 

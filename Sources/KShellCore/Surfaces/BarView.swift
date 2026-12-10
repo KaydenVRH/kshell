@@ -14,24 +14,36 @@ public struct BarView: View {
     let style: BarStyle
     /// Called as the drawn shapes move, so the window's shadow can follow.
     let shapesChanged: () -> Void
+    /// Which display it's on, and where its left end is on screen: for the
+    /// notch's wings to meet what hangs from them.
+    let display: String
+    let originX: CGFloat
     /// The focus pill moves between items through this.
     @Namespace private var pill
+    /// Drops labels while the widgets don't fit.
+    @StateObject private var fit = BarFit()
 
     public init(viewModel: BarViewModel, notchWidth: CGFloat = 0, style: BarStyle? = nil,
-                shapesChanged: @escaping () -> Void = {}) {
+                display: String = "", originX: CGFloat = 0, shapesChanged: @escaping () -> Void = {}) {
         self.viewModel = viewModel
         self.notchWidth = notchWidth
         self.style = style ?? viewModel.appearance.style
+        self.display = display
+        self.originX = originX
         self.shapesChanged = shapesChanged
     }
 
     public var body: some View {
-        if style.drawsOwnGlass {
-            ShapedBar(viewModel: viewModel, notchWidth: notchWidth, style: style, pill: pill,
-                      shapesChanged: shapesChanged)
-        } else {
-            classic
+        Group {
+            if style.drawsOwnGlass {
+                ShapedBar(viewModel: viewModel, notchWidth: notchWidth, style: style, pill: pill,
+                          display: display, originX: originX, shapesChanged: shapesChanged)
+            } else {
+                classic
+            }
         }
+        .environment(\.barOpenings, BarOpenings(ranges: viewModel.openings[display] ?? [], originX: originX,
+                                                atBottom: viewModel.appearance.edge == .top))
     }
 
     /// Strip, plate and float: one piece of glass, cut by the window.
@@ -59,9 +71,35 @@ public struct BarView: View {
                     if let plate, BarChrome.dresses(viewModel.theme) {
                         BarChrome(style: plate, edge: edge, theme: viewModel.theme)
                             .allowsHitTesting(false)
+                            .leavesOpenings()
                     }
                 }
                 .overlay(alignment: .bottom) {
+                    trims(plate: plate)
+                        .leavesOpenings()
+                }
+                // on a plate, the trims run along its foot, not the strip's
+                .padding(.horizontal, plate == nil ? 0 : BarPlate.gap)
+                .overlay {
+                    // Float: a hairline round it, catching the light from above.
+                    if style == .float {
+                        let accent = viewModel.theme.accent?.color ?? .white
+                        RoundedRectangle(cornerRadius: viewModel.appearance.cornerRadius, style: .circular)
+                            .strokeBorder(
+                                LinearGradient(colors: [.white.opacity(0.24), accent.opacity(0.22), .white.opacity(0.06)],
+                                               startPoint: .top, endPoint: .bottom),
+                                lineWidth: 1
+                            )
+                            .allowsHitTesting(false)
+                            .leavesOpenings()
+                    }
+                }
+        }
+    }
+
+    /// The theme's trim along the bar's foot.
+    @ViewBuilder
+    private func trims(plate: PanelStyle?) -> some View {
                     // Stark: a ruled, glowing baseline with a light sweeping it.
                     if plate != nil, BarChrome.dresses(viewModel.theme) {
                         // (the chrome above takes the trim's place)
@@ -137,23 +175,6 @@ public struct BarView: View {
                             .frame(height: 4)
                             .allowsHitTesting(false)
                     }
-                }
-                // on a plate, the trims run along its foot, not the strip's
-                .padding(.horizontal, plate == nil ? 0 : BarPlate.gap)
-                .overlay {
-                    // Float: a hairline round it, catching the light from above.
-                    if style == .float {
-                        let accent = viewModel.theme.accent?.color ?? .white
-                        RoundedRectangle(cornerRadius: viewModel.appearance.cornerRadius, style: .circular)
-                            .strokeBorder(
-                                LinearGradient(colors: [.white.opacity(0.24), accent.opacity(0.22), .white.opacity(0.06)],
-                                               startPoint: .top, endPoint: .bottom),
-                                lineWidth: 1
-                            )
-                            .allowsHitTesting(false)
-                    }
-                }
-        }
     }
 
     @ViewBuilder
@@ -161,23 +182,35 @@ public struct BarView: View {
         if notchWidth > 0 {
             let available = max(totalWidth - viewModel.appearance.paddingX * 2, 0)
             let half = max((available - notchWidth) / 2, 0)
+            let left = BarFit.Pool(name: "left", keys: ["left"], runtimes: viewModel.left)
+            let right = BarFit.Pool(name: "right", keys: ["right"], runtimes: viewModel.right)
             HStack(spacing: 0) {
                 region(viewModel.left)
+                    .fixedSize()
+                    .fitting(fit, key: "left", pool: left)
                     .frame(width: half, alignment: .leading)
+                    .fittingRoom(fit, pool: left)
                     .clipped()
                 Color.clear.frame(width: notchWidth)
                 region(viewModel.right)
+                    .fixedSize()
+                    .fitting(fit, key: "right", pool: right)
                     .frame(width: half, alignment: .trailing)
+                    .fittingRoom(fit, pool: right)
                     .clipped()
             }
         } else {
+            let all = BarFit.Pool(name: "all", keys: ["left", "center", "right"],
+                                  runtimes: viewModel.left + viewModel.center + viewModel.right)
             HStack(spacing: 0) {
-                region(viewModel.left)
+                region(viewModel.left).fixedSize().fitting(fit, key: "left", pool: all)
                 Spacer(minLength: 0)
-                region(viewModel.center)
+                region(viewModel.center).fixedSize().fitting(fit, key: "center", pool: all)
                 Spacer(minLength: 0)
-                region(viewModel.right)
+                region(viewModel.right).fixedSize().fitting(fit, key: "right", pool: all)
             }
+            .frame(maxWidth: .infinity)
+            .fittingRoom(fit, pool: all)
         }
     }
 
@@ -189,7 +222,10 @@ public struct BarView: View {
                     model: runtime.model,
                     appearance: viewModel.appearance,
                     theme: viewModel.theme,
-                    pill: pill
+                    pill: pill,
+                    collapsed: fit.isCollapsed(runtime.model),
+                    shortened: fit.isShortened(runtime.model),
+                    onHover: fit.hover
                 )
             }
         }
@@ -204,6 +240,12 @@ struct WidgetItemView: View {
     /// Icons only for the status widgets, their labels sliding out under the
     /// pointer: the styles that are only as long as what's on them.
     var compact = false
+    /// Its label dropped while the bar is short of room (`BarFit`); it
+    /// slides out under the pointer.
+    var collapsed = false
+    /// Its label cut short while the bar is short of room.
+    var shortened = false
+    var onHover: ((Bool) -> Void)?
 
     @State private var hovered = false
 
@@ -231,7 +273,7 @@ struct WidgetItemView: View {
                         )
                         .layoutPriority(1)
                     }
-                    if !model.label.isEmpty && (!compact || keepsLabel || hovered) {
+                    if !model.label.isEmpty && (((!compact || keepsLabel) && !collapsed) || hovered) {
                         Text(shownLabel)
                             .font(.custom(appearance.fontFamily, size: appearance.fontSize))
                             .foregroundColor(labelColor)
@@ -299,10 +341,13 @@ struct WidgetItemView: View {
                     }
                 }
                 .contentShape(Rectangle())
+                // where it is, for a panel to unfold out of it
+                .background(AnchorProbe(keys: anchorKeys))
                 .scaleEffect(hovered && model.action != nil ? 1.08 : 1)
                 .offset(x: jolt)
                 .onHover { inside in
                     hovered = inside
+                    onHover?(inside)
                     if inside && Neon.isNeon(theme) { glitch() }
                     if inside {
                         BarScroll.target = model
@@ -319,11 +364,18 @@ struct WidgetItemView: View {
 
     private var neonHover: Bool { hovered && Neon.isNeon(theme) }
 
+    /// What a panel can name this widget by: its type, and its name if it has one.
+    private var anchorKeys: [String] {
+        [model.spec.type] + (model.name.map { [$0] } ?? [])
+    }
+
     /// The label, cut short in a compact style so a long song title doesn't
     /// stretch the bar (the whole of it shows under the pointer).
     private var shownLabel: String {
-        let limit = 30
-        guard compact, !hovered, model.label.count > limit else { return model.label }
+        // a long song title or window name is cut short anywhere; in a
+        // compact style, shorter still
+        let limit = shortened ? BarFit.shortLength : compact ? 30 : 46
+        guard !hovered, model.label.count > limit else { return model.label }
         return String(model.label.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "…"
     }
 

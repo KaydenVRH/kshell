@@ -23,6 +23,8 @@ public final class ShellController {
     private var themeDeck: ThemeDeck?
     /// The bar's styles as a hand of cards (alt-shift-s).
     private var barDeck: BarDeck?
+    /// The notch's island growing to show what just happened.
+    private var notchMoments: NotchMoments?
     private var mediaCenter: MediaIsland?
     private var musicLauncher: MusicPanel?
     private var musicLibrary: MusicLibrary?
@@ -81,6 +83,10 @@ public final class ShellController {
         makeWallpaperLauncher()
         makeThemeLauncher()
         makeBarDeck()
+        notchMoments = NotchMoments(viewModel: viewModel) { [weak self] in
+            self?.notificationToast?.showing ?? false
+        }
+        notchMoments?.start()
         makeMediaCenter()
         makeMusicLauncher()
         makeNotifications()
@@ -136,6 +142,8 @@ public final class ShellController {
         themeLauncher?.hide(animated: false)
         themeDeck?.hide()
         barDeck?.hide()
+        notchMoments?.stop()
+        notchMoments = nil
         mediaCenter?.hide(animated: false)
         musicLauncher?.hide(animated: false)
         bluetoothMenu?.hide(animated: false)
@@ -244,6 +252,15 @@ public final class ShellController {
         eventTokens.append(bus.observe("bar_style_toggle") { [weak self] _ in self?.barDeck?.toggle() })
         eventTokens.append(bus.observe("bar_style_open") { [weak self] _ in self?.barDeck?.show() })
         eventTokens.append(bus.observe("bar_style_close") { [weak self] _ in self?.barDeck?.hide() })
+        // `notch_moment track|volume|reminder <text>`: the island shows one now.
+        eventTokens.append(bus.observe("notch_moment") { [weak self] payload in
+            self?.notchMoments?.demo(payload.trimmingCharacters(in: .whitespacesAndNewlines))
+        })
+        // `bar_style_try notch` wears one without keeping it; `off` takes it off.
+        eventTokens.append(bus.observe("bar_style_try") { [weak self] payload in
+            let name = payload.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            self?.tryOnBarStyle(BarStyle(rawValue: name))
+        })
         eventTokens.append(bus.observe("bar_style") { [weak self] payload in
             let name = payload.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             guard let style = BarStyle(rawValue: name) else { return }
@@ -876,7 +893,9 @@ public final class ShellController {
         let borderConfig = loader.config.border
         var appearance = viewModel.appearance
         let usesSurface = borderEnabled
-        if usesSurface {
+        // (the notch's wings hang from the screen's very top, frame or not:
+        // that's where the notch is)
+        if usesSurface && appearance.style != .notch {
             let thickness = CGFloat(borderConfig.inset + borderConfig.thickness)
             appearance.marginX = max(appearance.marginX, thickness)
             appearance.marginY = max(appearance.marginY, thickness)
@@ -888,6 +907,14 @@ public final class ShellController {
             : nil
         viewModel.makeGlass = { [weak self] screen in
             self?.borders.first { $0.borderScreen == screen }?.makeGlass()
+        }
+        // Panels unfold out of the bar on whichever display they open on.
+        viewModel.barHang = { [weak self] screen in
+            guard let self, let bar = self.bars.first(where: { $0.targetScreen.frame == screen.frame }) else { return nil }
+            let display = bar.displayKey
+            return bar.hang { [weak self] owner, range in
+                self?.viewModel.hangs(display: display, owner: owner, across: range)
+            }
         }
 
         bars = screens.map { screen in

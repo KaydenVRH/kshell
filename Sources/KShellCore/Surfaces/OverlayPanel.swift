@@ -67,6 +67,25 @@ public final class OverlayPanel: NSPanel {
     private let edge: OverlayEdge
     private let size: NSSize
     private let style: PanelStyle?
+    /// Hanging from the bar: where, and whether it meets it (see `BarHang`).
+    private let hang: BarHang?
+    private let placement: HangPlacement?
+    /// Room either side of the panel for its fillets, which reach past it into
+    /// the bar.
+    private let pad: CGFloat
+    /// The panel's own glass, cut to its whole outline, fillets and all: with
+    /// the frame off there's no surface to borrow, and the notch's panels are
+    /// as black as it is.
+    private var ownGlass: NSView?
+    private var ownEffect: NSVisualEffectView?
+    private var ownTint: NSView?
+    private let ownMask = CAShapeLayer()
+    /// The theme's chrome stops short of the edge it hangs from, so no
+    /// outline runs between it and the bar.
+    private let chromeMask = CALayer()
+    /// The bar's tint and whether it frosts, for the panel's own glass.
+    private let appearanceTint: RGBA
+    private let blurs: Bool
     private let makeGlass: ((NSScreen) -> SurfaceGlass?)?
     private let targetScreen: NSScreen
     /// Whether the panel takes the keyboard. Launchers do; a notification popup
@@ -118,9 +137,14 @@ public final class OverlayPanel: NSPanel {
         /// In the middle of the screen, free of any edge, rather than at
         /// `edge`: `edge` then only says which way the panel opens.
         centered: Bool = false,
+        /// Hang from the bar instead, unfolding out of the first of `anchor`
+        /// the bar has (a widget's type or name, or `notch`).
+        hang: BarHang? = nil,
+        anchor: [String] = [],
         content: AnyView
     ) {
         let screenFrame = screen.frame
+        let placement = hang?.place(size: size, anchor: anchor)
         // Line a top-anchored panel up with the bar's content.
         let inset = CGFloat(appearance.paddingX)
         func alignedX(_ width: CGFloat) -> CGFloat {
@@ -166,16 +190,21 @@ public final class OverlayPanel: NSPanel {
             }
         }
         // The window always sits at its final spot; only the content grows.
-        self.shownFrame = NSRect(x: x + gap.dx, y: y + gap.dy, width: size.width, height: size.height)
+        self.shownFrame = placement?.rect
+            ?? NSRect(x: x + gap.dx, y: y + gap.dy, width: size.width, height: size.height)
         self.windowOrigin = shownFrame.origin
         self.targetScreen = screen
-        self.edge = edge
+        self.edge = placement?.edge ?? edge
         self.size = size
-        self.style = style
+        self.hang = hang
+        self.placement = placement
+        self.pad = placement?.attached == true ? (hang?.fillet ?? 0) + 1 : 0
         self.makeGlass = glass
+        self.appearanceTint = appearance.background
+        self.blurs = appearance.blur
         self.takesKeyboard = takesKeyboard
-        self.centered = centered
-        self.fallbackStyle = style
+        self.centered = centered && hang == nil
+        let fallback = style
             ?? PanelStyle(radius: SheetShape.defaultRadius, filletRadius: 0, attachment: .none,
                           cut: Neon.active ? Neon.panelCut : 0,
                           notch: Arcane.active ? Arcane.panelNotch : 0,
@@ -190,6 +219,16 @@ public final class OverlayPanel: NSPanel {
                           fracture: Obsidian.active ? Obsidian.panelFracture : 0,
                           fold: Solitude.active ? Solitude.panelFold : 0,
                           limb: Dusk.active ? Dusk.panelLimb : 0)
+        self.fallbackStyle = fallback
+        if let placement, let hang {
+            // meeting the bar, it curves into it; otherwise it's free all round
+            var hanging = style ?? fallback
+            hanging.attachment = placement.attachment
+            hanging.filletRadius = placement.attached ? hang.fillet : 0
+            self.style = hanging
+        } else {
+            self.style = style
+        }
 
         // Never activating, keyboard or not. A popup that doesn't take the
         // keyboard must not activate the app when clicked, or a stray
@@ -235,7 +274,9 @@ public final class OverlayPanel: NSPanel {
         mask.fillColor = NSColor.black.cgColor
         container.layer?.mask = mask
 
-        let host = NSHostingView(rootView: content)
+        // hanging from the bar, the window draws the glass (see `ownGlass`)
+        let host = NSHostingView(rootView: hang == nil ? content
+                                 : AnyView(content.environment(\.panelGlassProvided, true)))
         host.frame = NSRect(origin: .zero, size: size)
         host.autoresizingMask = []
         container.addSubview(host)
@@ -265,6 +306,12 @@ public final class OverlayPanel: NSPanel {
         root.wantsLayer = true
         root.addSubview(container)
         contentView = root
+        if pad > 0 {
+            // room for the fillets either side
+            let padded = shownFrame.insetBy(dx: -pad, dy: 0)
+            setFrame(padded, display: false)
+            windowOrigin = padded.origin
+        }
 
         motion.onStep = { [weak self] pose in
             self?.apply(pose)
@@ -316,7 +363,7 @@ public final class OverlayPanel: NSPanel {
 
     /// Give the window room to bounce, or take it away again.
     private func setSlack(_ on: Bool) {
-        let target = on ? slackFrame : shownFrame
+        let target = (on ? slackFrame : shownFrame).insetBy(dx: -pad, dy: 0)
         guard frame != target else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -378,6 +425,8 @@ public final class OverlayPanel: NSPanel {
     /// The pill the panel starts as: resting on the anchored edge, centred along
     /// it, so growing it out is symmetric.
     private var seedFrame: NSRect {
+        // hanging from the bar: the widget's own slit along it
+        if let placement { return placement.seed }
         switch edge {
         case .bottom:
             let length = min(size.width, Self.seedLength)
@@ -404,8 +453,16 @@ public final class OverlayPanel: NSPanel {
         guard !isShown else { return }
         isShown = true
 
-        // Take a piece of the frame's glass, if the frame is providing it.
-        glass = makeGlass?(targetScreen)
+        // Take a piece of the frame's glass, if the frame is providing it —
+        // unless it's the notch's, which is black like the notch.
+        glass = hang?.black == true ? nil : makeGlass?(targetScreen)
+        if let hang, glass == nil { makeOwnGlass(black: hang.black) }
+        if let hang, placement?.attached == true {
+            // the bar leaves its edge to it (and the notch's wings widen to
+            // meet it)
+            let reach = hang.fillet + (hang.stretches ? 8 : 0)
+            hang.occupy?(ObjectIdentifier(self), (shownFrame.minX - reach)...(shownFrame.maxX + reach))
+        }
         if !isVisible { apply(.closed) }
         setSlack(animated)
         Motion.reveal()
@@ -426,7 +483,9 @@ public final class OverlayPanel: NSPanel {
         // window is first ordered front is skipped.
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isShown else { return }
-            if let timeline = PanelTimelines.make(screen: self.targetScreen, centred: self.centered) {
+            // hanging from the bar, every theme unfolds it out of the bar;
+            // the theme's own entrance is for the menus in the middle
+            if self.hang == nil, let timeline = PanelTimelines.make(screen: self.targetScreen, centred: self.centered) {
                 self.timeline = timeline
                 self.root.layer?.addSublayer(timeline.lights)
                 timeline.onStep = { [weak self] in self?.applyTimeline() }
@@ -453,6 +512,8 @@ public final class OverlayPanel: NSPanel {
     public func hide(animated: Bool) {
         guard isShown else { return }
         isShown = false
+        // the bar closes over where it hung (the wings fold back) as it goes
+        hang?.occupy?(ObjectIdentifier(self), nil)
 
         guard animated else {
             finishHide()
@@ -517,6 +578,7 @@ public final class OverlayPanel: NSPanel {
         activationObserver = nil
         glass?.park()
         glass = nil
+        hang?.occupy?(ObjectIdentifier(self), nil)
         orderOut(nil)
         // Back to the pill, off screen, ready for the next opening.
         timeline?.reset()
@@ -527,6 +589,36 @@ public final class OverlayPanel: NSPanel {
         setSlack(false)
         // The app the keys came from never stopped being the active one, so
         // they go straight back to it once this key window is gone.
+    }
+
+    /// The panel's own glass: frosted (or black, for the notch) and tinted,
+    /// masked to the whole outline so it carries on into the fillets.
+    private func makeOwnGlass(black: Bool) {
+        guard ownGlass == nil else { return }
+        let holder = NSView(frame: root.bounds)
+        holder.wantsLayer = true
+        holder.autoresizingMask = [.width, .height]
+        ownMask.fillColor = NSColor.black.cgColor
+        holder.layer?.mask = ownMask
+        if !black && blurs {
+            let effect = NSVisualEffectView(frame: holder.bounds)
+            effect.material = .hudWindow
+            effect.blendingMode = .behindWindow
+            effect.state = .active
+            holder.addSubview(effect)
+            ownEffect = effect
+        }
+        // the bar's own tint over the frost, as its own view so AppKit keeps
+        // it above the effect view
+        let tint = NSView(frame: holder.bounds)
+        tint.wantsLayer = true
+        tint.layer?.backgroundColor = (black ? NSColor.black : NSColor(
+            srgbRed: CGFloat(appearanceTint.r), green: CGFloat(appearanceTint.g),
+            blue: CGFloat(appearanceTint.b), alpha: CGFloat(appearanceTint.a))).cgColor
+        holder.addSubview(tint)
+        ownTint = tint
+        root.addSubview(holder, positioned: .below, relativeTo: container)
+        ownGlass = holder
     }
 
     /// Put the panel where the springs have it: a pill swelling out of the
@@ -611,10 +703,30 @@ public final class OverlayPanel: NSPanel {
         ))
         mask.path = shape
 
+        if let ownGlass {
+            // the same outline in the window's coordinates, fillets and all
+            ownGlass.frame = root.bounds
+            let outline = PanelGeometry.path(in: local, style: style)
+            ownMask.frame = ownGlass.bounds
+            ownMask.path = outline
+            ownTint?.frame = ownGlass.bounds
+            ownEffect?.frame = ownGlass.bounds
+            ownGlass.alphaValue = glassFade
+        }
+
         if let chrome {
             chrome.frame = NSRect(origin: .zero, size: local.size)
             chrome.fit(size: local.size, style: style)
             chrome.alphaValue = chromeAlpha
+            if placement?.attached == true {
+                // no outline along the edge it hangs from: there it's the bar
+                let band: CGFloat = 3
+                chromeMask.backgroundColor = NSColor.black.cgColor
+                chromeMask.frame = edge == .top
+                    ? NSRect(x: -40, y: -40, width: local.width + 80, height: local.height + 40 - band)
+                    : NSRect(x: -40, y: band, width: local.width + 80, height: local.height + 40 - band)
+                if chrome.layer?.mask !== chromeMask { chrome.wantsLayer = true; chrome.layer?.mask = chromeMask }
+            }
         }
 
         guard let host else {

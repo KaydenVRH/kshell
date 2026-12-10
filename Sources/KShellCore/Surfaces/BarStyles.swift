@@ -10,9 +10,13 @@ struct ShapedBar: View {
     let notchWidth: CGFloat
     let style: BarStyle
     let pill: Namespace.ID
+    let display: String
+    let originX: CGFloat
     let shapesChanged: () -> Void
 
     private var appearance: BarConfig { viewModel.appearance }
+    /// Drops labels while the halves don't fit.
+    @StateObject private var fit = BarFit()
 
     var body: some View {
         GeometryReader { geo in
@@ -21,7 +25,8 @@ struct ShapedBar: View {
                 case .split: split(geo.size)
                 case .pills: pills(geo.size)
                 case .notch: NotchWings(viewModel: viewModel, notchWidth: notchWidth, pill: pill,
-                                        size: geo.size, shapesChanged: shapesChanged)
+                                        size: geo.size, display: display, originX: originX,
+                                        shapesChanged: shapesChanged)
                 case .dock: dock(geo.size)
                 default: bare(geo.size)
                 }
@@ -36,7 +41,7 @@ struct ShapedBar: View {
     private func split(_ size: CGSize) -> some View {
         let gap: CGFloat = 10
         return HStack(spacing: 0) {
-            half(viewModel.left, alignment: .leading)
+            half(viewModel.left, key: "left", alignment: .leading)
             if notchWidth > 0 {
                 Color.clear.frame(width: notchWidth + gap * 2)
             } else if viewModel.center.isEmpty {
@@ -50,12 +55,23 @@ struct ShapedBar: View {
                     .reportsShape(shapesChanged)
                 Color.clear.frame(width: gap)
             }
-            half(viewModel.right, alignment: .trailing)
+            half(viewModel.right, key: "right", alignment: .trailing)
         }
     }
 
-    private func half(_ runtimes: [WidgetRuntime], alignment: Alignment) -> some View {
-        region(runtimes)
+    private func half(_ runtimes: [WidgetRuntime], key: String, alignment: Alignment) -> some View {
+        let pool = BarFit.Pool(name: key, keys: [key], runtimes: runtimes)
+        // exactly its half, whatever's on it: the widgets lie over it
+        return Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .fittingRoom(fit, pool: pool)
+            .overlay(alignment: alignment) {
+                BarRegion(runtimes: runtimes, viewModel: viewModel, pill: pill,
+                          collapsed: fit.collapsed, shortened: fit.shortened, onHover: fit.hover)
+                    .fixedSize()
+                    .fitting(fit, key: key, pool: pool)
+            }
+            .clipped()
             .padding(.horizontal, appearance.paddingX)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
             .clipped()
@@ -151,6 +167,8 @@ struct ShapedBar: View {
         .padding(.horizontal, appearance.paddingX + 4)
         .frame(maxHeight: .infinity)
         .background(BarGlass(radius: 16, appearance: appearance, theme: viewModel.theme))
+        // its outline, for panels to rise out of
+        .background(AnchorProbe(keys: ["dock"]))
         .reportsShape(shapesChanged)
         .frame(maxWidth: size.width)
         .frame(width: size.width, height: size.height)
@@ -189,12 +207,19 @@ struct BarRegion: View {
     @ObservedObject var viewModel: BarViewModel
     let pill: Namespace.ID
     var compact = false
+    /// From the bar's `BarFit`, as values, so the run redraws when they change.
+    var collapsed: Set<ObjectIdentifier> = []
+    var shortened: Set<ObjectIdentifier> = []
+    var onHover: ((Bool) -> Void)?
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(Array(runtimes.enumerated()), id: \.offset) { _, runtime in
                 WidgetItemView(model: runtime.model, appearance: viewModel.appearance,
-                               theme: viewModel.theme, pill: pill, compact: compact)
+                               theme: viewModel.theme, pill: pill, compact: compact,
+                               collapsed: collapsed.contains(ObjectIdentifier(runtime.model)),
+                               shortened: shortened.contains(ObjectIdentifier(runtime.model)),
+                               onHover: onHover)
             }
         }
     }
@@ -275,6 +300,8 @@ struct NotchWings: View {
     let notchWidth: CGFloat
     let pill: Namespace.ID
     let size: CGSize
+    let display: String
+    let originX: CGFloat
     let shapesChanged: () -> Void
     @State private var leftWidth: CGFloat = 0
     @State private var rightWidth: CGFloat = 0
@@ -286,8 +313,7 @@ struct NotchWings: View {
     var body: some View {
         let core = notchWidth > 0 ? notchWidth : 20
         let half = max((size.width - core) / 2, 0)
-        let left = min(leftWidth > 0 ? leftWidth + Self.outer + Self.inner : 0, half)
-        let right = min(rightWidth > 0 ? rightWidth + Self.outer + Self.inner : 0, half)
+        let (left, right) = wings(half: half, core: core)
         let height = size.height - 3
         let accent = viewModel.theme.accent?.color ?? .white
         ZStack(alignment: .topLeading) {
@@ -300,6 +326,7 @@ struct NotchWings: View {
                     lineWidth: 1
                 )
                 .mask(LinearGradient(colors: [.clear, .white], startPoint: .top, endPoint: .bottom))
+                .leavesOpenings(band: 7)
             HStack(spacing: 0) {
                 BarRegion(runtimes: viewModel.left, viewModel: viewModel, pill: pill, compact: true)
                     .fixedSize()
@@ -321,6 +348,20 @@ struct NotchWings: View {
         .animation(.spring(response: 0.5, dampingFraction: 0.78), value: left)
         .animation(.spring(response: 0.5, dampingFraction: 0.78), value: right)
         .onChange(of: left + right) { shapesChanged() }
+    }
+}
+
+extension NotchWings {
+    /// How far each wing reaches out from the notch: as far as its widgets
+    /// need, or further to meet whatever is hanging from them.
+    func wings(half: CGFloat, core: CGFloat) -> (CGFloat, CGFloat) {
+        var left = min(leftWidth > 0 ? leftWidth + Self.outer + Self.inner : 0, half)
+        var right = min(rightWidth > 0 ? rightWidth + Self.outer + Self.inner : 0, half)
+        if let reach = viewModel.wingReach[display] {
+            left = min(max(left, half - (reach.lowerBound - originX)), half)
+            right = min(max(right, reach.upperBound - originX - half - core), half)
+        }
+        return (left, right)
     }
 }
 
@@ -378,6 +419,7 @@ struct BarGlass: View {
                                    startPoint: .top, endPoint: .bottom),
                     lineWidth: 1
                 )
+                .leavesOpenings(band: 3)
             }
         }
     }

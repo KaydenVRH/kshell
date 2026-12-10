@@ -24,6 +24,7 @@ public final class MusicPanel {
         overlay = OverlayLauncher(
             viewModel: viewModel,
             centered: true,
+            anchor: ["now_playing", "front_app"],
             size: { screen in
                 NSSize(
                     width: min(screen.frame.width * 0.8, 1060),

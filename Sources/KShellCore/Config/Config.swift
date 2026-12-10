@@ -19,6 +19,10 @@ public struct BarConfig {
     /// How the bar is cut (`style`): see `BarStyle`. Older configs say
     /// `shape = "panel"`, which is `plate`.
     public var style: BarStyle = .strip
+    /// `menus = "unfold"`: the menus and cards unfold out of the bar, each out
+    /// of the widget it belongs to; `"centered"` opens them in the middle of
+    /// the screen as before.
+    public var menusUnfold = true
     public var paddingX: Double = 10
     public var background: RGBA = RGBA(hex: "#00000066")!
     public var blur: Bool = false
@@ -454,6 +458,7 @@ public struct ShellConfig {
             if let v = t.number("corner_radius") { bar.cornerRadius = v }
             bar.style = BarStyle.parse(t.string("style"), shape: t.string("shape"))
             bar.panelShape = bar.style == .plate
+            if let v = t.string("menus") { bar.menusUnfold = v.lowercased() != "centered" && v.lowercased() != "centred" }
             if let v = t.number("padding_x") { bar.paddingX = v }
             if let v = RGBA.parse(t.string("background")) { bar.background = v }
             if let v = t.bool("blur") { bar.blur = v }

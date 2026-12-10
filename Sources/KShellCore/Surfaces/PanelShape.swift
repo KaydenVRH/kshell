@@ -177,7 +177,8 @@ public struct PanelStyle: Equatable, Sendable {
     /// Corners rounded convexly: everything except the attached side.
     public var convexCorners: SheetShape.Corners {
         switch attachment {
-        case .none, .top: return .all
+        case .none: return .all
+        case .top: return .bottom
         case .bottom: return .top
         case .leading: return .trailing
         case .trailing: return .leading
@@ -187,7 +188,8 @@ public struct PanelStyle: Equatable, Sendable {
     /// The corners on the attached side, which get a concave fillet.
     public var filletCorners: SheetShape.Corners {
         switch attachment {
-        case .none, .top: return []
+        case .none: return []
+        case .top: return .top
         case .bottom: return .bottom
         case .leading: return .leading
         case .trailing: return .trailing
@@ -1149,6 +1151,16 @@ public enum PanelGeometry {
         let outward: CGPoint
         let along: CGPoint
         switch (attachment, corner) {
+        // hanging from the bar (or the frame's top): the fillets curve up
+        // into the edge it hangs from
+        case (.top, .topLeading):
+            cornerPoint = CGPoint(x: rect.minX, y: rect.maxY)
+            outward = CGPoint(x: rect.minX - radius, y: rect.maxY)
+            along = CGPoint(x: rect.minX, y: rect.maxY - radius)
+        case (.top, .topTrailing):
+            cornerPoint = CGPoint(x: rect.maxX, y: rect.maxY)
+            outward = CGPoint(x: rect.maxX + radius, y: rect.maxY)
+            along = CGPoint(x: rect.maxX, y: rect.maxY - radius)
         case (.bottom, .bottomLeading):
             cornerPoint = CGPoint(x: rect.minX, y: rect.minY)
             outward = CGPoint(x: rect.minX - radius, y: rect.minY)
@@ -1237,9 +1249,11 @@ struct PanelSurface: ViewModifier {
     @ObservedObject var viewModel: BarViewModel
     let edge: OverlayEdge
     let fallback: SheetShape
+    /// The panel's window draws its glass (it hangs from the bar).
+    @Environment(\.panelGlassProvided) private var provided
 
     func body(content: Content) -> some View {
-        if viewModel.panelStyle(for: edge) != nil {
+        if provided || viewModel.panelStyle(for: edge) != nil {
             // The frame's surface provides both the glass and the tint; the
             // panel only contributes content. The panel's own window masks it to
             // the same outline, so the two agree about edges and fillets.

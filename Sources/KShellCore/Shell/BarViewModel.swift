@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 
 /// Holds the live appearance and widget runtimes for the bar. One instance is
 /// shared by every display's panel.
@@ -16,6 +17,38 @@ public final class BarViewModel: ObservableObject {
     @Published public var panelSurface: PanelSurfaceSettings?
     /// Hands out a piece of the frame's glass for a display, when the frame is on.
     public var makeGlass: ((NSScreen) -> SurfaceGlass?)?
+    /// How panels hang from the bar on a display, when they unfold out of it.
+    var barHang: ((NSScreen) -> BarHang?)?
+    /// Where panels hang from the bar on each display (screen x, fillets
+    /// included): the bar leaves its trim and outline off there, so panel and
+    /// bar read as one piece.
+    @Published private(set) var openings: [String: [ClosedRange<CGFloat>]] = [:]
+    /// Notch: how far the wings must reach on each display (screen x), to meet
+    /// whatever is hanging from them.
+    @Published private(set) var wingReach: [String: ClosedRange<CGFloat>] = [:]
+    private var hanging: [String: [ObjectIdentifier: ClosedRange<CGFloat>]] = [:]
+
+    /// Where a panel should hang on `screen`, if panels unfold from the bar.
+    func hang(on screen: NSScreen) -> BarHang? {
+        guard appearance.menusUnfold else { return nil }
+        return barHang?(screen)
+    }
+
+    /// `owner` hangs from the bar on `display` across `range` (nil: it has
+    /// gone). The notch's wings widen to meet it.
+    func hangs(display: String, owner: ObjectIdentifier, across range: ClosedRange<CGFloat>?) {
+        var requests = hanging[display] ?? [:]
+        requests[owner] = range
+        hanging[display] = requests
+        let all = Array(requests.values)
+        let union = all.dropFirst().reduce(all.first) { reach, next in
+            reach.map { min($0.lowerBound, next.lowerBound)...max($0.upperBound, next.upperBound) }
+        }
+        withAnimation(.spring(response: 0.46, dampingFraction: 0.8)) {
+            wingReach[display] = union
+            openings[display] = all
+        }
+    }
 
     @Published public var left: [WidgetRuntime]
     @Published public var center: [WidgetRuntime]

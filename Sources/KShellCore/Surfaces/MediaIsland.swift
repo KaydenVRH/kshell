@@ -697,6 +697,9 @@ public final class MediaIsland {
     private let align: OverlayAlign
     private let bar: () -> BarPanel?
     private var panel: MediaIslandPanel?
+    /// The centre unfolded out of the bar — out of what's playing, or out of
+    /// the notch — when menus unfold from the bar.
+    private var unfolded: OverlayPanel?
     private var isOpen = false
 
     public init(
@@ -719,6 +722,28 @@ public final class MediaIsland {
         isOpen = true
         monitor.start()
 
+        if let hang = viewModel.hang(on: bar.targetScreen) {
+            let island = MediaIslandState()
+            island.progress = 1
+            let size = MediaIsland.expandedSize
+            let panel = OverlayPanel(
+                screen: bar.targetScreen,
+                size: size,
+                appearance: viewModel.appearance,
+                style: viewModel.panelStyle(for: hang.side == .below ? .top : .bottom),
+                glass: viewModel.makeGlass,
+                hang: hang,
+                anchor: hang.stretches ? ["notch"] : ["now_playing", "front_app"],
+                content: AnyView(MediaIslandView(
+                    viewModel: viewModel, monitor: monitor, island: island,
+                    fullSize: size, pillSize: MediaIsland.pillSize,
+                    onClose: { [weak self] in self?.hide() }
+                ))
+            )
+            unfolded = panel
+            panel.show(animated: animated)
+            return
+        }
         let appearance = viewModel.appearance
         let panel = MediaIslandPanel(
             screen: bar.targetScreen,
@@ -750,6 +775,9 @@ public final class MediaIsland {
         let current = panel
         panel = nil
         current?.hide(animated: animated)
+        let open = unfolded
+        unfolded = nil
+        open?.hide(animated: animated)
     }
 
     public func toggle() { isOpen ? hide() : show() }

@@ -64,6 +64,7 @@ final class NotificationCentre {
         overlay = OverlayLauncher(
             viewModel: viewModel,
             centered: true,
+            anchor: ["recall", "clock"],
             size: MenuSize.medium,
             content: { onClose in
                 AnyView(NotificationCentreView(

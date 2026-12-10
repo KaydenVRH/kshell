@@ -23,6 +23,9 @@ enum OpenMenu {
         if current?.owner == ObjectIdentifier(owner) { current = nil }
     }
 
+    /// Whether a menu is open now.
+    static var isOpen: Bool { current != nil }
+
     /// Something outside kshell (the browser) is taking the screen.
     static func closeAll() {
         let open = current
@@ -40,6 +43,9 @@ final class OverlayLauncher {
     private var margin: CGFloat
     private let preferredSize: (NSScreen) -> NSSize
     private let centered: Bool
+    /// The bar widget it unfolds out of (a type or a name, first found wins),
+    /// when menus unfold from the bar; the middle of the bar without one.
+    private let anchor: [String]
     private let makeContent: (@escaping () -> Void) -> AnyView
 
     private var panel: OverlayPanel?
@@ -57,11 +63,13 @@ final class OverlayLauncher {
         margin: CGFloat = 0,
         /// In the middle of the screen, opening downward, free of the frame.
         centered: Bool = false,
+        anchor: [String] = [],
         size: @escaping (NSScreen) -> NSSize,
         content: @escaping (@escaping () -> Void) -> AnyView
     ) {
         self.viewModel = viewModel
         self.centered = centered
+        self.anchor = anchor
         // a centred panel opens downward, the way a page drops into view
         self.edge = centered ? .top : edge
         self.align = align
@@ -96,6 +104,23 @@ final class OverlayLauncher {
 
         OpenMenu.opening(self) { [weak self] in self?.hide() }
         isVisible = true
+        if let hang = viewModel.hang(on: screen) {
+            // out of the bar, out of the widget it belongs to
+            let overlay = OverlayPanel(
+                screen: screen,
+                size: preferredSize(screen),
+                appearance: viewModel.appearance,
+                style: viewModel.panelStyle(for: hang.side == .below ? .top : .bottom),
+                glass: viewModel.makeGlass,
+                hang: hang,
+                anchor: anchor,
+                content: makeContent { [weak self] in self?.hide() }
+            )
+            panel = overlay
+            overlay.show(animated: animated)
+            onShow?()
+            return
+        }
         var style = viewModel.panelStyle(for: edge)
         if centered {
             // nothing to meet: free on every side, whatever the theme

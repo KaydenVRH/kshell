@@ -75,11 +75,13 @@ final class NotificationToast {
         let generation = self.generation
 
         let bar = viewModel.appearance
-        // Out of the right edge, like the other menus: flush against the frame,
-        // with the same concave fillets where it meets it. It starts just under
-        // the bar so it does not cover it.
         let height: CGFloat = item.hasBody ? 92 : 72
-        let top = margin + CGFloat(bar.height) + 8
+        // Unfolding out of the bar, under the bell — or, in the notch's
+        // style, out of the notch, the wings stretching to meet it. Otherwise
+        // out of the right edge, like the other menus: flush against the
+        // frame, just under the bar wherever it really is.
+        let hang = viewModel.hang(on: screen)
+        let top = barBottom(on: screen) + 8
 
         let panel = OverlayPanel(
             screen: screen,
@@ -89,9 +91,11 @@ final class NotificationToast {
             vertical: .leading,
             verticalMargin: top,
             appearance: bar,
-            style: viewModel.panelStyle(for: .trailing),
+            style: viewModel.panelStyle(for: hang == nil ? .trailing : .top),
             glass: viewModel.makeGlass,
             takesKeyboard: false,
+            hang: hang,
+            anchor: hang?.stretches == true ? ["notch"] : ["recall", "clock"],
             content: AnyView(NotificationToastView(
                 viewModel: viewModel,
                 item: item,
@@ -108,6 +112,20 @@ final class NotificationToast {
         panel.show(animated: true)
         scheduleDismiss(generation)
     }
+
+    /// How far down from the top of `screen` the bar reaches: from the bar
+    /// itself, not the config (a floating bar sits lower), so a card never
+    /// lands on it.
+    private func barBottom(on screen: NSScreen) -> CGFloat {
+        if let hang = viewModel.barHang?(screen), hang.side == .below {
+            return screen.frame.maxY - hang.line
+        }
+        let bar = viewModel.appearance
+        return bar.edge == .top ? margin + CGFloat(bar.height + bar.marginY) : margin
+    }
+
+    /// Whether a card is up (the notch's moments wait for it).
+    var showing: Bool { current != nil }
 
     private func scheduleDismiss(_ generation: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
