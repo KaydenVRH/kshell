@@ -29,11 +29,16 @@ final class NowPlayingModeTests: XCTestCase {
 final class BarLyricsPacingTests: XCTestCase {
     private let alphabet = "abcdefghijklmnopqrstuvwxyz"   // 26 letters: two seconds' singing
 
-    func testALineFillsAtASingingPace() {
-        let line = BarLyrics.Current(index: 0, text: alphabet, start: 10, end: 20, offset: 0)
+    private let lead = BarLyrics.Current.lead
+
+    func testALineFillsAtTheSongsPace() {
+        let line = BarLyrics.Current(index: 0, text: alphabet, start: 10, end: 20, offset: 0, pace: 13)
         XCTAssertEqual(line.progress(at: 9), 0)
-        XCTAssertEqual(line.progress(at: 11), 0.5, accuracy: 0.001)
-        XCTAssertEqual(line.progress(at: 12), 1)
+        XCTAssertEqual(line.progress(at: 11 - lead), 0.5, accuracy: 0.001)
+        XCTAssertEqual(line.progress(at: 12 - lead), 1, accuracy: 0.001)
+        // a song sung twice as fast is followed twice as fast
+        let quick = BarLyrics.Current(index: 0, text: alphabet, start: 10, end: 20, offset: 0, pace: 26)
+        XCTAssertEqual(quick.progress(at: 10.5 - lead), 0.5, accuracy: 0.001)
         // then waits, sung, for the next
         XCTAssertEqual(line.progress(at: 18), 1)
     }
@@ -42,14 +47,25 @@ final class BarLyricsPacingTests: XCTestCase {
     func testNeverRunsPastTheNextLine() {
         let long = String(repeating: alphabet, count: 5)
         let line = BarLyrics.Current(index: 3, text: long, start: 0, end: 3, offset: 0)
-        XCTAssertEqual(line.progress(at: 1.5), 0.5, accuracy: 0.001)
-        XCTAssertEqual(line.progress(at: 3), 1)
+        XCTAssertEqual(line.progress(at: 1.425 - lead), 0.5, accuracy: 0.001)
+        XCTAssertEqual(line.progress(at: 2.85 - lead), 1, accuracy: 0.001)
     }
 
     /// An album's song starts partway into its file.
     func testFollowsAnAlbumsSong() {
         let line = BarLyrics.Current(index: 0, text: alphabet, start: 10, end: 20, offset: 600)
-        XCTAssertEqual(line.progress(at: 611), 0.5, accuracy: 0.001)
+        XCTAssertEqual(line.progress(at: 611 - lead), 0.5, accuracy: 0.001)
+    }
+
+    /// Each song's pace is read off its own line timings.
+    func testASongsPaceComesFromItsLines() throws {
+        // made-up lines: twenty letters every second (fast), and every four
+        let fast = (0..<8).map { "[00:\(String(format: "%02d", $0)).00]twenty letters here!" }.joined(separator: "\n")
+        let slow = (0..<8).map { "[00:\(String(format: "%02d", $0 * 4)).00]twenty letters here!" }.joined(separator: "\n")
+        let quick = try XCTUnwrap(MusicLyrics.lyrics(synced: fast, plain: nil, offset: 0, source: "test"))
+        let calm = try XCTUnwrap(MusicLyrics.lyrics(synced: slow, plain: nil, offset: 0, source: "test"))
+        XCTAssertEqual(quick.pace, 20, accuracy: 0.01)
+        XCTAssertEqual(calm.pace, 6, accuracy: 0.01, "five a second, kept to the floor of six")
     }
 }
 

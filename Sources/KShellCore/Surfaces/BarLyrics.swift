@@ -67,13 +67,19 @@ final class BarLyrics: ObservableObject {
         let end: Double
         /// Where the song starts in its file.
         let offset: Double
+        /// The song's own pace, letters a second (`Lyrics.pace`).
+        var pace: Double = 13
+
+        /// A touch ahead of the voice: the eye reads ahead of it, and lit late
+        /// a word reads as lagging.
+        static let lead = 0.1
 
         /// How far through its words the singing is, 0…1. Lyrics only say
-        /// when a line starts, so it's paced at a singing speed — about
-        /// thirteen letters a second — and never past the next line.
+        /// when a line starts, so it's paced at the song's own speed, and
+        /// sung by the time the next line starts.
         func progress(at position: Double) -> Double {
-            let now = position - offset
-            let singing = min(max(end - start, 0.3), max(1.0, Double(text.count) / 13))
+            let now = position - offset + Self.lead
+            let singing = min(max((end - start) * 0.95, 0.3), max(0.6, Double(text.count) / pace))
             return min(1, max(0, (now - start) / singing))
         }
     }
@@ -99,6 +105,7 @@ final class BarLyrics: ObservableObject {
             current = nil
             return
         }
+        let pace = lyrics.pace
         let tick = { [weak self] in
             guard let self else { return }
             let player = MusicPlayer.shared
@@ -109,12 +116,13 @@ final class BarLyrics: ObservableObject {
                 let next = lyrics.lines.dropFirst(at + 1).first { $0.time != nil }?.time
                 let start = line.time ?? 0
                 return Current(index: at, text: line.text, start: start,
-                               end: next ?? start + 6, offset: lyrics.offset)
+                               end: next ?? start + 6, offset: lyrics.offset, pace: pace)
             }
         }
         tick()
-        let timer = Timer(timeInterval: 0.1, repeats: true) { _ in tick() }
-        timer.tolerance = 0.03
+        // twenty times a second: a line comes in within a frame or three
+        let timer = Timer(timeInterval: 0.05, repeats: true) { _ in tick() }
+        timer.tolerance = 0.01
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
@@ -150,7 +158,7 @@ struct NowPlayingLabel: View {
             }
             .frame(width: width, alignment: .leading)
             .clipped()
-            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: current.index)
+            .animation(.spring(response: 0.26, dampingFraction: 0.86), value: current.index)
         } else {
             Text(song)
                 .font(font)

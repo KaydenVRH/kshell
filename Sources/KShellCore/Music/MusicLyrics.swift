@@ -23,6 +23,27 @@ public struct Lyrics: Equatable, Sendable {
     /// Where they came from: `lrclib` or `file`.
     public let source: String
 
+    /// How fast the song is sung, in letters a second: synced lyrics only
+    /// time each line, so this is read off them — the busier lines (the
+    /// upper quartile of letters over the time to the next line; quieter
+    /// ones have a pause in them) — and kept between 6 and 24. A ballad and
+    /// a rap verse differ by three times, which a single pace for every song
+    /// got wrong both ways: racing ahead of one, trailing the other.
+    public var pace: Double {
+        var rates: [Double] = []
+        var previous: LyricLine?
+        for line in lines where line.time != nil {
+            if let previous, let start = previous.time, let end = line.time, !previous.text.isEmpty {
+                let gap = end - start
+                if gap > 0.5 && gap < 6 { rates.append(Double(previous.text.count) / gap) }
+            }
+            previous = line
+        }
+        guard rates.count >= 4 else { return 13 }
+        let sorted = rates.sorted()
+        return min(24, max(6, sorted[Int(Double(sorted.count - 1) * 0.75)]))
+    }
+
     /// The line being sung at `seconds` into the song, if any has begun.
     public func line(at seconds: Double) -> Int? {
         guard synced else { return nil }
