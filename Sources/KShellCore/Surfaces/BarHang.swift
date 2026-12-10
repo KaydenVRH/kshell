@@ -260,3 +260,32 @@ extension View {
         mask(OpeningsMask(band: band))
     }
 }
+
+// MARK: - the contents arrive once it's open
+
+/// Whether a hanging panel's contents are showing: not while it unfolds or
+/// folds away — the panel opens empty, and its contents drop in once it's
+/// all the way down.
+final class PanelReveal: ObservableObject {
+    @Published var shown = false
+}
+
+/// A hanging panel's contents: kept laid out (so the keyboard can find a
+/// field the moment the panel opens) but unseen until the panel is open,
+/// then dropped in from the bar with a little bounce, and gone the moment it
+/// starts to fold away.
+struct PanelRevealView: View {
+    @ObservedObject var reveal: PanelReveal
+    /// The bar is above (a panel hanging below it), or below (a dock's).
+    let fromAbove: Bool
+    let content: AnyView
+
+    var body: some View {
+        content
+            .opacity(reveal.shown ? 1 : 0)
+            .scaleEffect(reveal.shown ? 1 : 0.95, anchor: fromAbove ? .top : .bottom)
+            .offset(y: reveal.shown ? 0 : (fromAbove ? -14 : 14))
+            .animation(reveal.shown ? .spring(response: 0.36, dampingFraction: 0.58)
+                                    : .easeIn(duration: 0.07), value: reveal.shown)
+    }
+}

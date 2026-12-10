@@ -86,6 +86,9 @@ public final class OverlayPanel: NSPanel {
     /// The content's own backgrounds fade into the bar over the last few
     /// points, so a lighter pane doesn't draw a line where the panel meets it.
     private let contentMask = CAGradientLayer()
+    /// Hanging from the bar, the panel opens empty: its contents drop in
+    /// once it's all the way down, and leave before it folds away.
+    private let reveal = PanelReveal()
     /// The bar's tint and whether it frosts, for the panel's own glass.
     private let appearanceTint: RGBA
     private let blurs: Bool
@@ -277,9 +280,11 @@ public final class OverlayPanel: NSPanel {
         mask.fillColor = NSColor.black.cgColor
         container.layer?.mask = mask
 
-        // hanging from the bar, the window draws the glass (see `ownGlass`)
+        // hanging from the bar, the window draws the glass (see `ownGlass`),
+        // and the contents wait for the panel to open
         let host = NSHostingView(rootView: hang == nil ? content
-                                 : AnyView(content.environment(\.panelGlassProvided, true)))
+                                 : AnyView(PanelRevealView(reveal: reveal, fromAbove: placement?.side != .above,
+                                                           content: AnyView(content.environment(\.panelGlassProvided, true)))))
         host.frame = NSRect(origin: .zero, size: size)
         host.autoresizingMask = []
         container.addSubview(host)
@@ -518,6 +523,8 @@ public final class OverlayPanel: NSPanel {
     public func hide(animated: Bool) {
         guard isShown else { return }
         isShown = false
+        // the contents go first; then it folds away empty
+        reveal.shown = false
         // (the bar keeps its edge open, and the wings their reach, until the
         // panel has folded all the way back into it: see `finishHide`)
 
@@ -641,6 +648,8 @@ public final class OverlayPanel: NSPanel {
             width: mix(seed.width, shownFrame.width, tx),
             height: mix(seed.height, shownFrame.height, ty)
         )
+        // all the way down: in come the contents
+        if hang != nil, isShown, pose.reach >= 0.999, !reveal.shown { reveal.shown = true }
         // hanging from the bar, a gentler jelly as it lands
         let wobble = hang == nil ? pose.wobble : pose.wobble * 0.8
         let rect = Jelly.shape(grown, edge: edge, wobble: wobble, travel: travel)
@@ -652,8 +661,8 @@ public final class OverlayPanel: NSPanel {
             rect,
             style: style ?? fallbackStyle,
             squash: wobble != 0,
-            // folding down, the content comes further with it
-            drift: (1 - pose.reach) * (solid ? 44 : Self.contentDrift),
+            // (hanging, the contents drop in on their own once it's open)
+            drift: solid ? 0 : (1 - pose.reach) * Self.contentDrift,
             hostAlpha: solid ? 1 : Motion.ramp(min(pose.reach, pose.along + 0.2), from: 0.1, to: 0.65),
             glassFade: solid ? 1 : Motion.ramp(pose.reach, from: 0, to: 0.3),
             chromeAlpha: solid ? 1 : Motion.ramp(pose.reach, from: 0.2, to: 0.7)
