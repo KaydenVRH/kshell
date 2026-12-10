@@ -289,8 +289,11 @@ public final class OverlayPanel: NSPanel {
         host.autoresizingMask = []
         container.addSubview(host)
         self.host = host
-        // The trademark themes draw their own chrome over the content.
-        let chrome: ThemeChrome? = Hud.active ? HudChromeView(frame: .zero)
+        // The trademark themes draw their own chrome over the content —
+        // except over the notch's black panels: they're the island grown, as
+        // black as the wings they hang from, and a theme's glaze and rim over
+        // them read as a different, warmer slab hung off the notch.
+        var chrome: ThemeChrome? = Hud.active ? HudChromeView(frame: .zero)
             : Arcane.active ? ArcaneChromeView(frame: .zero)
             : Neon.active ? NeonChromeView(frame: .zero)
             : Eclipse.active ? EclipseChromeView(frame: .zero)
@@ -304,6 +307,7 @@ public final class OverlayPanel: NSPanel {
             : Solitude.active ? SolitudeChromeView(frame: .zero)
             : Dusk.active ? DuskChromeView(frame: .zero)
             : Calm.active ? CalmChromeView(frame: .zero) : nil
+        if hang?.black == true { chrome = nil }
         if let chrome {
             container.addSubview(chrome)
             self.chrome = chrome

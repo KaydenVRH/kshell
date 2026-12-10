@@ -57,7 +57,11 @@ public struct BarHang {
 
     /// Where a panel of `size` unfolding out of `anchor` goes: its rectangle,
     /// whether it meets the bar, and the slit it grows out of.
-    func place(size: NSSize, anchor keys: [String]) -> HangPlacement {
+    func place(size proposed: NSSize, anchor keys: [String]) -> HangPlacement {
+        // whole points: a fractional height (a menu sized as a share of the
+        // screen) left its top edge part of a pixel off the bar's, and the
+        // desktop showed through that sliver along the seam
+        let size = NSSize(width: proposed.width.rounded(), height: proposed.height.rounded())
         let screenFrame = screen.frame
         let from = anchor(keys) ?? (stretches ? anchor("notch") : nil)
         let middle = from?.middle ?? bar.middle

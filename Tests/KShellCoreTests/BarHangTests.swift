@@ -34,6 +34,16 @@ final class BarHangTests: XCTestCase {
         XCTAssertLessThanOrEqual(place.rect.maxX + h.fillet, f.midX - 100)
     }
 
+    /// A menu sized as a share of the screen can be a fraction of a point
+    /// tall; hanging, its top still meets the bar's edge exactly, or the
+    /// desktop shows through a sliver along the seam.
+    func testAFractionalHeightStillMeetsTheBarExactly() throws {
+        let h = try hang(spans: [], stretches: true)
+        let place = h.place(size: NSSize(width: 1100.4, height: 729.6), anchor: ["notch"])
+        XCTAssertEqual(place.rect.maxY, h.line)
+        XCTAssertEqual(place.rect.height, place.rect.height.rounded())
+    }
+
     func testWithNoSurfaceItFloatsJustClear() throws {
         let h = try hang(spans: [])
         let place = h.place(size: NSSize(width: 300, height: 200), anchor: [])
