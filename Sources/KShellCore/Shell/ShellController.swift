@@ -250,8 +250,16 @@ public final class ShellController {
         eventTokens.append(bus.observe("wallpaper_launcher_open") { [weak self] _ in self?.wallpaperLauncher?.show() })
         eventTokens.append(bus.observe("wallpaper_launcher_close") { [weak self] _ in self?.wallpaperLauncher?.hide() })
         // alt-t: the theme deck. The grid of cards it replaced is still there.
-        eventTokens.append(bus.observe("theme_launcher_toggle") { [weak self] _ in self?.themeDeck?.toggle() })
-        eventTokens.append(bus.observe("theme_launcher_open") { [weak self] _ in self?.themeDeck?.show() })
+        // With Chameleon the only theme, the wallpaper is what picks its
+        // colours: the theme key deals the wallpapers.
+        eventTokens.append(bus.observe("theme_launcher_toggle") { [weak self] _ in
+            guard let self else { return }
+            if self.chameleonOnly { self.wallpaperLauncher?.toggle() } else { self.themeDeck?.toggle() }
+        })
+        eventTokens.append(bus.observe("theme_launcher_open") { [weak self] _ in
+            guard let self else { return }
+            if self.chameleonOnly { self.wallpaperLauncher?.show() } else { self.themeDeck?.show() }
+        })
         eventTokens.append(bus.observe("theme_launcher_close") { [weak self] _ in self?.themeDeck?.hide() })
         // The bar's styles: `bar_style_toggle` deals them as cards to try on;
         // `kshell trigger bar_style pills` puts one on straight away.
@@ -563,10 +571,18 @@ public final class ShellController {
     }
 
     /// The border round the focused window, rebuilt in the theme's look.
+    /// What the focus border was last built from: rebuilt only when that
+    /// changes, not every time the bars are (a bar style tried on, a config
+    /// reload that changed nothing it uses).
+    private var focusBorderKey: String?
+
     private func rebuildFocusBorder() {
+        let config = loader.config.windowBorder
+        let key = "\(config)|\(viewModel.theme)|\(NSScreen.screens.map(\.frame))"
+        guard key != focusBorderKey || (focusBorder == nil && config.enabled) else { return }
+        focusBorderKey = key
         focusBorder?.stop()
         focusBorder = nil
-        let config = loader.config.windowBorder
         guard config.enabled else { return }
         focusBorder = FocusBorder(config: config, theme: viewModel.theme)
     }
@@ -832,6 +848,13 @@ public final class ShellController {
         } else {
             VolumeKeys.shared.stop()
         }
+    }
+
+    /// Chameleon is the only theme left to wear (the rest archived): there's
+    /// no deck of themes to pick from, only wallpapers for it to dress in.
+    private var chameleonOnly: Bool {
+        let themes = loader.config.themeLauncher.themes
+        return themes.count <= 1 && (themes.first?.fromWallpaper ?? true)
     }
 
     private func makeBarDeck() {

@@ -169,11 +169,13 @@ public final class AudioSpectrum: ObservableObject {
         }
 
         // The smoothing runs on every callback, so the response stays quick,
-        // but the main thread hears about it at most 45 times a second: every
-        // publish wakes the main thread and every observer redraws, and the
-        // tap's ~86 a second was twice what any screen can show of it.
+        // but the main thread hears about it at most 30 times a second: every
+        // publish wakes the main thread and lays out the views watching it
+        // (with the music panel open, its whole window), and the bars and the
+        // pulse moving thirty times a second look no different — the panel's
+        // other motion runs at thirty too.
         let now = CACurrentMediaTime()
-        guard now - lastPublish >= 1.0 / 45 else { return }
+        guard now - lastPublish >= 1.0 / 30 else { return }
         lastPublish = now
         let snapshot = smoothed
         DispatchQueue.main.async { [weak self] in

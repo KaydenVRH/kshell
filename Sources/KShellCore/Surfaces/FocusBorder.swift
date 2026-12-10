@@ -10,8 +10,11 @@ import QuartzCore
 ///
 /// It is a click-through window at the ordinary level, ordered just above the
 /// focused window, so other windows still cover it. Where the focused window
-/// is comes from the window server, polled (twenty times a second, and at once
-/// when an app comes forward): no Accessibility permission needed.
+/// is comes from the window server, polled: twenty times a second while
+/// something is moving (focus changing, a workspace switch, a drag, the window
+/// itself on the move) and four times a second otherwise — asking the window
+/// server for every window's description is far from free, and twenty times a
+/// second all day it was the shell's busiest work. No Accessibility needed.
 final class FocusBorder {
     private let config: WindowBorderConfig
     private let panel: NSPanel
@@ -19,6 +22,13 @@ final class FocusBorder {
     private var poll: Timer?
     private var clock: FrameClock?
     private var tokens: [NSObjectProtocol] = []
+    private var mouse: Any?
+    /// Polled quickly until then: something has just moved or is moving.
+    private var busyUntil = Date.distantPast
+    /// What the last poll found, to notice the window moving.
+    private var seen: CGRect?
+    private static let busyRate: TimeInterval = 1.0 / 20
+    private static let restingRate: TimeInterval = 1.0 / 4
     /// The window followed, and where the border is heading (AppKit points).
     private var target: (id: CGWindowID, frame: CGRect)?
     private var x = SpringValue(0), y = SpringValue(0), w = SpringValue(0), h = SpringValue(0)
@@ -52,24 +62,56 @@ final class FocusBorder {
         stopJankyBorders()
         let centre = NSWorkspace.shared.notificationCenter
         tokens.append(centre.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil,
-                                         queue: .main) { [weak self] _ in self?.refresh() })
+                                         queue: .main) { [weak self] _ in self?.wake() })
         tokens.append(EventBus.observe("aerospace_workspace_change") { [weak self] _ in
             self?.snap = true
-            self?.refresh()
+            self?.wake()
         })
+        // AeroSpace's `on-focus-changed`: focus moving between windows of one
+        // app, which no app activation announces
+        tokens.append(EventBus.observe("window_focus_changed") { [weak self] _ in self?.wake() })
         tokens.append(EventBus.observe("workspace_transition") { [weak self] payload in
             self?.setPaused(payload == "begin")
         })
-        let timer = Timer(timeInterval: 1.0 / 20, repeats: true) { [weak self] _ in self?.refresh() }
-        timer.tolerance = 0.01
+        // a window being dragged or resized by hand
+        mouse = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] _ in
+            self?.busy()
+        }
+        wake()
+    }
+
+    /// Something has changed: look now, and keep looking quickly for a while.
+    private func wake() {
+        busy()
+        refresh()
+    }
+
+    /// Poll quickly for the next second.
+    private func busy() {
+        let quick = busyUntil < Date()
+        busyUntil = Date().addingTimeInterval(1.2)
+        if quick || poll == nil { schedule() }
+    }
+
+    /// The next look: soon while something is moving, at rest otherwise.
+    private func schedule() {
+        poll?.invalidate()
+        let interval = busyUntil > Date() ? Self.busyRate : Self.restingRate
+        let timer = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            self.refresh()
+            self.schedule()
+        }
+        timer.tolerance = interval * 0.2
         RunLoop.main.add(timer, forMode: .common)
         poll = timer
-        refresh()
     }
 
     func stop() {
         poll?.invalidate()
         poll = nil
+        if let mouse { NSEvent.removeMonitor(mouse) }
+        mouse = nil
         clock?.stop()
         clock = nil
         for token in tokens { NotificationCenter.default.removeObserver(token); NSWorkspace.shared.notificationCenter.removeObserver(token) }
@@ -93,7 +135,7 @@ final class FocusBorder {
             shown = false
         } else {
             snap = true
-            refresh()
+            wake()
         }
     }
 
@@ -129,6 +171,11 @@ final class FocusBorder {
             return
         }
         let changed = target?.id != found.id
+        // on the move (or a new window): keep up with it
+        if changed || seen != found.frame {
+            seen = found.frame
+            if busyUntil < Date() { busy() } else { busyUntil = Date().addingTimeInterval(1.2) }
+        }
         target = found
         if changed { chrome.arrived() }
         if !shown || snap {

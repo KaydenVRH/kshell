@@ -716,6 +716,10 @@ public final class MusicPlayer: NSObject, ObservableObject {
     // MARK: - sidecar
 
     /// Mirrors the state to `now-playing.json` for the bar's script widgets.
+    /// The sidecar as last written, less the position, and when.
+    private var lastSidecar: [String: Any]?
+    private var lastSidecarWrite = Date.distantPast
+
     private func writeSidecar(publish: Bool = true) {
         let payload: [String: Any] = [
             "source": "kshell",
@@ -727,6 +731,21 @@ public final class MusicPlayer: NSObject, ObservableObject {
             "duration": duration,
             "artwork": current?.artworkPath ?? "",
         ]
+        // The ticker calls this twice a second, mostly with only the position
+        // moved: a write that often is wasted on scripts that want the title.
+        // The position is kept within two seconds; anything else goes at once.
+        if !publish {
+            var settled = payload
+            settled["position"] = nil
+            let sameRest = (settled as NSDictionary).isEqual(to: lastSidecar ?? [:])
+            if sameRest, Date().timeIntervalSince(lastSidecarWrite) < 2 { return }
+            lastSidecar = settled
+        } else {
+            var settled = payload
+            settled["position"] = nil
+            lastSidecar = settled
+        }
+        lastSidecarWrite = Date()
         guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return }
         let url = KShellPaths.cacheDirectory.appendingPathComponent("now-playing.json")
         try? FileManager.default.createDirectory(

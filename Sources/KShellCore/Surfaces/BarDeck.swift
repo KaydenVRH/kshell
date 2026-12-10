@@ -152,7 +152,8 @@ final class BarDeckModel: ObservableObject {
         let style = selected
         let work = DispatchWorkItem { [weak self] in self?.onTry(style) }
         trying = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.24, execute: work)
+        // once the slide has all but settled: a bar rebuilt mid-slide stutters it
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
     }
 }
 
@@ -459,6 +460,9 @@ struct BarStyleCard: View {
         .frame(width: width, height: height)
         .background(Color(white: 0.06))
         .clipShape(shape)
+        // one picture rather than a few hundred shapes: sliding the hand moves
+        // eight images, and the dimming round the curve is done once a card
+        .drawingGroup()
         .overlay(LinearGradient(colors: [.white.opacity(0.1), .clear], startPoint: .topLeading,
                                 endPoint: UnitPoint(x: 0.55, y: 0.45)).clipShape(shape).allowsHitTesting(false))
         .overlay(shape.strokeBorder(selected ? accent : .white.opacity(0.18), lineWidth: selected ? 2 : 1))

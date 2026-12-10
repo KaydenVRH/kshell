@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 import SwiftUI
 
 /// Artwork, decoded once, and the colour each cover is tinted by.
@@ -13,6 +14,7 @@ final class ArtworkCache {
 
     private var images: [String: NSImage] = [:]
     private var thumbs: [String: NSImage] = [:]
+    private var glows: [String: NSImage] = [:]
     private var tints: [String: NSColor] = [:]
     private var order: [String] = []
     private let limit = 160
@@ -42,6 +44,28 @@ final class ArtworkCache {
         return thumb
     }
 
+    /// The ambient glow, blurred and saturated once: the card turns it every
+    /// frame the song plays, and blurring it again each frame (as `.blur`
+    /// after the turn made SwiftUI do) was most of what the open panel cost.
+    /// Five pixels at 48 is the card's 46 points once stretched to 420.
+    func glow(_ path: String?) -> NSImage? {
+        guard let path else { return nil }
+        if let cached = glows[path] { return cached }
+        guard let thumb = thumbnail(path),
+              let cg = thumb.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let source = CIImage(cgImage: cg)
+        let blurred = source.clampedToExtent()
+            .applyingGaussianBlur(sigma: 5)
+            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.5])
+            .cropped(to: source.extent)
+        guard let out = Self.context.createCGImage(blurred, from: source.extent) else { return nil }
+        let image = NSImage(cgImage: out, size: thumb.size)
+        glows[path] = image
+        return image
+    }
+
+    private static let context = CIContext(options: [.useSoftwareRenderer: false])
+
     func tint(_ path: String?) -> NSColor? {
         guard let path else { return nil }
         if let cached = tints[path] { return cached }
@@ -56,6 +80,7 @@ final class ArtworkCache {
         let gone = order.removeFirst()
         images[gone] = nil
         thumbs[gone] = nil
+        glows[gone] = nil
     }
 
     /// The cover's most vivid colour: pixels weighted by how saturated and how
@@ -469,16 +494,16 @@ struct AmbientArt: View {
             let t = context.date.timeIntervalSinceReferenceDate
             ZStack {
                 tint.opacity(0.10)
-                if let thumb = ArtworkCache.shared.thumbnail(path) {
-                    Image(nsImage: thumb)
+                // already blurred (see `ArtworkCache.glow`): each frame only
+                // turns and breathes a finished picture
+                if let glow = ArtworkCache.shared.glow(path) {
+                    Image(nsImage: glow)
                         .resizable()
-                        .interpolation(.medium)
+                        .interpolation(.high)
                         .aspectRatio(contentMode: .fill)
                         .frame(width: 420, height: 420)
                         .rotationEffect(.degrees(t.truncatingRemainder(dividingBy: 360) * 7))
                         .scaleEffect(1.25 + 0.08 * sin(t * 0.5))
-                        .blur(radius: 46)
-                        .saturation(1.5)
                         .opacity(0.42)
                         .id(path)
                         .transition(.opacity)
@@ -555,64 +580,72 @@ private struct WaveProgress: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            TimelineView(.animation(paused: !player.isPlaying || scrub != nil)) { context in
-                let phase = context.date.timeIntervalSinceReferenceDate * 7
-                GeometryReader { geo in
-                    let fraction = scrub ?? liveFraction
-                    let width = geo.size.width
-                    let x = width * fraction
-                    ZStack(alignment: .leading) {
-                        Capsule()
-                            .fill(dim.opacity(0.25))
-                            .frame(width: max(0, width - x - 6), height: 3)
-                            .offset(x: x + 6)
-                        Wave(progress: fraction, amplitude: player.isPlaying && scrub == nil ? 3.2 : 0, phase: phase)
-                            .stroke(LinearGradient(colors: [tint, glow ?? tint],
-                                                   startPoint: .leading, endPoint: UnitPoint(x: max(0.01, fraction), y: 0.5)),
-                                    style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                            .shadow(color: glow == nil ? .clear : tint.opacity(0.7), radius: 4)
-                            .animation(.kBouncy, value: player.isPlaying)
-                            .animation(.kBouncy, value: scrub == nil)
-                        // where each song of a full album starts
-                        if player.duration > 0 {
-                            ForEach(Array(player.chapters.dropFirst().enumerated()), id: \.offset) { _, song in
-                                let at = song.start / player.duration
-                                Circle()
-                                    .fill(at <= fraction ? (glow ?? tint) : dim.opacity(0.55))
-                                    .frame(width: 4, height: 4)
-                                    .shadow(color: at <= fraction ? tint.opacity(0.6) : .clear, radius: 2)
-                                    .offset(x: width * at - 2)
-                            }
-                        }
-                        Capsule()
-                            .fill(glow ?? tint)
-                            .frame(width: scrub != nil ? 7 : (hovering ? 5 : 4), height: scrub != nil ? 22 : (hovering ? 18 : 14))
-                            .shadow(color: (glow ?? tint).opacity(0.6), radius: scrub != nil ? 8 : 3)
-                            .offset(x: x - 2)
-                            .animation(.kHover, value: hovering)
-                            .animation(.kHover, value: scrub != nil)
-                    }
-                    .frame(height: geo.size.height)
-                    .contentShape(Rectangle())
-                    .onContinuousHover { phase in
-                        switch phase {
-                        case .active(let location):
-                            pointer = player.chapters.isEmpty ? nil : min(1, max(0, location.x / max(width, 1)))
-                        case .ended:
-                            pointer = nil
+            // What moves every frame is only the wave's ripple and the head;
+            // the rest of the line (and an album's song marks) follows the
+            // player's own twice-a-second position, outside the timeline, so
+            // each frame redraws two shapes rather than the whole line.
+            GeometryReader { geo in
+                let width = geo.size.width
+                let settled = scrub ?? (player.duration > 0 ? min(1, max(0, player.position / player.duration)) : 0)
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(dim.opacity(0.25))
+                        .frame(width: max(0, width - width * settled - 6), height: 3)
+                        .offset(x: width * settled + 6)
+                    // where each song of a full album starts
+                    if player.duration > 0 {
+                        ForEach(Array(player.chapters.dropFirst().enumerated()), id: \.offset) { _, song in
+                            let at = song.start / player.duration
+                            Circle()
+                                .fill(at <= settled ? (glow ?? tint) : dim.opacity(0.55))
+                                .frame(width: 4, height: 4)
+                                .shadow(color: at <= settled ? tint.opacity(0.6) : .clear, radius: 2)
+                                .offset(x: width * at - 2)
                         }
                     }
-                    .gesture(
-                        DragGesture(minimumDistance: 0)
-                            .onChanged { value in
-                                scrub = min(1, max(0, value.location.x / max(width, 1)))
-                            }
-                            .onEnded { value in
-                                player.seek(toFraction: value.location.x / max(width, 1))
-                                scrub = nil
-                            }
-                    )
+                    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !player.isPlaying || scrub != nil)) { context in
+                        let phase = context.date.timeIntervalSinceReferenceDate * 7
+                        let fraction = scrub ?? liveFraction
+                        let x = width * fraction
+                        ZStack(alignment: .leading) {
+                            Wave(progress: fraction, amplitude: player.isPlaying && scrub == nil ? 3.2 : 0, phase: phase)
+                                .stroke(LinearGradient(colors: [tint, glow ?? tint],
+                                                       startPoint: .leading, endPoint: UnitPoint(x: max(0.01, fraction), y: 0.5)),
+                                        style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                                .shadow(color: glow == nil ? .clear : tint.opacity(0.7), radius: 4)
+                                .animation(.kBouncy, value: player.isPlaying)
+                                .animation(.kBouncy, value: scrub == nil)
+                            Capsule()
+                                .fill(glow ?? tint)
+                                .frame(width: scrub != nil ? 7 : (hovering ? 5 : 4), height: scrub != nil ? 22 : (hovering ? 18 : 14))
+                                .shadow(color: (glow ?? tint).opacity(0.6), radius: scrub != nil ? 8 : 3)
+                                .offset(x: x - 2)
+                                .animation(.kHover, value: hovering)
+                                .animation(.kHover, value: scrub != nil)
+                        }
+                        .frame(width: width, height: geo.size.height, alignment: .leading)
+                    }
                 }
+                .frame(height: geo.size.height)
+                .contentShape(Rectangle())
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let location):
+                        pointer = player.chapters.isEmpty ? nil : min(1, max(0, location.x / max(width, 1)))
+                    case .ended:
+                        pointer = nil
+                    }
+                }
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            scrub = min(1, max(0, value.location.x / max(width, 1)))
+                        }
+                        .onEnded { value in
+                            player.seek(toFraction: value.location.x / max(width, 1))
+                            scrub = nil
+                        }
+                )
             }
             .frame(height: 24)
             .onHover { hovering = $0 }
@@ -984,7 +1017,7 @@ struct WaveLine: View {
     let dim: Color
 
     var body: some View {
-        TimelineView(.animation(paused: !playing)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !playing)) { context in
             let phase = context.date.timeIntervalSinceReferenceDate * 7
             GeometryReader { geo in
                 let x = geo.size.width * min(1, max(0, progress))
