@@ -46,6 +46,11 @@ public final class HostedPanel {
         config.right = []
         // Sets the theme's effects (Arcane, Neon, …) the panel draws with.
         let viewModel = BarViewModel(config: config)
+        // With the bar cut as the notch, the panel unfolds out of it like the
+        // shell's own menus, the shell stretching its wings to meet it.
+        viewModel.barHang = { [weak viewModel] screen in
+            viewModel.flatMap { BarHang.remote(on: screen, appearance: $0.appearance) }
+        }
         let content = content
         let launcher = OverlayLauncher(
             viewModel: viewModel,

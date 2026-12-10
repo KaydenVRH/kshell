@@ -16,13 +16,20 @@ enum Browser {
             FileHandle.standardError.write(Data("kshell: kbrowse isn't installed (kbrowse/scripts/bundle.sh --install)\n".utf8))
             return
         }
-        // The browser takes the screen, so a menu that's open goes.
-        if command != "hide" { OpenMenu.closeAll() }
+        // The browser takes the screen, so a menu that's open goes — and
+        // folds away before the browser comes, as one menu does for another.
+        var wait: TimeInterval = 0
+        if command != "hide" {
+            if OpenMenu.isOpen && !Motion.reduced { wait = OpenMenu.panelClosing }
+            OpenMenu.closeAll()
+        }
         // kbrowse takes focus itself, once it has moved its panel to this
         // workspace: activated first, AeroSpace would switch to the panel's old one.
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = false
-        NSWorkspace.shared.open([link], withApplicationAt: app, configuration: configuration)
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+            NSWorkspace.shared.open([link], withApplicationAt: app, configuration: configuration)
+        }
     }
 
     /// The panel, on `payload` (an address or a search) when there is one.

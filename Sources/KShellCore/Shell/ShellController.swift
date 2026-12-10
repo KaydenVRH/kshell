@@ -279,6 +279,22 @@ public final class ShellController {
         eventTokens.append(bus.observe("notch_moment") { [weak self] payload in
             self?.notchMoments?.demo(payload.trimmingCharacters(in: .whitespacesAndNewlines))
         })
+        // Another app's panel (kbrowse) hanging from the notch:
+        // `bar_hang <display> <owner> <minX> <maxX>`, or `-` once it's gone;
+        // `bar_absorb <display>` as it folds back in.
+        eventTokens.append(bus.observe("bar_hang") { [weak self] payload in
+            let parts = payload.split(separator: " ").map(String.init)
+            guard let self, parts.count >= 3 else { return }
+            var range: ClosedRange<CGFloat>?
+            if parts.count >= 4, let low = Double(parts[2]), let high = Double(parts[3]), high > low {
+                range = CGFloat(low)...CGFloat(high)
+            }
+            self.viewModel.hangs(display: parts[0], owner: "remote:" + parts[1], across: range)
+        })
+        eventTokens.append(bus.observe("bar_absorb") { [weak self] payload in
+            let display = payload.trimmingCharacters(in: .whitespaces)
+            self?.bars.first { $0.displayKey == display }?.absorb()
+        })
         // `bar_style_try notch` wears one without keeping it; `off` takes it off.
         eventTokens.append(bus.observe("bar_style_try") { [weak self] payload in
             let name = payload.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

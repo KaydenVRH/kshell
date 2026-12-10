@@ -533,7 +533,7 @@ public final class BarPanel: NSPanel {
     /// A panel has folded back up into the notch: its wings take the knock
     /// — squashed up sharply the way the panel was going, then home on a firm
     /// spring — so the two read as one thing.
-    private func absorb() {
+    func absorb() {
         guard !Motion.reduced, isVisible, isRevealed, style == .notch else { return }
         viewModel?.absorb(display: displayKey)
     }

@@ -41,6 +41,31 @@ public struct BarHang {
     /// How far a panel that can't attach rests off the bar.
     static let gap: CGFloat = 6
 
+    /// The notch's hang for a panel of another app (kbrowse): worked out from
+    /// the config and the display as the bar does it — the bar isn't in that
+    /// app — and telling the running shell to stretch its wings to meet the
+    /// panel, and to take its knock as it folds back in. Nil unless the bar
+    /// is cut as the notch, the only bar its menus unfold from.
+    static func remote(on screen: NSScreen, appearance bar: BarConfig) -> BarHang? {
+        guard bar.style == .notch, bar.menusUnfold else { return nil }
+        let shown = BarPanel.frame(for: screen, appearance: bar)
+        let width = BarPanel.notchWidth(for: screen, config: bar)
+        let middle = screen.frame.midX
+        let display = BarPanel.displayKey(screen)
+        let process = ProcessInfo.processInfo.processIdentifier
+        return BarHang(
+            side: .below, line: shown.minY + 3, spans: [], stretches: true, black: true,
+            notch: width > 0 ? (middle - width / 2)...(middle + width / 2) : nil,
+            bar: shown.minX...shown.maxX, screen: screen, display: display,
+            occupy: { owner, range in
+                let who = "\(process)-\(owner.hashValue)"
+                let span = range.map { "\(Int($0.lowerBound.rounded(.down))) \(Int($0.upperBound.rounded(.up)))" } ?? "-"
+                _ = IPCClient.send("bar_hang \(display) \(who) \(span)")
+            },
+            absorb: { _ = IPCClient.send("bar_absorb \(display)") }
+        )
+    }
+
     /// A widget's extent along the bar, by its type or name (`clock`,
     /// `bluetooth`, `now_playing`), or the notch's for `notch`.
     func anchor(_ key: String?) -> ClosedRange<CGFloat>? {

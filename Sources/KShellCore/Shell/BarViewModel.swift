@@ -26,7 +26,7 @@ public final class BarViewModel: ObservableObject {
     /// Notch: how far the wings must reach on each display (screen x), to meet
     /// whatever is hanging from them.
     @Published private(set) var wingReach: [String: ClosedRange<CGFloat>] = [:]
-    private var hanging: [String: [ObjectIdentifier: ClosedRange<CGFloat>]] = [:]
+    private var hanging: [String: [AnyHashable: ClosedRange<CGFloat>]] = [:]
 
     /// Where a panel should hang on `screen`: only with the bar cut as the
     /// notch, whose panels unfold out of it; with any other bar they open the
@@ -44,7 +44,7 @@ public final class BarViewModel: ObservableObject {
 
     /// `owner` hangs from the bar on `display` across `range` (nil: it has
     /// gone). The notch's wings widen to meet it.
-    func hangs(display: String, owner: ObjectIdentifier, across range: ClosedRange<CGFloat>?) {
+    func hangs(display: String, owner: AnyHashable, across range: ClosedRange<CGFloat>?) {
         var requests = hanging[display] ?? [:]
         requests[owner] = range
         hanging[display] = requests
