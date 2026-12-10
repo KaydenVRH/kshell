@@ -518,8 +518,8 @@ public final class OverlayPanel: NSPanel {
     public func hide(animated: Bool) {
         guard isShown else { return }
         isShown = false
-        // the bar closes over where it hung (the wings fold back) as it goes
-        hang?.occupy?(ObjectIdentifier(self), nil)
+        // (the bar keeps its edge open, and the wings their reach, until the
+        // panel has folded all the way back into it: see `finishHide`)
 
         guard animated else {
             finishHide()
@@ -644,15 +644,19 @@ public final class OverlayPanel: NSPanel {
         // hanging from the bar, a gentler jelly as it lands
         let wobble = hang == nil ? pose.wobble : pose.wobble * 0.8
         let rect = Jelly.shape(grown, edge: edge, wobble: wobble, travel: travel)
+        // Hanging from the bar it never fades: it's the bar, folding down and
+        // back up into itself, and the outline is all that moves. A panel
+        // that faded as it folded away stopped looking like part of the bar.
+        let solid = hang != nil
         place(
             rect,
             style: style ?? fallbackStyle,
             squash: wobble != 0,
             // folding down, the content comes further with it
-            drift: (1 - pose.reach) * (hang == nil ? Self.contentDrift : 44),
-            hostAlpha: Motion.ramp(min(pose.reach, pose.along + 0.2), from: 0.1, to: 0.65),
-            glassFade: Motion.ramp(pose.reach, from: 0, to: 0.3),
-            chromeAlpha: Motion.ramp(pose.reach, from: 0.2, to: 0.7)
+            drift: (1 - pose.reach) * (solid ? 44 : Self.contentDrift),
+            hostAlpha: solid ? 1 : Motion.ramp(min(pose.reach, pose.along + 0.2), from: 0.1, to: 0.65),
+            glassFade: solid ? 1 : Motion.ramp(pose.reach, from: 0, to: 0.3),
+            chromeAlpha: solid ? 1 : Motion.ramp(pose.reach, from: 0.2, to: 0.7)
         )
     }
 

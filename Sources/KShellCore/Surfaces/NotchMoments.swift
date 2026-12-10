@@ -91,8 +91,7 @@ final class NotchMoments {
         let words = payload.split(separator: " ", maxSplits: 1).map(String.init)
         switch words.first ?? "" {
         case "track":
-            lastTrack = nil
-            trackChanged()
+            showTrack()
         case "volume":
             let state = SystemAudio.defaultOutput()
             volumeChanged(state.volume, muted: state.muted)
@@ -116,7 +115,22 @@ final class NotchMoments {
     private func trackChanged() {
         let key = trackKey()
         guard key != lastTrack else { return }
+        let previous = lastTrack
         lastTrack = key
+        let player = MusicPlayer.shared
+        guard player.current != nil, player.isPlaying else { return }
+        // A song coming on after nothing (the session restored at launch, or
+        // playing from a stop) isn't a change of song; nor is an album's
+        // chapters arriving a moment after it starts. Only one song giving
+        // way to another is.
+        guard let previous, let key else { return }
+        let before = previous.split(separator: "#"), now = key.split(separator: "#")
+        if before.first == now.first, before.last == "-1" || now.last == "-1" { return }
+        showTrack()
+    }
+
+    /// The island shows what's playing.
+    private func showTrack() {
         let player = MusicPlayer.shared
         guard let track = player.current else { return }
         let artwork = track.artworkPath.flatMap { NSImage(contentsOfFile: $0) }
