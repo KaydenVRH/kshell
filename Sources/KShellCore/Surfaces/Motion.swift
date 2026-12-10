@@ -40,11 +40,11 @@ public struct Spring: Sendable, Equatable {
     public static let panelAlong = Spring(response: 0.38, damping: 0.82)
     /// Folding away: no bounce, it just goes.
     public static let panelClose = Spring(response: 0.26, damping: 1)
-    /// Hanging from the bar, a panel folds down: a long, calm drop that only
-    /// just settles past its length…
-    public static let panelDrop = Spring(response: 0.42, damping: 0.8)
+    /// Hanging from the bar, a panel folds down: a quick drop that lands a
+    /// little past its length and settles back (~8 %)…
+    public static let panelDrop = Spring(response: 0.34, damping: 0.62)
     /// …and spreads the little it still has to, quickly and without a swing.
-    public static let panelSpread = Spring(response: 0.26, damping: 1)
+    public static let panelSpread = Spring(response: 0.22, damping: 1)
 }
 
 /// One value moving under a spring.

@@ -641,8 +641,8 @@ public final class OverlayPanel: NSPanel {
             width: mix(seed.width, shownFrame.width, tx),
             height: mix(seed.height, shownFrame.height, ty)
         )
-        // hanging from the bar, only a hint of the jelly as it settles
-        let wobble = hang == nil ? pose.wobble : pose.wobble * 0.4
+        // hanging from the bar, a gentler jelly as it lands
+        let wobble = hang == nil ? pose.wobble : pose.wobble * 0.8
         let rect = Jelly.shape(grown, edge: edge, wobble: wobble, travel: travel)
         place(
             rect,
