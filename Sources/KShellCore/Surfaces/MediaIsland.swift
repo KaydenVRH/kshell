@@ -733,7 +733,7 @@ public final class MediaIsland {
                 style: viewModel.panelStyle(for: hang.side == .below ? .top : .bottom),
                 glass: viewModel.makeGlass,
                 hang: hang,
-                anchor: hang.stretches ? ["notch"] : ["now_playing", "front_app"],
+                anchor: ["notch"],
                 content: AnyView(MediaIslandView(
                     viewModel: viewModel, monitor: monitor, island: island,
                     fullSize: size, pillSize: MediaIsland.pillSize,

@@ -17,7 +17,6 @@ final class BluetoothMenu {
         overlay = OverlayLauncher(
             viewModel: viewModel,
             centered: true,
-            anchor: ["bluetooth"],
             size: MenuSize.medium,
             content: { onClose in
                 AnyView(BluetoothMenuView(

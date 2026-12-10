@@ -55,6 +55,39 @@ public enum SystemAudio {
         }
     }
 
+    /// Mute or unmute the default output.
+    public static func setMuted(_ muted: Bool) {
+        guard let device = defaultOutputDevice() else { return }
+        var value = UInt32(muted ? 1 : 0)
+        for element in [kAudioObjectPropertyElementMain, AudioObjectPropertyElement(1), AudioObjectPropertyElement(2)] {
+            var address = AudioObjectPropertyAddress(
+                mSelector: kAudioDevicePropertyMute,
+                mScope: kAudioDevicePropertyScopeOutput,
+                mElement: element
+            )
+            var settable: DarwinBoolean = false
+            guard AudioObjectIsPropertySettable(device, &address, &settable) == noErr, settable.boolValue else { continue }
+            if AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value) == noErr,
+               element == kAudioObjectPropertyElementMain { return }
+        }
+    }
+
+    /// Whether the default output's volume can be set at all (a display's
+    /// HDMI audio often can't).
+    public static func canSetVolume() -> Bool {
+        guard let device = defaultOutputDevice() else { return false }
+        for element in [kAudioObjectPropertyElementMain, AudioObjectPropertyElement(1)] {
+            var address = AudioObjectPropertyAddress(
+                mSelector: kAudioDevicePropertyVolumeScalar,
+                mScope: kAudioDevicePropertyScopeOutput,
+                mElement: element
+            )
+            var settable: DarwinBoolean = false
+            if AudioObjectIsPropertySettable(device, &address, &settable) == noErr, settable.boolValue { return true }
+        }
+        return false
+    }
+
     private static func defaultOutputDevice() -> AudioDeviceID? {
         var device = AudioDeviceID(0)
         var size = UInt32(MemoryLayout<AudioDeviceID>.size)

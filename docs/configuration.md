@@ -42,6 +42,7 @@ margin_y       = 0                # gap to its edge
 corner_radius  = 0
 style          = "strip"          # strip | plate | float | split | pills | notch | bare | dock
 menus          = "unfold"         # unfold: menus grow out of the bar | centered
+volume_hud     = "kshell"         # kshell: the volume keys show kshell's level, not macOS's HUD | macos
 padding_x      = 10               # inside, at each end
 background     = "$background"
 blur           = true             # frosted glass behind the background colour
@@ -79,17 +80,22 @@ margins (and `dock` its own edge), so `margin_*`, `corner_radius` and `edge`
 are for the others. The older `shape = "panel"` still means `plate` when there
 is no `style`.
 
-`menus = "unfold"` (the default) has every menu, the media centre and the
-notification cards unfold out of the bar, quickshell-style: each grows out of
-the widget it belongs to (the calendar out of the clock, Bluetooth out of its
-icon, power out of the Apple logo, the music player out of what's playing,
-recall out of its bell, the launchers out of the middle) and hangs from the
-bar's edge, curving into it on both sides so bar and menu read as one piece —
-the bar's trim and outline stop where a menu hangs. Where the bar's surface
-can't hold it (pills, bare, a split half too narrow) it floats just below
-instead. In the notch's style everything unfolds black out of the notch, the
-wings stretching to meet it. `menus = "centered"` brings back the menus in the
-middle of the screen, with each theme's own entrance.
+`menus = "unfold"` (the default) has every menu and the media centre unfold
+out of the middle of the bar, quickshell-style, and hang from its edge,
+curving into it on both sides so bar and menu read as one piece: the bar's
+trim and outline give way where a menu hangs, and the menu's own outline
+fades out before it reaches the bar. Notification cards unfold out of the bar
+under the bell. Where the bar's surface can't hold a menu (pills, bare, a
+split half) it floats just below instead. In the notch's style everything
+unfolds black out of the notch, the wings stretching to meet it.
+`menus = "centered"` brings back the menus in the middle of the screen, with
+each theme's own entrance.
+
+`volume_hud = "kshell"` (the default) has kshell take the keyboard's volume
+keys — the same steps as macOS, a quarter of one with ⌥⇧ — and show the level
+itself, unfolding out of the bar (out of the notch, in its style), so macOS's
+own volume HUD never appears. It needs kshell to have Accessibility
+(`kshell setup` asks); until then, and with `"macos"`, the keys stay macOS's.
 
 `style = "plate"` cuts the bar in the theme's panel outline, as a plate set in
 from the frame's sides: Arcane's scooped corners and breathing outline, Neon's

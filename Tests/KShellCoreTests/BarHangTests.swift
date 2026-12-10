@@ -97,4 +97,15 @@ final class BarHangTests: XCTestCase {
         let order = models.sorted { BarFit.priority($0) < BarFit.priority($1) }.map(\.spec.type)
         XCTAssertEqual(order, ["script", "ram", "battery", "clock", "cpu"])
     }
+
+    /// The volume keys step on macOS's grid: sixteenths, or quarters of one.
+    func testVolumeStepsLikeMacOS() {
+        XCTAssertEqual(VolumeKeys.stepped(0.5, by: 1, fine: false), 0.5625, accuracy: 0.0001)
+        XCTAssertEqual(VolumeKeys.stepped(0.5, by: -1, fine: false), 0.4375, accuracy: 0.0001)
+        XCTAssertEqual(VolumeKeys.stepped(0.5, by: 1, fine: true), 0.515625, accuracy: 0.0001)
+        // off the grid (another app set it): onto the nearest step, then on
+        XCTAssertEqual(VolumeKeys.stepped(0.52, by: 1, fine: false), 0.5625, accuracy: 0.0001)
+        XCTAssertEqual(VolumeKeys.stepped(1, by: 1, fine: false), 1)
+        XCTAssertEqual(VolumeKeys.stepped(0.03, by: -1, fine: false), 0)
+    }
 }

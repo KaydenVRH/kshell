@@ -43,8 +43,9 @@ final class OverlayLauncher {
     private var margin: CGFloat
     private let preferredSize: (NSScreen) -> NSSize
     private let centered: Bool
-    /// The bar widget it unfolds out of (a type or a name, first found wins),
-    /// when menus unfold from the bar; the middle of the bar without one.
+    /// The bar widget a small popover unfolds out of (a type or a name, first
+    /// found wins); menus unfold from the middle of the bar — the notch — and
+    /// leave it empty.
     private let anchor: [String]
     private let makeContent: (@escaping () -> Void) -> AnyView
 

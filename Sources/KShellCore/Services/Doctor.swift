@@ -76,7 +76,7 @@ public enum Doctor {
         } else {
             for (key, title, why) in [
                 ("screen_recording", "Screen Recording", "animated workspace switches"),
-                ("accessibility", "Accessibility", "pasting from the clipboard history"),
+                ("accessibility", "Accessibility", "pasting from the clipboard history, and the volume keys (no macOS HUD)"),
                 ("calendar", "Calendar", "today's events on the dashboard"),
             ] {
                 let granted = answers[key] == "true"

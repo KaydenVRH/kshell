@@ -175,13 +175,12 @@ style with a crossfade. See [`[bar]`](configuration.md#bar).
 
 ## Menus unfold out of the bar
 
-Every menu grows out of the bar, out of the widget it belongs to — the
-calendar out of the clock, Bluetooth out of its icon, the power menu out of
-the Apple logo, the music player and the media centre out of what's playing —
-and hangs from the bar's edge, curving into it, so bar and menu are one
-piece. Notification cards unfold out of the bar under the bell. A bar cut as
-pills, or a menu too wide for a split half, floats just below instead. See
-`menus` in [`[bar]`](configuration.md#bar).
+Every menu and the media centre grow out of the middle of the bar and hang
+from its edge, curving into it, so bar and menu are one piece. Notification
+cards unfold out of the bar under the bell. A bar cut as pills, or a menu too
+wide for a split half, floats just below instead. The volume keys show the
+level unfolding out of the bar too, in place of macOS's HUD. See `menus` and
+`volume_hud` in [`[bar]`](configuration.md#bar).
 
 ### The notch, as an island
 

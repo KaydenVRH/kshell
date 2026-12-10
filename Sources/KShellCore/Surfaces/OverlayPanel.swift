@@ -80,9 +80,12 @@ public final class OverlayPanel: NSPanel {
     private var ownEffect: NSVisualEffectView?
     private var ownTint: NSView?
     private let ownMask = CAShapeLayer()
-    /// The theme's chrome stops short of the edge it hangs from, so no
-    /// outline runs between it and the bar.
-    private let chromeMask = CALayer()
+    /// The theme's chrome fades out towards the edge it hangs from, so no
+    /// outline runs along the bar or down the sides into the fillets.
+    private let chromeMask = CAGradientLayer()
+    /// The content's own backgrounds fade into the bar over the last few
+    /// points, so a lighter pane doesn't draw a line where the panel meets it.
+    private let contentMask = CAGradientLayer()
     /// The bar's tint and whether it frosts, for the panel's own glass.
     private let appearanceTint: RGBA
     private let blurs: Bool
@@ -460,7 +463,10 @@ public final class OverlayPanel: NSPanel {
         if let hang, placement?.attached == true {
             // the bar leaves its edge to it (and the notch's wings widen to
             // meet it)
-            let reach = hang.fillet + (hang.stretches ? 8 : 0)
+            // the notch's wings reach well past the fillets, so their own
+            // rounded ends (NotchWings' radius) don't start turning until the
+            // fillet has curved away: one flat edge, the panel flowing out of it
+            let reach = hang.fillet + (hang.stretches ? 13 + 14 : 0)
             hang.occupy?(ObjectIdentifier(self), (shownFrame.minX - reach)...(shownFrame.maxX + reach))
         }
         if !isVisible { apply(.closed) }
@@ -706,7 +712,8 @@ public final class OverlayPanel: NSPanel {
         if let ownGlass {
             // the same outline in the window's coordinates, fillets and all
             ownGlass.frame = root.bounds
-            let outline = PanelGeometry.path(in: local, style: style)
+            // one silhouette, so no seam shows where a fillet meets the panel
+            let outline = PanelGeometry.path(in: local, style: style).normalized()
             ownMask.frame = ownGlass.bounds
             ownMask.path = outline
             ownTint?.frame = ownGlass.bounds
@@ -718,13 +725,18 @@ public final class OverlayPanel: NSPanel {
             chrome.frame = NSRect(origin: .zero, size: local.size)
             chrome.fit(size: local.size, style: style)
             chrome.alphaValue = chromeAlpha
-            if placement?.attached == true {
-                // no outline along the edge it hangs from: there it's the bar
-                let band: CGFloat = 3
-                chromeMask.backgroundColor = NSColor.black.cgColor
-                chromeMask.frame = edge == .top
-                    ? NSRect(x: -40, y: -40, width: local.width + 80, height: local.height + 40 - band)
-                    : NSRect(x: -40, y: band, width: local.width + 80, height: local.height + 40 - band)
+            if placement?.attached == true, local.height > 1 {
+                // no outline along the edge it hangs from, nor down its sides
+                // where the fillets curve into the bar: there it's the bar
+                let clear = min(1, (style.filletRadius + 4) / local.height)
+                let solid = min(1, (style.filletRadius + 22) / local.height)
+                chromeMask.colors = [NSColor.clear.cgColor, NSColor.clear.cgColor,
+                                     NSColor.black.cgColor, NSColor.black.cgColor]
+                chromeMask.locations = [0, NSNumber(value: Double(clear)), NSNumber(value: Double(solid)), 1]
+                // from the edge it hangs from, inward
+                chromeMask.startPoint = CGPoint(x: 0.5, y: edge == .top ? 1 : 0)
+                chromeMask.endPoint = CGPoint(x: 0.5, y: edge == .top ? 0 : 1)
+                chromeMask.frame = NSRect(x: -40, y: 0, width: local.width + 80, height: local.height)
                 if chrome.layer?.mask !== chromeMask { chrome.wantsLayer = true; chrome.layer?.mask = chromeMask }
             }
         }
@@ -758,6 +770,15 @@ public final class OverlayPanel: NSPanel {
             host.frame = NSRect(origin: origin, size: size)
             host.bounds = NSRect(origin: .zero, size: size)
             host.alphaValue = hostAlpha
+        }
+        if placement?.attached == true, size.height > 20 {
+            let fade = 8 / size.height
+            contentMask.colors = [NSColor.clear.cgColor, NSColor.black.cgColor, NSColor.black.cgColor]
+            contentMask.locations = [0, NSNumber(value: Double(fade)), 1]
+            contentMask.startPoint = CGPoint(x: 0.5, y: edge == .top ? 1 : 0)
+            contentMask.endPoint = CGPoint(x: 0.5, y: edge == .top ? 0 : 1)
+            contentMask.frame = NSRect(origin: .zero, size: size)
+            if host.layer?.mask !== contentMask { host.wantsLayer = true; host.layer?.mask = contentMask }
         }
 
         glass?.setResting(rect, style: style)

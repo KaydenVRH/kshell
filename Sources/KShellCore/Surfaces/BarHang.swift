@@ -235,12 +235,21 @@ struct OpeningsMask: View {
             Canvas { context, size in
                 context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.white))
                 guard !openings.ranges.isEmpty else { return }
-                context.blendMode = .clear
+                // cut out, fading in and out at the ends rather than stopping
+                // square
+                context.blendMode = .destinationOut
+                let soft: CGFloat = 14
                 for range in openings.ranges {
-                    let x = range.lowerBound - openings.originX - left
-                    let width = range.upperBound - range.lowerBound
+                    let x0 = range.lowerBound - openings.originX - left - soft
+                    let x1 = range.upperBound - openings.originX - left + soft
                     let y = openings.atBottom ? size.height - band : 0
-                    context.fill(Path(CGRect(x: x, y: y, width: width, height: band)), with: .color(.white))
+                    let edge = soft / max(x1 - x0, 1)
+                    let fade = Gradient(stops: [
+                        .init(color: .clear, location: 0), .init(color: .white, location: edge),
+                        .init(color: .white, location: 1 - edge), .init(color: .clear, location: 1),
+                    ])
+                    context.fill(Path(CGRect(x: x0, y: y, width: x1 - x0, height: band)),
+                                 with: .linearGradient(fade, startPoint: CGPoint(x: x0, y: y), endPoint: CGPoint(x: x1, y: y)))
                 }
             }
         }

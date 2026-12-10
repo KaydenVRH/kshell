@@ -44,8 +44,12 @@ final class NotchMoments {
         self.busy = busy
     }
 
-    /// Only the notch's style has an island to grow.
-    private var active: Bool { viewModel.appearance.style == .notch }
+    /// Only the notch's style has an island to grow; the volume shows in any
+    /// style while kshell has the volume keys (macOS's own HUD is gone then).
+    private func shows(_ kind: Kind) -> Bool {
+        if kind == .volume && viewModel.appearance.ownsVolumeKeys { return true }
+        return viewModel.appearance.style == .notch
+    }
 
     func start() {
         guard !started else { return }
@@ -156,7 +160,8 @@ final class NotchMoments {
     /// Show a moment of `kind`, filled in by `fill`; the same kind showing is
     /// updated in place and kept up a little longer.
     private func present(_ kind: Kind, seconds: TimeInterval, fill: @escaping (State) -> Void) {
-        guard active, !busy(), !OpenMenu.isOpen else { return }
+        // the volume always answers its keys; the rest wait their turn
+        guard shows(kind), kind == .volume || (!busy() && !OpenMenu.isOpen) else { return }
         if showing == kind, panel != nil, !folding {
             fill(state)
             keep(for: seconds)

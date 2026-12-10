@@ -87,6 +87,7 @@ public final class ShellController {
             self?.notificationToast?.showing ?? false
         }
         notchMoments?.start()
+        followVolumeKeys()
         makeMediaCenter()
         makeMusicLauncher()
         makeNotifications()
@@ -127,6 +128,7 @@ public final class ShellController {
             self.makeBluetoothMenu()
             self.makeWorkspaceTransition()
             self.rebuildBars(fade: true)
+            self.followVolumeKeys()
         }
     }
 
@@ -144,6 +146,7 @@ public final class ShellController {
         barDeck?.hide()
         notchMoments?.stop()
         notchMoments = nil
+        VolumeKeys.shared.stop()
         mediaCenter?.hide(animated: false)
         musicLauncher?.hide(animated: false)
         bluetoothMenu?.hide(animated: false)
@@ -816,6 +819,16 @@ public final class ShellController {
     public func setBarsHidden(_ hidden: Bool) {
         manualHidden = hidden
         for bar in bars { bar.setRevealed(!hidden, animated: true) }
+    }
+
+    /// Take the volume keys (so macOS shows no HUD of its own) or give them
+    /// back, as `[bar] volume_hud` says.
+    private func followVolumeKeys() {
+        if viewModel.configured.ownsVolumeKeys {
+            VolumeKeys.shared.start()
+        } else {
+            VolumeKeys.shared.stop()
+        }
     }
 
     private func makeBarDeck() {

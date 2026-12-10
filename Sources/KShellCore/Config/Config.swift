@@ -23,6 +23,9 @@ public struct BarConfig {
     /// of the widget it belongs to; `"centered"` opens them in the middle of
     /// the screen as before.
     public var menusUnfold = true
+    /// `volume_hud = "kshell"`: kshell takes the volume keys and shows the
+    /// level itself, so macOS's own HUD never appears; `"macos"` leaves them.
+    public var ownsVolumeKeys = true
     public var paddingX: Double = 10
     public var background: RGBA = RGBA(hex: "#00000066")!
     public var blur: Bool = false
@@ -459,6 +462,7 @@ public struct ShellConfig {
             bar.style = BarStyle.parse(t.string("style"), shape: t.string("shape"))
             bar.panelShape = bar.style == .plate
             if let v = t.string("menus") { bar.menusUnfold = v.lowercased() != "centered" && v.lowercased() != "centred" }
+            if let v = t.string("volume_hud") { bar.ownsVolumeKeys = v.lowercased() != "macos" }
             if let v = t.number("padding_x") { bar.paddingX = v }
             if let v = RGBA.parse(t.string("background")) { bar.background = v }
             if let v = t.bool("blur") { bar.blur = v }
