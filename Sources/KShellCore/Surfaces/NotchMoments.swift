@@ -189,20 +189,27 @@ final class NotchMoments {
             }
             return
         }
-        guard let screen = Self.notchScreen, let hang = viewModel.barHang?(screen) else { return }
+        guard let screen = Self.notchScreen else { return }
         state.kind = kind
         fill(state)
-        let panel = OverlayPanel(
-            screen: screen,
-            size: Self.size(kind),
-            appearance: viewModel.appearance,
-            takesKeyboard: false,
-            hang: hang,
-            anchor: ["notch"],
-            content: AnyView(NotchMomentView(state: state, viewModel: viewModel, onTap: { [weak self] in
-                self?.tapped()
-            }))
-        )
+        let view = NotchMomentView(state: state, viewModel: viewModel, onTap: { [weak self] in self?.tapped() })
+        let panel: OverlayPanel
+        if let hang = viewModel.hang(on: screen) {
+            // the notch: out of it, black, the wings stretching to meet it
+            panel = OverlayPanel(screen: screen, size: Self.size(kind), appearance: viewModel.appearance,
+                                 takesKeyboard: false, hang: hang, anchor: ["notch"], content: AnyView(view))
+        } else {
+            // any other bar (only the volume comes here): a card just under
+            // it, in the middle, opening the theme's way
+            let line = viewModel.barHang?(screen)?.line ?? screen.frame.maxY - CGFloat(viewModel.appearance.height)
+            panel = OverlayPanel(
+                screen: screen, size: Self.size(kind), edge: .top,
+                margin: screen.frame.maxY - line + 8, align: .center,
+                appearance: viewModel.appearance, style: nil, glass: nil, takesKeyboard: false,
+                content: AnyView(view.modifier(PanelSurface(viewModel: viewModel, edge: .top,
+                                                            fallback: SheetShape(radius: 18, corners: .all))))
+            )
+        }
         self.panel = panel
         showing = kind
         folding = false

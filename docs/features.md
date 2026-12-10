@@ -173,20 +173,18 @@ style with a crossfade. See [`[bar]`](configuration.md#bar).
 `bar_style_toggle`, and `bar_style <name>` to put one on without the deck;
 `bar_style_try <name>` wears one without keeping it (`bar_style_try off`).
 
-## Menus unfold out of the bar
-
-Every menu and the media centre grow out of the middle of the bar and hang
-from its edge, curving into it, so bar and menu are one piece. Notification
-cards unfold out of the bar under the bell. A bar cut as pills, or a menu too
-wide for a split half, floats just below instead. The volume keys show the
-level unfolding out of the bar too, in place of macOS's HUD. See `menus` and
-`volume_hud` in [`[bar]`](configuration.md#bar).
-
-### The notch, as an island
+## The notch, as an island
 
 With the bar cut as the notch, everything unfolds black out of the notch
 and the wings stretch to meet it, so the notch reads as an island growing:
-menus, the media centre, notification cards — and moments. When the song
+menus, the media centre, notification cards — and moments. A menu folds down
+empty, its contents drop in once it's open, and as it folds back up the wings
+take the knock. (With any other bar style the menus open the usual way.) The
+volume keys show the level here too, in place of macOS's HUD — or, with
+another style, as a card under the bar. See `menus` and `volume_hud` in
+[`[bar]`](configuration.md#bar).
+
+Moments: When the song
 changes the island shows it, artwork and all; turn the volume and it shows
 the level as it moves; when a recall reminder comes due it says so. A click
 on a song opens the media centre, on a reminder the recall panel. Moments

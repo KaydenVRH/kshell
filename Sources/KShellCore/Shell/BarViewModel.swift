@@ -28,9 +28,11 @@ public final class BarViewModel: ObservableObject {
     @Published private(set) var wingReach: [String: ClosedRange<CGFloat>] = [:]
     private var hanging: [String: [ObjectIdentifier: ClosedRange<CGFloat>]] = [:]
 
-    /// Where a panel should hang on `screen`, if panels unfold from the bar.
+    /// Where a panel should hang on `screen`: only with the bar cut as the
+    /// notch, whose panels unfold out of it; with any other bar they open the
+    /// usual way, in the theme's own manner.
     func hang(on screen: NSScreen) -> BarHang? {
-        guard appearance.menusUnfold else { return nil }
+        guard appearance.menusUnfold, appearance.style == .notch else { return nil }
         return barHang?(screen)
     }
 

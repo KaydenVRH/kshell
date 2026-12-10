@@ -530,35 +530,12 @@ public final class BarPanel: NSPanel {
     }
 
 
-    /// A panel has folded back into the bar: the bar takes the knock — pushed
-    /// sharply the way the panel was going, back towards its own edge, then
-    /// home on a firm spring — so the two read as one thing. The notch's wings
-    /// squash (they're drawn shapes); any other bar is knocked a couple of
-    /// points. Not a strip flush with the screen's edge, nor a bar whose glass
-    /// is the frame's.
+    /// A panel has folded back up into the notch: its wings take the knock
+    /// — squashed up sharply the way the panel was going, then home on a firm
+    /// spring — so the two read as one thing.
     private func absorb() {
-        guard !Motion.reduced, isVisible, isRevealed else { return }
-        if style == .notch {
-            viewModel?.absorb(display: displayKey)
-            return
-        }
-        guard style != .strip, !usesSharedSurface else { return }
-        let rest = windowFrame(revealed: true, sheetHeight: sheetHeight)
-        // up into a bar across the top, down into a dock
-        let knock: CGFloat = sheetEdge == .top ? 2.5 : -2.5
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.045
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            animator().setFrame(rest.offsetBy(dx: 0, dy: knock), display: true)
-        }, completionHandler: { [weak self] in
-            guard let self, self.isRevealed else { return }
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.28
-                // home firmly, a small swing past it
-                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 1.4, 0.55, 1)
-                self.animator().setFrame(rest, display: true)
-            }
-        })
+        guard !Motion.reduced, isVisible, isRevealed, style == .notch else { return }
+        viewModel?.absorb(display: displayKey)
     }
 
     public func present() {

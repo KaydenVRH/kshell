@@ -41,7 +41,7 @@ margin_x       = 0                # gap to the screen's sides
 margin_y       = 0                # gap to its edge
 corner_radius  = 0
 style          = "strip"          # strip | plate | float | split | pills | notch | bare | dock
-menus          = "unfold"         # unfold: menus grow out of the bar | centered
+menus          = "unfold"         # with the notch's style, menus unfold out of it | centered
 volume_hud     = "kshell"         # kshell: the volume keys show kshell's level, not macOS's HUD | macos
 padding_x      = 10               # inside, at each end
 background     = "$background"
@@ -80,20 +80,17 @@ margins (and `dock` its own edge), so `margin_*`, `corner_radius` and `edge`
 are for the others. The older `shape = "panel"` still means `plate` when there
 is no `style`.
 
-`menus = "unfold"` (the default) has every menu and the media centre unfold
-out of the middle of the bar, quickshell-style, and hang from its edge,
-curving into it on both sides so bar and menu read as one piece: the bar's
-trim and outline give way where a menu hangs, and the menu's own outline
-fades out before it reaches the bar. Notification cards unfold out of the bar
-under the bell. Where the bar's surface can't hold a menu (pills, bare, a
-split half) it floats just below instead. In the notch's style everything
-unfolds black out of the notch, the wings stretching to meet it.
-`menus = "centered"` brings back the menus in the middle of the screen, with
-each theme's own entrance.
+With the bar cut as the notch, `menus = "unfold"` (the default) has every
+menu, the media centre and the notification cards unfold black out of the
+notch, quickshell-style: the wings stretch to meet a menu, it folds down
+empty and its contents drop in once it's open, and as it folds back up the
+wings take the knock. `menus = "centered"` opens them in the middle of the
+screen instead. With any other style the menus always open the usual way, in
+the middle of the screen with the theme's own entrance.
 
 `volume_hud = "kshell"` (the default) has kshell take the keyboard's volume
 keys — the same steps as macOS, a quarter of one with ⌥⇧ — and show the level
-itself, unfolding out of the bar (out of the notch, in its style), so macOS's
+itself — out of the notch in its style, a card under the bar otherwise — so macOS's
 own volume HUD never appears. It needs kshell to have Accessibility
 (`kshell setup` asks); until then, and with `"macos"`, the keys stay macOS's.
 
