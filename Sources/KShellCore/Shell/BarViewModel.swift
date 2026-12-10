@@ -4,7 +4,12 @@ import Foundation
 /// Holds the live appearance and widget runtimes for the bar. One instance is
 /// shared by every display's panel.
 public final class BarViewModel: ObservableObject {
+    /// The bar as its style cuts it: what every display's bar is built from.
     @Published public var appearance: BarConfig
+    /// The bar as the config has it, before its style is applied.
+    public private(set) var configured: BarConfig
+    /// A style being tried on (in the bar deck) instead of the config's.
+    public private(set) var tryingOn: BarStyle?
     @Published public var theme: Theme
     /// Set while the frame is on: launchers then take their glass from the
     /// frame's surface and curve into it. Nil when the frame is off.
@@ -23,7 +28,8 @@ public final class BarViewModel: ObservableObject {
     private var switchedOff: Set<String> = []
 
     public init(config: ShellConfig) {
-        appearance = config.bar
+        configured = config.bar
+        appearance = config.bar.style.shape(config.bar)
         theme = config.theme
         Hud.update(for: config.theme)
         Arcane.update(for: config.theme)
@@ -48,7 +54,10 @@ public final class BarViewModel: ObservableObject {
     /// Replace all widget runtimes from a new config.
     public func apply(_ config: ShellConfig) {
         stopAll()
-        appearance = config.bar
+        configured = config.bar
+        // a style tried on and then kept is just the config's now
+        if tryingOn == config.bar.style { tryingOn = nil }
+        appearance = (tryingOn ?? config.bar.style).shape(config.bar)
         theme = config.theme
         // Switching to the HUD theme boots it, once, across every display.
         if Hud.update(for: config.theme) { HudBoot.play() }
@@ -66,6 +75,13 @@ public final class BarViewModel: ObservableObject {
         if Calm.update(for: config.theme) { CalmWash.play() }
         if Dusk.update(for: config.theme) { DuskFall.play() }
         build(from: config)
+    }
+
+    /// Try `style` on in place of the config's; nil takes it off again. The
+    /// bars are rebuilt by whoever asked.
+    public func tryOn(_ style: BarStyle?) {
+        tryingOn = style
+        appearance = (style ?? configured.style).shape(configured)
     }
 
     /// The outline a launcher anchored to `edge` should use, or nil when the

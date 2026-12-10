@@ -9,15 +9,34 @@ import SwiftUI
 public struct BarView: View {
     @ObservedObject var viewModel: BarViewModel
     let notchWidth: CGFloat
+    /// How this bar is cut. Fixed for the window's life: a bar in another
+    /// style is another window.
+    let style: BarStyle
+    /// Called as the drawn shapes move, so the window's shadow can follow.
+    let shapesChanged: () -> Void
     /// The focus pill moves between items through this.
     @Namespace private var pill
 
-    public init(viewModel: BarViewModel, notchWidth: CGFloat = 0) {
+    public init(viewModel: BarViewModel, notchWidth: CGFloat = 0, style: BarStyle? = nil,
+                shapesChanged: @escaping () -> Void = {}) {
         self.viewModel = viewModel
         self.notchWidth = notchWidth
+        self.style = style ?? viewModel.appearance.style
+        self.shapesChanged = shapesChanged
     }
 
     public var body: some View {
+        if style.drawsOwnGlass {
+            ShapedBar(viewModel: viewModel, notchWidth: notchWidth, style: style, pill: pill,
+                      shapesChanged: shapesChanged)
+        } else {
+            classic
+        }
+    }
+
+    /// Strip, plate and float: one piece of glass, cut by the window.
+    @ViewBuilder
+    private var classic: some View {
         let edge = viewModel.appearance.edge
         let plate = BarPlate.style(viewModel, edge: edge)
         let inset = plate.map { BarPlate.insets(edge: edge, style: $0) } ?? (0, 0, 0)
@@ -121,6 +140,19 @@ public struct BarView: View {
                 }
                 // on a plate, the trims run along its foot, not the strip's
                 .padding(.horizontal, plate == nil ? 0 : BarPlate.gap)
+                .overlay {
+                    // Float: a hairline round it, catching the light from above.
+                    if style == .float {
+                        let accent = viewModel.theme.accent?.color ?? .white
+                        RoundedRectangle(cornerRadius: viewModel.appearance.cornerRadius, style: .circular)
+                            .strokeBorder(
+                                LinearGradient(colors: [.white.opacity(0.24), accent.opacity(0.22), .white.opacity(0.06)],
+                                               startPoint: .top, endPoint: .bottom),
+                                lineWidth: 1
+                            )
+                            .allowsHitTesting(false)
+                    }
+                }
         }
     }
 
@@ -164,11 +196,14 @@ public struct BarView: View {
     }
 }
 
-private struct WidgetItemView: View {
+struct WidgetItemView: View {
     @ObservedObject var model: WidgetModel
     let appearance: BarConfig
     let theme: Theme
     let pill: Namespace.ID
+    /// Icons only for the status widgets, their labels sliding out under the
+    /// pointer: the styles that are only as long as what's on them.
+    var compact = false
 
     @State private var hovered = false
 
@@ -196,8 +231,8 @@ private struct WidgetItemView: View {
                         )
                         .layoutPriority(1)
                     }
-                    if !model.label.isEmpty {
-                        Text(model.label)
+                    if !model.label.isEmpty && (!compact || keepsLabel || hovered) {
+                        Text(shownLabel)
                             .font(.custom(appearance.fontFamily, size: appearance.fontSize))
                             .foregroundColor(labelColor)
                             .lineLimit(1)
@@ -283,6 +318,24 @@ private struct WidgetItemView: View {
     }
 
     private var neonHover: Bool { hovered && Neon.isNeon(theme) }
+
+    /// The label, cut short in a compact style so a long song title doesn't
+    /// stretch the bar (the whole of it shows under the pointer).
+    private var shownLabel: String {
+        let limit = 30
+        guard compact, !hovered, model.label.count > limit else { return model.label }
+        return String(model.label.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "…"
+    }
+
+    /// Kept in compact styles: what you read rather than glance at, and
+    /// anything without an icon to stand for it.
+    private var keepsLabel: Bool {
+        if model.icon?.isEmpty ?? true { return true }
+        switch model.spec.type {
+        case "clock", "front_app", "workspaces", "text", "recall": return true
+        default: return model.name == "now_playing"
+        }
+    }
 
     /// The clock, in Dusk: tonight's moon instead of its icon.
     private var duskMoon: Bool { model.spec.type == "clock" && Dusk.isDusk(theme) }

@@ -60,6 +60,9 @@ public final class BarPanel: NSPanel {
     private var barInset: CGFloat = 0
     /// The bar's outline when it's cut as a panel (`BarPlate`).
     private var plate: PanelStyle?
+    /// How the bar is cut. The styles that draw their own glass leave the
+    /// window a plain, clear strip.
+    private var style: BarStyle = .strip
     private var sheetAlign: OverlayAlign = .leading
     private var sheetWidth: CGFloat = 460
     private var sheetContentHeight: CGFloat = 306
@@ -156,9 +159,11 @@ public final class BarPanel: NSPanel {
         let height = appearance.height
         let width = screen.frame.width - appearance.marginX * 2
         let x = screen.frame.minX + appearance.marginX
+        // Float hangs below the notch rather than round it.
+        let notch = appearance.style.dropsBelowNotch ? screen.safeAreaInsets.top : 0
         let y: CGFloat
         switch appearance.edge {
-        case .top:    y = screen.frame.maxY - height - appearance.marginY
+        case .top:    y = screen.frame.maxY - height - appearance.marginY - notch
         case .bottom: y = screen.frame.minY + appearance.marginY
         }
         return NSRect(x: x, y: y, width: max(width, 0), height: height)
@@ -184,7 +189,9 @@ public final class BarPanel: NSPanel {
         level = WindowLevel.bar
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = false
+        style = appearance.style
+        // the floating shapes cast a shadow, cut to what is drawn
+        hasShadow = style.castsShadow
         isMovable = false
         isMovableByWindowBackground = false
         hidesOnDeactivate = false
@@ -195,7 +202,7 @@ public final class BarPanel: NSPanel {
 
         sheetEdge = appearance.edge
         barSize = size
-        barRadius = CGFloat(appearance.cornerRadius)
+        barRadius = style.drawsOwnGlass ? 0 : CGFloat(appearance.cornerRadius)
         barInset = CGFloat(appearance.paddingX)
         plate = BarPlate.style(viewModel, edge: appearance.edge)
 
@@ -228,7 +235,7 @@ public final class BarPanel: NSPanel {
         // When a surface holder is providing the glass this view is left out
         // entirely: two nearby material views never render the same, which is
         // exactly the seam this avoids.
-        if appearance.blur && !usesSharedSurface {
+        if appearance.blur && !usesSharedSurface && !style.drawsOwnGlass {
             let effect = NSVisualEffectView(frame: NSRect(origin: .zero, size: containerSize))
             effect.autoresizingMask = []
             effect.material = .hudWindow
@@ -237,7 +244,12 @@ public final class BarPanel: NSPanel {
             container.addSubview(effect)
         }
 
-        let host = NSHostingView(rootView: BarView(viewModel: viewModel, notchWidth: notchWidth))
+        let host = NSHostingView(rootView: BarView(
+            viewModel: viewModel,
+            notchWidth: notchWidth,
+            style: style,
+            shapesChanged: { [weak self] in self?.shapesChanged() }
+        ))
         host.frame = barFrame
         host.autoresizingMask = []
         container.addSubview(host)
@@ -351,7 +363,12 @@ public final class BarPanel: NSPanel {
         func onScreen(_ rect: NSRect) -> NSRect {
             convertToScreen(container.convert(rect, to: nil))
         }
-        surface.setBarFrame(onScreen(barFrameInContainer), plate: plate.map { ($0, sheetEdge) })
+        // a style with its own glass takes none from the frame
+        var bar = onScreen(barFrameInContainer)
+        if style.drawsOwnGlass {
+            bar = NSRect(x: bar.minX, y: sheetEdge == .top ? bar.minY : bar.maxY, width: bar.width, height: 0)
+        }
+        surface.setBarFrame(bar, plate: plate.map { ($0, sheetEdge) })
         surface.configureSheet(onScreen(sheetFrameInContainer(sheetContentHeight)))
     }
 
@@ -464,6 +481,20 @@ public final class BarPanel: NSPanel {
 
     public func present() {
         orderFrontRegardless()
+        if hasShadow { DispatchQueue.main.async { [weak self] in self?.invalidateShadow() } }
+    }
+
+    /// The drawn shapes moved or resized: the shadow follows them, through
+    /// the spring that carries them there and once more when it settles.
+    private var shadowPending = false
+    private func shapesChanged() {
+        guard hasShadow, !shadowPending else { return }
+        shadowPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            self?.shadowPending = false
+            self?.invalidateShadow()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.invalidateShadow() }
     }
 
     public func dismiss() {

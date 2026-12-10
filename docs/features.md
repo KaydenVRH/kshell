@@ -156,6 +156,22 @@ random. See [Themes](themes.md).
 `theme_launcher_toggle` — and `theme_grid_toggle` for the grid of cards it
 replaced, where a theme can be put on and the menu stays open to try the next.
 
+## Bar styles — `alt-shift-s`
+
+Eight ways to cut the bar, as a deck like the themes': strip, plate, float,
+split, pills, notch, bare and dock. Each card is a little desktop wearing the
+style — your wallpaper, the notch, the bar in your theme's colours, two
+windows tiled clear of it — with NOTCH-SAFE on the ones that never go under
+the notch. The real bar tries on the middle card as the hand settles, so the
+top of the screen shows what you'd get; `space` puts the deck aside to see
+the whole screen (and a dock along the bottom), `⏎` keeps it — into the
+config, with AeroSpace's gaps moved so windows tile clear of it — and `esc`
+puts the old one back. `←` `→` (`h` `l`, `j` `k`, the wheel, a swipe, a
+drag) slide the hand, `1`–`8` jump, `r` picks one at random. Bars change
+style with a crossfade. See [`[bar]`](configuration.md#bar).
+
+`bar_style_toggle`, and `bar_style <name>` to put one on without the deck.
+
 ## Music — `alt-a`
 
 kshell's own music player, with tabs for **Search** (YouTube Music, or paste a

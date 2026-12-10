@@ -40,7 +40,7 @@ edge           = "top"            # top | bottom
 margin_x       = 0                # gap to the screen's sides
 margin_y       = 0                # gap to its edge
 corner_radius  = 0
-shape          = "bar"            # bar | panel: cut the bar as one of the theme's panels
+style          = "strip"          # strip | plate | float | split | pills | notch | bare | dock
 padding_x      = 10               # inside, at each end
 background     = "$background"
 blur           = true             # frosted glass behind the background colour
@@ -56,7 +56,29 @@ autohide_zone  = 6                # how close to the edge brings it back
 autohide_delay = 0.4              # seconds before it hides once the pointer leaves
 ```
 
-`shape = "panel"` cuts the bar in the theme's panel outline, as a plate set in
+`style` is how the bar is cut; the bar deck (`alt-shift-s`, or
+`kshell trigger bar_style_toggle`) shows them all and tries each on as you
+browse, and `kshell trigger bar_style pills` puts one on straight away:
+
+| style   | what it is | the notch |
+|---------|------------|-----------|
+| `strip` | edge to edge across the top: the classic | runs behind it |
+| `plate` | cut like the theme's panels (below) | runs behind it |
+| `float` | a rounded bar with a shadow, floating clear of the edges | hangs below it |
+| `split` | two halves of glass, one either side | clear of it |
+| `pills` | every widget (or run of alike ones) its own capsule of glass | clear of it |
+| `notch` | wings grown out of the notch, black as it is, only as long as their widgets | grows out of it |
+| `bare`  | no glass: the widgets over a shade fading out from the edge | — |
+| `dock`  | one rounded bar along the bottom, only as long as its widgets | nowhere near it |
+
+`pills`, `notch` and `dock` are compact: the status widgets show only their
+icon, and the label slides out under the pointer; the clock, the front app,
+the workspaces and what's playing keep theirs. `float` and `dock` set their own
+margins (and `dock` its own edge), so `margin_*`, `corner_radius` and `edge`
+are for the others. The older `shape = "panel"` still means `plate` when there
+is no `style`.
+
+`style = "plate"` cuts the bar in the theme's panel outline, as a plate set in
 from the frame's sides: Arcane's scooped corners and breathing outline, Neon's
 cut corners, and so on. Arcane and Eclipse dress it as they do their menus —
 Eclipse with its moonlit hairline, the corona behind the bitten corner, a
@@ -70,7 +92,11 @@ each display.
 
 macOS has no way for a bar to reserve space, so the window manager must leave
 room: with AeroSpace, set `gaps.outer.top` to the bar's height (plus the
-frame's thickness if the frame is on).
+frame's thickness if the frame is on). A style kept from the bar deck (or
+`bar_style`) does this for you: it rewrites the `outer.top` and `outer.bottom`
+values in `~/.aerospace.toml` so windows tile a few points clear of the bar —
+on the built-in display, whose notch row macOS already keeps windows out of,
+and any other — and reloads AeroSpace. Nothing else in the file changes.
 
 ## `[theme]`
 

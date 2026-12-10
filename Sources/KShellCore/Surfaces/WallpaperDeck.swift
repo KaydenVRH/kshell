@@ -636,8 +636,10 @@ enum DeckThumbs {
 /// Where everything sits, from the screen's size.
 struct DeckMetrics {
     let size: CGSize
+    /// How tall a card is for its width.
+    var aspect: CGFloat = 0.625
     var cardWidth: CGFloat { min(max(size.width * 0.25, 300), 620) }
-    var cardHeight: CGFloat { cardWidth * 0.625 }
+    var cardHeight: CGFloat { cardWidth * aspect }
     var spacing: CGFloat { cardWidth * 0.5 }
     var radius: CGFloat { size.width * 1.1 }
     /// Radians between neighbours round the curve.

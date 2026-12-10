@@ -12,6 +12,7 @@ edge            = "top"          # top | bottom
 margin_x        = 0
 margin_y        = 0
 corner_radius   = 0
+style           = "strip"        # strip | plate | float | split | pills | notch | bare | dock (alt-shift-s)
 padding_x       = 12
 background      = "$background"    # from [theme] below
 blur            = true           # frosted-glass via NSVisualEffectView

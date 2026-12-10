@@ -21,6 +21,8 @@ public final class ShellController {
     private var themeLauncher: ThemeLauncher?
     /// The theme deck (alt-t): every theme as a card in a fanned hand.
     private var themeDeck: ThemeDeck?
+    /// The bar's styles as a hand of cards (alt-shift-s).
+    private var barDeck: BarDeck?
     private var mediaCenter: MediaIsland?
     private var musicLauncher: MusicPanel?
     private var musicLibrary: MusicLibrary?
@@ -78,6 +80,7 @@ public final class ShellController {
         makeScriptLauncher()
         makeWallpaperLauncher()
         makeThemeLauncher()
+        makeBarDeck()
         makeMediaCenter()
         makeMusicLauncher()
         makeNotifications()
@@ -117,7 +120,7 @@ public final class ShellController {
             self.makeNotifications()
             self.makeBluetoothMenu()
             self.makeWorkspaceTransition()
-            self.rebuildBars()
+            self.rebuildBars(fade: true)
         }
     }
 
@@ -132,6 +135,7 @@ public final class ShellController {
         wallpaperLauncher?.hide()
         themeLauncher?.hide(animated: false)
         themeDeck?.hide()
+        barDeck?.hide()
         mediaCenter?.hide(animated: false)
         musicLauncher?.hide(animated: false)
         bluetoothMenu?.hide(animated: false)
@@ -235,6 +239,16 @@ public final class ShellController {
         eventTokens.append(bus.observe("theme_launcher_toggle") { [weak self] _ in self?.themeDeck?.toggle() })
         eventTokens.append(bus.observe("theme_launcher_open") { [weak self] _ in self?.themeDeck?.show() })
         eventTokens.append(bus.observe("theme_launcher_close") { [weak self] _ in self?.themeDeck?.hide() })
+        // The bar's styles: `bar_style_toggle` deals them as cards to try on;
+        // `kshell trigger bar_style pills` puts one on straight away.
+        eventTokens.append(bus.observe("bar_style_toggle") { [weak self] _ in self?.barDeck?.toggle() })
+        eventTokens.append(bus.observe("bar_style_open") { [weak self] _ in self?.barDeck?.show() })
+        eventTokens.append(bus.observe("bar_style_close") { [weak self] _ in self?.barDeck?.hide() })
+        eventTokens.append(bus.observe("bar_style") { [weak self] payload in
+            let name = payload.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard let style = BarStyle(rawValue: name) else { return }
+            self?.useBarStyle(style)
+        })
         eventTokens.append(bus.observe("theme_grid_toggle") { [weak self] _ in self?.themeLauncher?.toggle() })
         eventTokens.append(bus.observe("media_play_pause") { _ in MediaMonitor.shared.control(.playPause) })
         eventTokens.append(bus.observe("media_next") { _ in MediaMonitor.shared.control(.next) })
@@ -787,9 +801,55 @@ public final class ShellController {
         for bar in bars { bar.setRevealed(!hidden, animated: true) }
     }
 
-    private func rebuildBars() {
+    private func makeBarDeck() {
+        guard barDeck == nil else { return }
+        barDeck = BarDeck(
+            viewModel: viewModel,
+            themes: { [weak self] in self?.loader.config.themeLauncher ?? ThemeLauncherConfig() },
+            tryOn: { [weak self] style in self?.tryOnBarStyle(style) },
+            use: { [weak self] style in self?.useBarStyle(style) }
+        )
+    }
+
+    /// Show the bars in `style` without keeping it; nil goes back to the
+    /// config's.
+    private func tryOnBarStyle(_ style: BarStyle?) {
+        let wanted = style == viewModel.configured.style ? nil : style
+        guard wanted != viewModel.tryingOn else { return }
+        viewModel.tryOn(wanted)
+        rebuildBars(fade: true)
+    }
+
+    /// Keep `style`: into the config, and the windows tiled clear of it.
+    private func useBarStyle(_ style: BarStyle) {
+        if style != viewModel.appearance.style {
+            viewModel.tryOn(style)
+            rebuildBars(fade: true)
+        }
+        BarStyles.fitWindows(to: style.shape(viewModel.configured))
+        // the config watcher brings the rest of the shell round to it
+        if !BarStyles.save(style) {
+            NSLog("kshell: couldn't write the bar style into \(KShellPaths.configFile.path)")
+        }
+    }
+
+    /// Build every display's bar afresh. With `fade`, the new bars come up
+    /// over the old ones as those go, rather than blinking.
+    private func rebuildBars(fade: Bool = false) {
         defer { rebuildFocusBorder() }
-        for bar in bars { bar.dismiss() }
+        let leaving = bars
+        let crossfade = fade && !leaving.isEmpty && !Motion.reduced
+        if crossfade {
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = 0.32
+                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                for bar in leaving { bar.animator().alphaValue = 0 }
+            }, completionHandler: {
+                for bar in leaving { bar.dismiss() }
+            })
+        } else {
+            for bar in leaving { bar.dismiss() }
+        }
         for border in borders { border.orderOut(nil) }
         for hud in hudFrames { hud.orderOut(nil) }
         hudFrames.removeAll()
@@ -833,8 +893,17 @@ public final class ShellController {
         bars = screens.map { screen in
             let bar = BarPanel(screen: screen, appearance: appearance, viewModel: viewModel)
             bar.usesSharedSurface = usesSurface
+            if crossfade { bar.alphaValue = 0 }
             bar.present()
             return bar
+        }
+        if crossfade {
+            let arriving = bars
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.36
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                for bar in arriving { bar.animator().alphaValue = 1 }
+            }
         }
 
         borders = usesSurface ? screens.enumerated().map { index, screen in

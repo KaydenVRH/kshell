@@ -238,7 +238,12 @@ if let index = arguments.firstIndex(of: "--render") {
     let config = loader.config
     let viewModel = BarViewModel(config: config)
     guard let screen = NSScreen.main ?? NSScreen.screens.first else { exit(1) }
-    let appearance = config.bar
+    // `--style pills`: render the bar cut another way
+    if let at = arguments.firstIndex(of: "--style"), arguments.count > at + 1,
+       let style = BarStyle(rawValue: arguments[at + 1]) {
+        viewModel.tryOn(style)
+    }
+    let appearance = viewModel.appearance
     let renderHeight = arguments.count > index + 2
         ? (Double(arguments[index + 2]) ?? appearance.height)
         : appearance.height
@@ -276,6 +281,13 @@ if let index = arguments.firstIndex(of: "--render") {
     }
     let host = NSHostingView(rootView: BarView(viewModel: viewModel, notchWidth: notch))
     host.frame = NSRect(origin: .zero, size: size)
+    // let the styles that measure their widgets settle before the picture
+    let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+    window.contentView = host
+    for _ in 0..<6 {
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+    }
     guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { exit(1) }
     host.cacheDisplay(in: host.bounds, to: rep)
     if let data = rep.representation(using: NSBitmapImageRep.FileType.png, properties: [:]) {
