@@ -304,6 +304,9 @@ struct NotchWings: View {
     let originX: CGFloat
     let shapesChanged: () -> Void
     @State private var leftWidth: CGFloat = 0
+    /// The wings giving as a panel folds back into them: 0 at rest, 1 at the
+    /// bottom of the dip.
+    @State private var give: CGFloat = 0
     @State private var rightWidth: CGFloat = 0
 
     /// Room between the widgets and the wing's ends.
@@ -314,12 +317,15 @@ struct NotchWings: View {
         let core = notchWidth > 0 ? notchWidth : 20
         let half = max((size.width - core) / 2, 0)
         let (left, right) = wings(half: half, core: core)
-        let height = size.height - 3
+        // a panel folding back in pushes the wings down a little, and they
+        // draw in a touch at the ends as they do
+        let height = size.height - 3 + 3 * give
+        let squeeze = 4 * give
         let accent = viewModel.theme.accent?.color ?? .white
         ZStack(alignment: .topLeading) {
-            WingsShape(from: half - left, to: half + core + right, fillet: 9, radius: 13, height: height)
+            WingsShape(from: half - left + squeeze, to: half + core + right - squeeze, fillet: 9, radius: 13, height: height)
                 .fill(Color.black)
-            WingsShape(from: half - left, to: half + core + right, fillet: 9, radius: 13, height: height)
+            WingsShape(from: half - left + squeeze, to: half + core + right - squeeze, fillet: 9, radius: 13, height: height)
                 .stroke(
                     LinearGradient(colors: [accent.opacity(0), accent.opacity(0.55), accent.opacity(0)],
                                    startPoint: .leading, endPoint: .trailing),
@@ -348,6 +354,12 @@ struct NotchWings: View {
         .animation(.spring(response: 0.5, dampingFraction: 0.78), value: left)
         .animation(.spring(response: 0.5, dampingFraction: 0.78), value: right)
         .onChange(of: left + right) { shapesChanged() }
+        .onChange(of: viewModel.absorbed[display] ?? 0) {
+            withAnimation(.easeOut(duration: 0.08)) { give = 1 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.42)) { give = 0 }
+            }
+        }
     }
 }
 
@@ -372,11 +384,12 @@ struct WingsShape: Shape {
     var to: CGFloat
     let fillet: CGFloat
     let radius: CGFloat
-    let height: CGFloat
+    var height: CGFloat
 
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(from, to) }
-        set { from = newValue.first; to = newValue.second }
+    // the ends spread and draw in, and the wings give as a panel folds back
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
+        get { AnimatablePair(AnimatablePair(from, to), height) }
+        set { from = newValue.first.first; to = newValue.first.second; height = newValue.second }
     }
 
     func path(in rect: CGRect) -> Path {

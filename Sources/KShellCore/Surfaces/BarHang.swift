@@ -35,6 +35,8 @@ public struct BarHang {
     /// Tell the bar `owner` hangs from it across `range` (nil: it has gone),
     /// so it leaves its trim off there and the wings widen to meet it.
     var occupy: ((ObjectIdentifier, ClosedRange<CGFloat>?) -> Void)?
+    /// A panel has folded all the way back in: the bar gives a little with it.
+    var absorb: (() -> Void)?
 
     /// How far a panel that can't attach rests off the bar.
     static let gap: CGFloat = 6

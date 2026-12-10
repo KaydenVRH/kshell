@@ -585,6 +585,9 @@ public final class OverlayPanel: NSPanel {
         }
     }
 
+    /// Whether the panel is going with its fold (rather than all at once).
+    private var animated: Bool { motion.isMoving || timeline != nil }
+
     private func finishHide() {
         guard isVisible else { return }
         if let activationObserver { NotificationCenter.default.removeObserver(activationObserver) }
@@ -592,6 +595,8 @@ public final class OverlayPanel: NSPanel {
         glass?.park()
         glass = nil
         hang?.occupy?(ObjectIdentifier(self), nil)
+        // folded back in: the bar takes it with a little give
+        if animated { hang?.absorb?() }
         orderOut(nil)
         // Back to the pill, off screen, ready for the next opening.
         timeline?.reset()

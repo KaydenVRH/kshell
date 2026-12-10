@@ -34,6 +34,12 @@ public final class BarViewModel: ObservableObject {
         return barHang?(screen)
     }
 
+    /// Each display's bar giving a little as a panel folds back into it: the
+    /// notch's wings watch for it to change.
+    @Published private(set) var absorbed: [String: Int] = [:]
+
+    func absorb(display: String) { absorbed[display, default: 0] += 1 }
+
     /// `owner` hangs from the bar on `display` across `range` (nil: it has
     /// gone). The notch's wings widen to meet it.
     func hangs(display: String, owner: ObjectIdentifier, across range: ClosedRange<CGFloat>?) {
