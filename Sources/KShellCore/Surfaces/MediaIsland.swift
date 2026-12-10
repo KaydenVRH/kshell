@@ -701,6 +701,7 @@ public final class MediaIsland {
     /// the notch — when menus unfold from the bar.
     private var unfolded: OverlayPanel?
     private var isOpen = false
+    private let opening = MenuOpening()
 
     public init(
         viewModel: BarViewModel,
@@ -718,53 +719,57 @@ public final class MediaIsland {
 
     public func show(animated: Bool = true) {
         guard !isOpen, let bar = bar() else { return }
-        OpenMenu.opening(self) { [weak self] in self?.hide() }
+        let wait = OpenMenu.opening(self) { [weak self] in self?.hide() }
         isOpen = true
         monitor.start()
+        // the menu open before it folds away first
+        opening.after(wait) { [weak self] in
+            guard let self, self.isOpen else { return }
 
-        if let hang = viewModel.hang(on: bar.targetScreen) {
-            let island = MediaIslandState()
-            island.progress = 1
-            let size = MediaIsland.expandedSize
-            let panel = OverlayPanel(
+            if let hang = viewModel.hang(on: bar.targetScreen) {
+                let island = MediaIslandState()
+                island.progress = 1
+                let size = MediaIsland.expandedSize
+                let panel = OverlayPanel(
+                    screen: bar.targetScreen,
+                    size: size,
+                    appearance: viewModel.appearance,
+                    style: viewModel.panelStyle(for: hang.side == .below ? .top : .bottom),
+                    glass: viewModel.makeGlass,
+                    hang: hang,
+                    anchor: ["notch"],
+                    content: AnyView(MediaIslandView(
+                        viewModel: viewModel, monitor: monitor, island: island,
+                        fullSize: size, pillSize: MediaIsland.pillSize,
+                        onClose: { [weak self] in self?.hide() }
+                    ))
+                )
+                unfolded = panel
+                panel.show(animated: animated)
+                return
+            }
+            let appearance = viewModel.appearance
+            let panel = MediaIslandPanel(
                 screen: bar.targetScreen,
-                size: size,
-                appearance: viewModel.appearance,
-                style: viewModel.panelStyle(for: hang.side == .below ? .top : .bottom),
+                // The bar's real rectangle: the config's appearance has not had the
+                // frame's margins folded in, so measuring from it put the island
+                // inside the bar.
+                barFrame: bar.visibleFrame,
+                edge: appearance.edge,
+                size: MediaIsland.expandedSize,
+                pillSize: MediaIsland.pillSize,
+                align: align,
+                paddingX: CGFloat(appearance.paddingX),
+                radius: CGFloat(viewModel.panelSurface?.radius ?? 22),
+                viewModel: viewModel,
+                monitor: monitor,
+                style: viewModel.panelStyle(for: .top),
                 glass: viewModel.makeGlass,
-                hang: hang,
-                anchor: ["notch"],
-                content: AnyView(MediaIslandView(
-                    viewModel: viewModel, monitor: monitor, island: island,
-                    fullSize: size, pillSize: MediaIsland.pillSize,
-                    onClose: { [weak self] in self?.hide() }
-                ))
+                onClose: { [weak self] in self?.hide() }
             )
-            unfolded = panel
+            self.panel = panel
             panel.show(animated: animated)
-            return
         }
-        let appearance = viewModel.appearance
-        let panel = MediaIslandPanel(
-            screen: bar.targetScreen,
-            // The bar's real rectangle: the config's appearance has not had the
-            // frame's margins folded in, so measuring from it put the island
-            // inside the bar.
-            barFrame: bar.visibleFrame,
-            edge: appearance.edge,
-            size: MediaIsland.expandedSize,
-            pillSize: MediaIsland.pillSize,
-            align: align,
-            paddingX: CGFloat(appearance.paddingX),
-            radius: CGFloat(viewModel.panelSurface?.radius ?? 22),
-            viewModel: viewModel,
-            monitor: monitor,
-            style: viewModel.panelStyle(for: .top),
-            glass: viewModel.makeGlass,
-            onClose: { [weak self] in self?.hide() }
-        )
-        self.panel = panel
-        panel.show(animated: animated)
     }
 
     public func hide(animated: Bool = true) {
@@ -772,6 +777,7 @@ public final class MediaIsland {
         isOpen = false
         OpenMenu.closed(self)
         monitor.stop()
+        if opening.cancel() { return }
         let current = panel
         panel = nil
         current?.hide(animated: animated)

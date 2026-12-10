@@ -28,40 +28,46 @@ public final class BarDeck {
 
     public var visible: Bool { panel != nil }
 
-    public func toggle() { panel == nil ? show() : hide() }
+    private let opening = MenuOpening()
+
+    public func toggle() { panel == nil && !opening.waiting ? show() : hide() }
 
     public func show() {
-        guard panel == nil else { return }
+        guard panel == nil, !opening.waiting else { return }
         let mouse = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
             ?? NSScreen.main ?? NSScreen.screens.first else { return }
-        OpenMenu.opening(self) { [weak self] in self?.hide() }
+        let wait = OpenMenu.opening(self, closing: OpenMenu.deckClosing) { [weak self] in self?.hide() }
+        // the menu open before it folds away first
+        opening.after(wait) { [weak self] in
+            guard let self else { return }
 
-        let model = BarDeckModel(
-            wearing: viewModel.configured.style,
-            trying: viewModel.appearance.style,
-            notch: BarPanel.notchWidth(for: screen, config: viewModel.appearance),
-            screen: screen.frame.size
-        )
-        model.onTry = { [weak self] style in self?.tryOn(style) }
-        model.onUse = { [weak self] style in
-            self?.use(style)
-            self?.hide(keeping: true)
-        }
-        model.onClose = { [weak self] in self?.hide() }
-        let panel = DeckPanel(screen: screen, content: BarDeckView(model: model, viewModel: viewModel))
-        panel.onScroll = { [weak model] step in model?.step(step) }
-        self.model = model
-        self.panel = panel
-        panel.present()
-        model.open()
+            let model = BarDeckModel(
+                wearing: viewModel.configured.style,
+                trying: viewModel.appearance.style,
+                notch: BarPanel.notchWidth(for: screen, config: viewModel.appearance),
+                screen: screen.frame.size
+            )
+            model.onTry = { [weak self] style in self?.tryOn(style) }
+            model.onUse = { [weak self] style in
+                self?.use(style)
+                self?.hide(keeping: true)
+            }
+            model.onClose = { [weak self] in self?.hide() }
+            let panel = DeckPanel(screen: screen, content: BarDeckView(model: model, viewModel: viewModel))
+            panel.onScroll = { [weak model] step in model?.step(step) }
+            self.model = model
+            self.panel = panel
+            panel.present()
+            model.open()
 
-        // the cards are drawn over whatever is on the desktop now
-        let config = themes()
-        Task.detached(priority: .userInitiated) {
-            let image = Chameleon.currentWallpaper(config: config).flatMap { DeckThumbs.thumbnail(of: $0) }
-            await MainActor.run { [weak model] in
-                withAnimation(.easeOut(duration: 0.3)) { model?.wallpaper = image }
+            // the cards are drawn over whatever is on the desktop now
+            let config = themes()
+            Task.detached(priority: .userInitiated) {
+                let image = Chameleon.currentWallpaper(config: config).flatMap { DeckThumbs.thumbnail(of: $0) }
+                await MainActor.run { [weak model] in
+                    withAnimation(.easeOut(duration: 0.3)) { model?.wallpaper = image }
+                }
             }
         }
     }
@@ -71,6 +77,10 @@ public final class BarDeck {
     /// Put the deck away; unless the middle card was kept, the bar goes back
     /// to the style it had.
     private func hide(keeping: Bool) {
+        if opening.cancel() {
+            OpenMenu.closed(self)
+            return
+        }
         guard let panel, let model else { return }
         self.panel = nil
         self.model = nil

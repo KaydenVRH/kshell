@@ -32,12 +32,21 @@ public final class MediaCenter {
 
     public func show(animated: Bool = true) {
         guard !isOpen, let bar = barProvider() else { return }
-        OpenMenu.opening(self) { [weak self] in self?.hide() }
+        let wait = OpenMenu.opening(self, closing: 0.2) { [weak self] in self?.hide() }
         isOpen = true
         host = bar
         // Poll only while the centre is on screen.
         monitor.start()
+        // the menu open before it folds away first
+        opening.after(wait) { [weak self] in
+            guard let self, self.isOpen else { return }
+            self.present(on: bar, animated: animated)
+        }
+    }
 
+    private let opening = MenuOpening()
+
+    private func present(on bar: BarPanel, animated: Bool) {
         bar.configureSheet(width: Self.width, contentHeight: Self.contentHeight, align: align)
         bar.setSheetView(NSHostingView(rootView: MediaCenterView(
             viewModel: viewModel,
@@ -53,6 +62,10 @@ public final class MediaCenter {
         isOpen = false
         OpenMenu.closed(self)
         monitor.stop()
+        if opening.cancel() {
+            host = nil
+            return
+        }
         bar.setSheetHeight(0, animated: animated)
         host = nil
         // Drop the content once it has collapsed back into the bar.

@@ -36,30 +36,40 @@ public final class WallpaperLauncher {
         }
     }
 
-    public func toggle() { panel == nil ? show() : hide() }
+    private let opening = MenuOpening()
+
+    public func toggle() { panel == nil && !opening.waiting ? show() : hide() }
 
     public func show() {
-        guard panel == nil else { return }
+        guard panel == nil, !opening.waiting else { return }
         let mouse = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
             ?? NSScreen.main ?? NSScreen.screens.first else { return }
-        OpenMenu.opening(self) { [weak self] in self?.hide() }
+        let wait = OpenMenu.opening(self, closing: OpenMenu.deckClosing) { [weak self] in self?.hide() }
+        // the menu open before it folds away first
+        opening.after(wait) { [weak self] in
+            guard let self else { return }
 
-        let model = DeckModel(directories: directories, downloads: downloads, themes: themes,
-                              wearing: viewModel.theme.name, accent: viewModel.theme.accent.map {
-                                  String(format: "#%02x%02x%02x", Int($0.r * 255), Int($0.g * 255), Int($0.b * 255))
-                              })
-        model.onClose = { [weak self] in self?.hide() }
-        model.onApplied = { [weak self] in self?.reload() }
-        let panel = DeckPanel(screen: screen, content: DeckView(model: model, viewModel: viewModel))
-        panel.onScroll = { [weak model] step in model?.step(step) }
-        self.model = model
-        self.panel = panel
-        panel.present()
-        model.open()
+            let model = DeckModel(directories: directories, downloads: downloads, themes: themes,
+                                  wearing: viewModel.theme.name, accent: viewModel.theme.accent.map {
+                                      String(format: "#%02x%02x%02x", Int($0.r * 255), Int($0.g * 255), Int($0.b * 255))
+                                  })
+            model.onClose = { [weak self] in self?.hide() }
+            model.onApplied = { [weak self] in self?.reload() }
+            let panel = DeckPanel(screen: screen, content: DeckView(model: model, viewModel: viewModel))
+            panel.onScroll = { [weak model] step in model?.step(step) }
+            self.model = model
+            self.panel = panel
+            panel.present()
+            model.open()
+        }
     }
 
     public func hide() {
+        if opening.cancel() {
+            OpenMenu.closed(self)
+            return
+        }
         guard let panel, let model else { return }
         self.panel = nil
         self.model = nil

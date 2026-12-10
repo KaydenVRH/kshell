@@ -523,8 +523,9 @@ public final class OverlayPanel: NSPanel {
     public func hide(animated: Bool) {
         guard isShown else { return }
         isShown = false
-        // the contents go first; then it folds away empty
-        reveal.shown = false
+        // the contents go first, at once — the window just stops drawing
+        // them (`hostAlpha` below); asking SwiftUI to fade a whole menu out
+        // stalled the fold's first frames — then it folds away empty
         // (the bar keeps its edge open, and the wings their reach, until the
         // panel has folded all the way back into it: see `finishHide`)
 
@@ -668,7 +669,7 @@ public final class OverlayPanel: NSPanel {
             squash: wobble != 0,
             // (hanging, the contents drop in on their own once it's open)
             drift: solid ? 0 : (1 - pose.reach) * Self.contentDrift,
-            hostAlpha: solid ? 1 : Motion.ramp(min(pose.reach, pose.along + 0.2), from: 0.1, to: 0.65),
+            hostAlpha: solid ? (isShown ? 1 : 0) : Motion.ramp(min(pose.reach, pose.along + 0.2), from: 0.1, to: 0.65),
             glassFade: solid ? 1 : Motion.ramp(pose.reach, from: 0, to: 0.3),
             chromeAlpha: solid ? 1 : Motion.ramp(pose.reach, from: 0.2, to: 0.7)
         )

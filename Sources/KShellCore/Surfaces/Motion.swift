@@ -198,6 +198,14 @@ final class PanelMotion {
     /// Hanging from the bar: it folds down rather than swelling out (see
     /// `Spring.panelDrop`).
     private let hanging: Bool
+    /// Hanging, it folds away on a timed curve rather than a spring: from
+    /// where it is to nothing in `foldTime`, easing in to the bar at the end.
+    /// A spring's tail had to be cut off somewhere, and the last sliver
+    /// vanishing in a frame read as a snap.
+    private var folding: (elapsed: Double, along: Double, outward: Double)?
+
+    /// How long a hanging panel takes to fold away.
+    static let foldTime: Double = 0.3
 
     /// Each frame, where the panel is.
     var onStep: ((PanelPose) -> Void)?
@@ -230,10 +238,30 @@ final class PanelMotion {
             jump(open: open)
             return
         }
+        folding = hanging && !open ? (elapsed: 0, along: along.value, outward: min(1, outward.value)) : nil
+        if folding != nil { arrived = false }
         clock?.start()
     }
 
+    /// The fold's curve: a gentle start, then easing all the way into the
+    /// bar (cubic-bezier 0.4, 0, 0.2, 1).
+    static func fold(_ t: Double) -> Double {
+        if t <= 0 { return 0 }
+        if t >= 1 { return 1 }
+        func bezier(_ a: Double, _ b: Double, _ x: Double) -> Double {
+            let m = 1 - x
+            return 3 * m * m * x * a + 3 * m * x * x * b + x * x * x
+        }
+        var low = 0.0, high = 1.0
+        for _ in 0..<22 {
+            let mid = (low + high) / 2
+            if bezier(0.4, 0.2, mid) < t { low = mid } else { high = mid }
+        }
+        return bezier(0, 1, (low + high) / 2)
+    }
+
     func jump(open: Bool) {
+        folding = nil
         opening = open
         along = SpringValue(open ? 1 : 0)
         outward = SpringValue(open ? 1 : 0)
@@ -244,6 +272,18 @@ final class PanelMotion {
     }
 
     private func step(_ dt: Double) -> Bool {
+        if var fold = folding {
+            fold.elapsed += dt
+            folding = fold
+            let left = 1 - Self.fold(fold.elapsed / Self.foldTime)
+            along = SpringValue(fold.along * left)
+            outward = SpringValue(fold.outward * left)
+            onStep?(pose)
+            guard fold.elapsed >= Self.foldTime else { return true }
+            folding = nil
+            onSettle?(false)
+            return false
+        }
         along.advance(by: dt, spring: opening ? (hanging ? .panelSpread : .panelAlong) : .panelClose)
         outward.advance(by: dt, spring: opening ? (hanging ? .panelDrop : .panelOutward) : .panelClose)
         // Closing never goes past the pill; the pill is where it disappears.

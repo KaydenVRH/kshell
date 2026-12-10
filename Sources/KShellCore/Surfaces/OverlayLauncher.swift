@@ -6,16 +6,28 @@ import SwiftUI
 /// menu goes through `OverlayLauncher`, which reports here; the media centre
 /// and the media island, which open their own way, report here too.
 enum OpenMenu {
-    private static var current: (owner: ObjectIdentifier, close: () -> Void)?
+    private static var current: (owner: ObjectIdentifier, close: () -> Void, closing: TimeInterval)?
 
-    /// `owner` is opening; whatever else is open closes.
-    static func opening(_ owner: AnyObject, close: @escaping () -> Void) {
+    /// How long a panel takes to fold away, for one opening after it.
+    static let panelClosing: TimeInterval = 0.32
+    /// How long a deck takes to drop its hand.
+    static let deckClosing: TimeInterval = 0.42
+
+    /// `owner` is opening; whatever else is open closes. Returns how long to
+    /// hold the new one back so the old one has folded away first — two at
+    /// once, one coming as the other went, crossed over at the notch.
+    @discardableResult
+    static func opening(_ owner: AnyObject, closing: TimeInterval = panelClosing,
+                        close: @escaping () -> Void) -> TimeInterval {
         let id = ObjectIdentifier(owner)
+        var wait: TimeInterval = 0
         if let open = current, open.owner != id {
             current = nil
             open.close()
+            wait = Motion.reduced ? 0 : open.closing
         }
-        current = (id, close)
+        current = (id, close, closing)
+        return wait
     }
 
     /// `owner` has closed.
@@ -31,6 +43,36 @@ enum OpenMenu {
         let open = current
         current = nil
         open?.close()
+    }
+}
+
+/// A menu's showing, held back while the one before it folds away; called
+/// off if the menu is closed before it has shown.
+final class MenuOpening {
+    private var pending: DispatchWorkItem?
+
+    /// Waiting to show.
+    var waiting: Bool { pending != nil }
+
+    func after(_ wait: TimeInterval, _ show: @escaping () -> Void) {
+        pending?.cancel()
+        pending = nil
+        guard wait > 0 else { return show() }
+        let work = DispatchWorkItem { [weak self] in
+            self?.pending = nil
+            show()
+        }
+        pending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
+    }
+
+    /// Called off before it showed: true if it was still waiting.
+    @discardableResult
+    func cancel() -> Bool {
+        guard let pending else { return false }
+        pending.cancel()
+        self.pending = nil
+        return true
     }
 }
 
@@ -96,15 +138,21 @@ final class OverlayLauncher {
         }
     }
 
+    private let opening = MenuOpening()
+
     func show(animated: Bool = true) {
         guard !isVisible else { return }
+        let wait = OpenMenu.opening(self) { [weak self] in self?.hide() }
+        isVisible = true
+        // the menu open before it folds away first
+        opening.after(wait) { [weak self] in self?.present(animated: animated) }
+    }
+
+    private func present(animated: Bool) {
         let mouse = NSEvent.mouseLocation
-        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
+        guard isVisible, let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
             ?? NSScreen.main
             ?? NSScreen.screens.first else { return }
-
-        OpenMenu.opening(self) { [weak self] in self?.hide() }
-        isVisible = true
         if let hang = viewModel.hang(on: screen) {
             // out of the bar, out of the widget it belongs to
             let overlay = OverlayPanel(
@@ -149,6 +197,8 @@ final class OverlayLauncher {
         guard isVisible else { return }
         isVisible = false
         OpenMenu.closed(self)
+        // closed again before it had shown
+        if opening.cancel() { return }
         let current = panel
         panel = nil
         current?.hide(animated: animated)
