@@ -29,8 +29,12 @@ final class BarFit: ObservableObject {
     /// Each step taken, in order: the last in is the first back out.
     private enum Step: Equatable { case shorten, collapse }
     private var order: [(id: ObjectIdentifier, step: Step)] = []
-    /// While a label is out under the pointer, nothing moves.
-    private var hovering = 0
+    /// The widgets under the pointer, and since when: while a label is out
+    /// under it, nothing moves. Kept by widget rather than counted, because a
+    /// widget that goes while the pointer is on it (what's playing, when the
+    /// music stops) never hears it leave — a count stuck above zero froze the
+    /// fit for good.
+    private var hovered: [ObjectIdentifier: Date] = [:]
     private var pending: Set<String> = []
 
     /// A pool of runs that share some room: `keys` are its runs.
@@ -52,8 +56,18 @@ final class BarFit: ObservableObject {
         settleSoon(pool)
     }
 
-    func hover(_ inside: Bool) {
-        hovering = max(0, hovering + (inside ? 1 : -1))
+    func hover(_ model: WidgetModel, _ inside: Bool) {
+        hovered[ObjectIdentifier(model)] = inside ? Date() : nil
+    }
+
+    /// Whether a label in `pool` is out under the pointer now: a widget still
+    /// on the bar, hovered within the last few seconds.
+    private func hovering(in pool: Pool) -> Bool {
+        hovered = hovered.filter { Date().timeIntervalSince($0.value) < 10 }
+        return pool.runtimes.contains { runtime in
+            let model = runtime.model
+            return hovered[ObjectIdentifier(model)] != nil && !model.hidden && !model.switchedOff
+        }
     }
 
     func isCollapsed(_ model: WidgetModel) -> Bool { collapsed.contains(ObjectIdentifier(model)) }
@@ -70,7 +84,7 @@ final class BarFit: ObservableObject {
 
     /// One step towards fitting: collapse one widget, or bring one back.
     private func settle(_ pool: Pool) {
-        guard hovering == 0, let room = rooms[pool.name] else { return }
+        guard !hovering(in: pool), let room = rooms[pool.name] else { return }
         let want = pool.keys.compactMap { ideals[$0] }.reduce(0, +)
         let members = Set(pool.runtimes.map { ObjectIdentifier($0.model) })
         if let last = lastCollapse[pool.name] {

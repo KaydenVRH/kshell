@@ -210,7 +210,7 @@ struct BarRegion: View {
     /// From the bar's `BarFit`, as values, so the run redraws when they change.
     var collapsed: Set<ObjectIdentifier> = []
     var shortened: Set<ObjectIdentifier> = []
-    var onHover: ((Bool) -> Void)?
+    var onHover: ((WidgetModel, Bool) -> Void)?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -219,7 +219,7 @@ struct BarRegion: View {
                                theme: viewModel.theme, pill: pill, compact: compact,
                                collapsed: collapsed.contains(ObjectIdentifier(runtime.model)),
                                shortened: shortened.contains(ObjectIdentifier(runtime.model)),
-                               onHover: onHover)
+                               onHover: onHover.map { hover in { [model = runtime.model] in hover(model, $0) } })
             }
         }
     }

@@ -225,7 +225,7 @@ public struct BarView: View {
                     pill: pill,
                     collapsed: fit.isCollapsed(runtime.model),
                     shortened: fit.isShortened(runtime.model),
-                    onHover: fit.hover
+                    onHover: { [fit, model = runtime.model] inside in fit.hover(model, inside) }
                 )
             }
         }
