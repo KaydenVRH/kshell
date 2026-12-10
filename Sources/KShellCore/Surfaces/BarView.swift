@@ -194,6 +194,7 @@ public struct BarView: View {
                 Color.clear.frame(width: notchWidth)
                 region(viewModel.right)
                     .fixedSize()
+                    .calloutsOpen(.leading)
                     .fitting(fit, key: "right", pool: right)
                     .frame(width: half, alignment: .trailing)
                     .fittingRoom(fit, pool: right)
@@ -207,7 +208,7 @@ public struct BarView: View {
                 Spacer(minLength: 0)
                 region(viewModel.center).fixedSize().fitting(fit, key: "center", pool: all)
                 Spacer(minLength: 0)
-                region(viewModel.right).fixedSize().fitting(fit, key: "right", pool: all)
+                region(viewModel.right).fixedSize().calloutsOpen(.leading).fitting(fit, key: "right", pool: all)
             }
             .frame(maxWidth: .infinity)
             .fittingRoom(fit, pool: all)
@@ -273,13 +274,13 @@ struct WidgetItemView: View {
                         )
                         .layoutPriority(1)
                     }
-                    if model.name == NowPlayingWidget.name, !model.label.isEmpty, !collapsed || hovered {
+                    if model.name == NowPlayingWidget.name, !model.label.isEmpty, !collapsed {
                         // the song, or (alt-p) the line of it being sung
                         NowPlayingLabel(song: shownLabel,
                                         font: .custom(appearance.fontFamily, size: appearance.fontSize),
                                         colour: labelColor, accent: theme.accent?.color ?? .accentColor,
                                         width: compact ? 200 : 250)
-                    } else if !model.label.isEmpty && (((!compact || keepsLabel) && !collapsed) || hovered) {
+                    } else if !model.label.isEmpty && inlineLabel {
                         Text(shownLabel)
                             .font(.custom(appearance.fontFamily, size: appearance.fontSize))
                             .foregroundColor(labelColor)
@@ -349,7 +350,7 @@ struct WidgetItemView: View {
                 .contentShape(Rectangle())
                 // where it is, for a panel to unfold out of it
                 .background(AnchorProbe(keys: anchorKeys))
-                .scaleEffect(hovered && model.action != nil ? 1.08 : 1)
+                .scaleEffect(hovered && callout == nil && model.action != nil ? 1.08 : 1)
                 .offset(x: jolt)
                 .onHover { inside in
                     hovered = inside
@@ -363,12 +364,82 @@ struct WidgetItemView: View {
                 }
                 .animation(.kHover, value: hovered)
                 .onTapGesture { model.action?() }
+                // the label it can't show in full, over its neighbours: they
+                // never move, so the pointer stays on what it's on
+                .overlay { if let callout { calloutView(callout) } }
+                .animation(.easeOut(duration: 0.14), value: callout)
+                .zIndex(callout == nil ? 0 : 1)
+                .onAppear { if BarPreview.hovering.map({ $0 == model.spec.type || $0 == model.name }) == true { hovered = true } }
                 .transition(.scale(scale: 0.4).combined(with: .opacity))
             }
         }
     }
 
     private var neonHover: Bool { hovered && Neon.isNeon(theme) }
+
+    /// Which way a hovered widget's label opens, and what it's drawn on.
+    @Environment(\.barCalloutEdge) private var calloutEdge
+    @Environment(\.barCalloutFill) private var calloutFill
+
+    /// Whether the label shows in the bar. Never because of the pointer: a
+    /// label sliding out in place pushed the widgets beside it along, out
+    /// from under the pointer, and the next one under it did the same —
+    /// the bar jittered from one to the next.
+    private var inlineLabel: Bool { (!compact || keepsLabel) && !collapsed }
+
+    /// What shows over the neighbours under the pointer: the label, when the
+    /// bar has only the icon or a cut-down label; for the lyrics, the song.
+    private var callout: String? {
+        guard hovered, !model.label.isEmpty else { return nil }
+        let full = model.label.count > 90 ? String(model.label.prefix(89)) + "…" : model.label
+        if model.name == NowPlayingWidget.name, inlineLabel,
+           NowPlayingWidget.shared.mode == .lyrics, BarLyrics.shared.current != nil {
+            return full
+        }
+        if !inlineLabel { return full }
+        return shownLabel == model.label ? nil : full
+    }
+
+    /// The widget again, whole, on a piece of the bar over its neighbours:
+    /// its icon where it was, the label out the open side.
+    private func calloutView(_ text: String) -> some View {
+        let opensLeft = calloutEdge == .leading
+        // an icon alone keeps its place; a label being finished keeps reading on
+        let iconFirst = !opensLeft || inlineLabel
+        let accent = theme.accent?.color ?? .white
+        let bg = appearance.background
+        let fill = calloutFill ?? Color(.sRGB, red: bg.r, green: bg.g, blue: bg.b, opacity: 1)
+        let words = Text(text)
+            .font(.custom(appearance.fontFamily, size: appearance.fontSize))
+            .foregroundColor(labelColor)
+            .lineLimit(1)
+            .fixedSize()
+        return GeometryReader { geo in
+            HStack(spacing: model.spacing) {
+                if !iconFirst { words }
+                if duskMoon {
+                    DuskMoonPhase(size: iconSize * 0.78).padding(.horizontal, 2)
+                } else if let icon = model.icon, !icon.isEmpty {
+                    NerdIcon(symbol: icon, fontName: iconFontName, size: iconSize,
+                             color: iconColor, slack: model.spacing)
+                }
+                if iconFirst { words }
+            }
+            .padding(.horizontal, model.paddingX)
+            .padding(.horizontal, model.active ? (Hud.isHud(theme) || Neon.isNeon(theme) ? 7 : 4) : 0)
+            .frame(minWidth: geo.size.width, minHeight: geo.size.height, alignment: iconFirst ? .leading : .trailing)
+            // its own size, however little room the widget has
+            .fixedSize()
+            .background {
+                Capsule().fill(fill)
+                    .overlay(Capsule().strokeBorder(accent.opacity(0.4), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.4), radius: 5)
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: opensLeft ? .trailing : .leading)
+        }
+        .allowsHitTesting(false)
+        .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: opensLeft ? .trailing : .leading)))
+    }
 
     /// What a panel can name this widget by: its type, and its name if it has one.
     private var anchorKeys: [String] {
@@ -381,7 +452,7 @@ struct WidgetItemView: View {
         // a long song title or window name is cut short anywhere; in a
         // compact style, shorter still
         let limit = shortened ? BarFit.shortLength : compact ? 30 : 46
-        guard !hovered, model.label.count > limit else { return model.label }
+        guard model.label.count > limit else { return model.label }
         return String(model.label.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "…"
     }
 
@@ -423,6 +494,42 @@ struct WidgetItemView: View {
     private var labelColor: Color {
         model.labelColor?.color ?? theme.highlight?.color ?? .white
     }
+}
+
+/// Which way a hovered widget's label opens out over its neighbours: away
+/// from the screen's edge, or from the notch it would vanish under.
+private struct BarCalloutEdgeKey: EnvironmentKey {
+    static let defaultValue: HorizontalEdge = .trailing
+}
+
+/// What that label is drawn on; nil for the bar's own colour, made solid.
+private struct BarCalloutFillKey: EnvironmentKey {
+    static let defaultValue: Color? = nil
+}
+
+extension EnvironmentValues {
+    var barCalloutEdge: HorizontalEdge {
+        get { self[BarCalloutEdgeKey.self] }
+        set { self[BarCalloutEdgeKey.self] = newValue }
+    }
+
+    var barCalloutFill: Color? {
+        get { self[BarCalloutFillKey.self] }
+        set { self[BarCalloutFillKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Labels of widgets in here open out to `edge`.
+    func calloutsOpen(_ edge: HorizontalEdge) -> some View {
+        environment(\.barCalloutEdge, edge)
+    }
+}
+
+/// For pictures of the bar (`kshell --render out.png --hover cpu`): a widget
+/// shown as if under the pointer.
+public enum BarPreview {
+    public static var hovering: String?
 }
 
 /// A neon tube striking up: on appearing, a stutter of dark and light before

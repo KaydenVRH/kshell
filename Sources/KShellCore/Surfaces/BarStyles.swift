@@ -56,6 +56,7 @@ struct ShapedBar: View {
                 Color.clear.frame(width: gap)
             }
             half(viewModel.right, key: "right", alignment: .trailing)
+                .calloutsOpen(.leading)
         }
     }
 
@@ -93,7 +94,7 @@ struct ShapedBar: View {
                 HStack(spacing: 0) {
                     pillRun(left, gap: gap).frame(width: half, alignment: .leading).clipped()
                     Color.clear.frame(width: notchWidth + gap * 2)
-                    pillRun(right, gap: gap).frame(width: half, alignment: .trailing).clipped()
+                    pillRun(right, gap: gap).calloutsOpen(.leading).frame(width: half, alignment: .trailing).clipped()
                 }
             } else {
                 HStack(spacing: 0) {
@@ -101,7 +102,7 @@ struct ShapedBar: View {
                     Spacer(minLength: 0)
                     pillRun(Self.groups(viewModel.center), gap: gap)
                     Spacer(minLength: 0)
-                    pillRun(right, gap: gap)
+                    pillRun(right, gap: gap).calloutsOpen(.leading)
                 }
             }
         }
@@ -161,7 +162,7 @@ struct ShapedBar: View {
                         .frame(width: 4, height: 4)
                         .padding(.horizontal, 9)
                 }
-                region(run)
+                region(run).calloutsOpen(i > 0 && i == runs.count - 1 ? .leading : .trailing)
             }
         }
         .padding(.horizontal, appearance.paddingX + 4)
@@ -243,6 +244,7 @@ struct BarRegions: View {
                     .clipped()
                 Color.clear.frame(width: notchWidth)
                 BarRegion(runtimes: viewModel.right, viewModel: viewModel, pill: pill)
+                    .calloutsOpen(.leading)
                     .frame(width: half, alignment: .trailing)
                     .clipped()
             }
@@ -253,6 +255,7 @@ struct BarRegions: View {
                 BarRegion(runtimes: viewModel.center, viewModel: viewModel, pill: pill)
                 Spacer(minLength: 0)
                 BarRegion(runtimes: viewModel.right, viewModel: viewModel, pill: pill)
+                    .calloutsOpen(.leading)
             }
         }
     }
@@ -337,6 +340,7 @@ struct NotchWings: View {
             HStack(spacing: 0) {
                 BarRegion(runtimes: viewModel.left, viewModel: viewModel, pill: pill, compact: true)
                     .fixedSize()
+                    .calloutsOpen(.leading)
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { leftWidth = $0 }
                     .padding(.trailing, Self.inner)
                     .frame(width: half, alignment: .trailing)
@@ -350,6 +354,7 @@ struct NotchWings: View {
                     .clipped()
             }
             .frame(height: height)
+            .environment(\.barCalloutFill, .black)
         }
         .frame(width: size.width, height: size.height, alignment: .top)
         .animation(.spring(response: 0.5, dampingFraction: 0.78), value: left)

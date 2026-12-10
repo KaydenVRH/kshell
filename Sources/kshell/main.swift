@@ -267,6 +267,10 @@ if let index = arguments.firstIndex(of: "--render") {
        let style = BarStyle(rawValue: arguments[at + 1]) {
         viewModel.tryOn(style)
     }
+    // `--hover cpu`: that widget as if under the pointer
+    if let at = arguments.firstIndex(of: "--hover"), arguments.count > at + 1 {
+        BarPreview.hovering = arguments[at + 1]
+    }
     let appearance = viewModel.appearance
     let renderHeight = arguments.count > index + 2
         ? (Double(arguments[index + 2]) ?? appearance.height)
