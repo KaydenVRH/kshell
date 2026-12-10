@@ -56,11 +56,30 @@ public final class NowPlayingWidget: ObservableObject {
 final class BarLyrics: ObservableObject {
     static let shared = BarLyrics()
 
-    /// The line being sung ("" in an instrumental gap); nil before the first,
-    /// or without synced lyrics.
-    @Published private(set) var line: String?
-    /// Which line it is, so a repeated chorus still rolls in anew.
-    @Published private(set) var index: Int?
+    /// A line, and when it's sung.
+    struct Current: Equatable {
+        /// Which line it is, so a repeated chorus still rolls in anew.
+        let index: Int
+        /// The words ("" in an instrumental gap).
+        let text: String
+        /// When it starts, and when the next one does (seconds into the song).
+        let start: Double
+        let end: Double
+        /// Where the song starts in its file.
+        let offset: Double
+
+        /// How far through its words the singing is, 0…1. Lyrics only say
+        /// when a line starts, so it's paced at a singing speed — about
+        /// thirteen letters a second — and never past the next line.
+        func progress(at position: Double) -> Double {
+            let now = position - offset
+            let singing = min(max(end - start, 0.3), max(1.0, Double(text.count) / 13))
+            return min(1, max(0, (now - start) / singing))
+        }
+    }
+
+    /// The line being sung; nil before the first, or without synced lyrics.
+    @Published private(set) var current: Current?
 
     private var timer: Timer?
     private var watches: Set<AnyCancellable> = []
@@ -77,17 +96,21 @@ final class BarLyrics: ObservableObject {
         timer?.invalidate()
         timer = nil
         guard let lyrics, lyrics.synced else {
-            index = nil
-            line = nil
+            current = nil
             return
         }
         let tick = { [weak self] in
             guard let self else { return }
             let player = MusicPlayer.shared
             let now = lyrics.line(at: player.livePosition() - lyrics.offset)
-            guard now != self.index else { return }
-            self.index = now
-            self.line = now.map { lyrics.lines[$0].text }
+            guard now != self.current?.index else { return }
+            self.current = now.map { at in
+                let line = lyrics.lines[at]
+                let next = lyrics.lines.dropFirst(at + 1).first { $0.time != nil }?.time
+                let start = line.time ?? 0
+                return Current(index: at, text: line.text, start: start,
+                               end: next ?? start + 6, offset: lyrics.offset)
+            }
         }
         tick()
         let timer = Timer(timeInterval: 0.1, repeats: true) { _ in tick() }
@@ -114,10 +137,10 @@ struct NowPlayingLabel: View {
     @ObservedObject private var lyrics = BarLyrics.shared
 
     var body: some View {
-        if widget.mode == .lyrics, let index = lyrics.index, let line = lyrics.line {
+        if widget.mode == .lyrics, let current = lyrics.current {
             ZStack(alignment: .leading) {
-                LyricTicker(text: line.isEmpty ? "♪" : line, font: font, colour: colour, width: width)
-                    .id(index)
+                LyricTicker(current: current, font: font, colour: colour, width: width)
+                    .id(current.index)
                     .transition(.asymmetric(
                         insertion: .offset(y: 14).combined(with: .opacity),
                         removal: .offset(y: -14).combined(with: .opacity)
@@ -125,7 +148,7 @@ struct NowPlayingLabel: View {
             }
             .frame(width: width, alignment: .leading)
             .clipped()
-            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: index)
+            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: current.index)
         } else {
             Text(song)
                 .font(font)
@@ -137,55 +160,70 @@ struct NowPlayingLabel: View {
     }
 }
 
-/// One line in a window `width` wide: as it is when it fits, and otherwise
-/// held a moment, scrolled through to its end, and held there, its ends fading
-/// where the window cuts them.
+/// One line in a window `width` wide, following the singing: the words
+/// sung so far fill in at full colour, those to come wait dimmer, and a line
+/// too long for the window scrolls along with the words, keeping the one
+/// being sung in view — its cut ends fading.
 struct LyricTicker: View {
-    let text: String
+    let current: BarLyrics.Current
     let font: Font
     let colour: Color
     let width: CGFloat
+    @ObservedObject private var player = MusicPlayer.shared
     @State private var length: CGFloat = 0
-    @State private var shift: CGFloat = 0
 
-    /// Points a second: slow enough to read as it goes.
-    static let speed: CGFloat = 38
-
-    private var overflow: CGFloat { max(0, length - width) }
+    /// Where in the window the words being sung are kept, once the line has
+    /// to scroll to keep them in view.
+    static let readingPoint: CGFloat = 0.45
 
     var body: some View {
-        Text(text)
-            .font(font)
-            .foregroundColor(colour)
-            .lineLimit(1)
-            .fixedSize()
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { measured in
-                guard abs(measured - length) > 0.5 else { return }
-                length = measured
-                scroll()
-            }
-            .offset(x: shift)
-            .frame(width: width, alignment: .leading)
-            .clipped()
-            .mask {
-                // the cut ends fade, the start only once it has scrolled off
-                HStack(spacing: 0) {
-                    LinearGradient(colors: [shift < 0 ? .clear : .black, .black], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: 10)
-                    Color.black
-                    LinearGradient(colors: [.black, overflow + shift > 1 ? .clear : .black], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: 14)
+        // a gap is a note, and nothing to follow
+        if current.text.isEmpty {
+            Text("♪").font(font).foregroundColor(colour.opacity(0.7))
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !player.isPlaying)) { _ in
+                let progress = CGFloat(current.progress(at: player.livePosition()))
+                let reach = progress * length
+                let overflow = max(0, length - width)
+                let shift = -min(overflow, max(0, reach - width * Self.readingPoint))
+                ZStack(alignment: .leading) {
+                    words.foregroundColor(colour.opacity(0.45))
+                    words.foregroundColor(colour)
+                        .mask { sung(reach) }
                 }
+                .fixedSize()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { length = $0 }
+                .offset(x: shift)
+                .frame(width: width, alignment: .leading)
+                .clipped()
+                .mask { ends(scrolled: shift < -0.5, more: overflow + shift > 1) }
             }
+        }
     }
 
-    private func scroll() {
-        var still = Transaction()
-        still.disablesAnimations = true
-        withTransaction(still) { shift = 0 }
-        guard overflow > 1 else { return }
-        withAnimation(.linear(duration: Double(overflow / Self.speed)).delay(0.9)) {
-            shift = -overflow
+    private var words: Text {
+        Text(current.text).font(font)
+    }
+
+    /// The part sung so far, with a soft leading edge.
+    private func sung(_ reach: CGFloat) -> some View {
+        let soft: CGFloat = 10
+        let total = max(length, 1)
+        return LinearGradient(stops: [
+            .init(color: .black, location: 0),
+            .init(color: .black, location: max(0, min(1, (reach - soft) / total))),
+            .init(color: .clear, location: max(0.0001, min(1, (reach + soft) / total))),
+        ], startPoint: .leading, endPoint: .trailing)
+    }
+
+    /// The window's ends fade where they cut the line.
+    private func ends(scrolled: Bool, more: Bool) -> some View {
+        HStack(spacing: 0) {
+            LinearGradient(colors: [scrolled ? .clear : .black, .black], startPoint: .leading, endPoint: .trailing)
+                .frame(width: 10)
+            Color.black
+            LinearGradient(colors: [.black, more ? .clear : .black], startPoint: .leading, endPoint: .trailing)
+                .frame(width: 14)
         }
     }
 }

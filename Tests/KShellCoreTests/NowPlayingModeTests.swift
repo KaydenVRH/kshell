@@ -25,3 +25,30 @@ final class NowPlayingModeTests: XCTestCase {
         XCTAssertEqual(NowPlayingWidget(defaults: store).mode, .lyrics)
     }
 }
+
+final class BarLyricsPacingTests: XCTestCase {
+    private let alphabet = "abcdefghijklmnopqrstuvwxyz"   // 26 letters: two seconds' singing
+
+    func testALineFillsAtASingingPace() {
+        let line = BarLyrics.Current(index: 0, text: alphabet, start: 10, end: 20, offset: 0)
+        XCTAssertEqual(line.progress(at: 9), 0)
+        XCTAssertEqual(line.progress(at: 11), 0.5, accuracy: 0.001)
+        XCTAssertEqual(line.progress(at: 12), 1)
+        // then waits, sung, for the next
+        XCTAssertEqual(line.progress(at: 18), 1)
+    }
+
+    /// A long line in a short gap is sung by the time the next one starts.
+    func testNeverRunsPastTheNextLine() {
+        let long = String(repeating: alphabet, count: 5)
+        let line = BarLyrics.Current(index: 3, text: long, start: 0, end: 3, offset: 0)
+        XCTAssertEqual(line.progress(at: 1.5), 0.5, accuracy: 0.001)
+        XCTAssertEqual(line.progress(at: 3), 1)
+    }
+
+    /// An album's song starts partway into its file.
+    func testFollowsAnAlbumsSong() {
+        let line = BarLyrics.Current(index: 0, text: alphabet, start: 10, end: 20, offset: 600)
+        XCTAssertEqual(line.progress(at: 611), 0.5, accuracy: 0.001)
+    }
+}

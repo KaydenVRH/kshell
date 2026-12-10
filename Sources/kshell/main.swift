@@ -321,6 +321,13 @@ if let index = arguments.firstIndex(of: "--render") {
     exit(0)
 }
 
+// `--render-bar-lyric out.png`: the bar's lyric line at points through a line.
+if let index = arguments.firstIndex(of: "--render-bar-lyric"), arguments.count > index + 1 {
+    let ok = BarLyricPicture.render(to: URL(fileURLWithPath: arguments[index + 1]), progress: [0, 0.15, 0.4, 0.7, 1])
+    print(ok ? "wrote \(arguments[index + 1])" : "couldn't draw it")
+    exit(ok ? 0 : 1)
+}
+
 // `--render-lyrics out.png "Artist - Title" seconds`: the music panel's
 // lyrics tab, as it looks that far into the song.
 if let index = arguments.firstIndex(of: "--render-lyrics"), arguments.count > index + 3 {

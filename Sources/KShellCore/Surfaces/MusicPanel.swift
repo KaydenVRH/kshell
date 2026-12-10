@@ -1988,3 +1988,37 @@ public enum LyricsPicture {
         return (try? data.write(to: file)) != nil
     }
 }
+
+/// Pictures of the bar's lyric line partway through a line of made-up words
+/// (`kshell --render-bar-lyric`): the player is read where it stands, and the
+/// line placed so it's `progress` of the way through.
+public enum BarLyricPicture {
+    public static func render(to file: URL, progress: [Double]) -> Bool {
+        let config = ConfigLoader().config
+        let text = "a long made-up line of words to see the window follow along as it is sung"
+        let singing = Double(text.count) / 13
+        let now = MusicPlayer.shared.livePosition()
+        let rows = progress.map { p in
+            let line = BarLyrics.Current(index: 0, text: text, start: now - p * singing, end: now + 30, offset: 0)
+            return LyricTicker(current: line, font: .custom(config.bar.fontFamily, size: config.bar.fontSize),
+                               colour: config.theme.highlight?.color ?? .white, width: 250)
+                .frame(width: 290, height: 30)
+        }
+        let view = VStack(alignment: .leading, spacing: 6) { ForEach(Array(rows.enumerated()), id: \.offset) { $0.element } }
+            .padding(10)
+            .background(Color(red: 0.08, green: 0.09, blue: 0.13))
+        let size = NSSize(width: 310, height: CGFloat(progress.count) * 36 + 20)
+        let host = NSHostingView(rootView: view)
+        host.frame = NSRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        for _ in 0..<6 {
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return false }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        guard let data = rep.representation(using: NSBitmapImageRep.FileType.png, properties: [:]) else { return false }
+        return (try? data.write(to: file)) != nil
+    }
+}
