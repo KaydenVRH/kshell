@@ -40,7 +40,16 @@ final class WorkspacesMonitor {
             }
         }
         startPollingIfNeeded()
-        queue.async { [weak self] in self?.poll() }
+        queue.async { [weak self] in
+            guard let self else { return }
+            // A widget built after the last change (a bar rebuilt by a config
+            // reload) hears what's already known: `publish` only speaks up
+            // when something changes, and nothing may for a while.
+            if let known = self.last {
+                DispatchQueue.main.async { self.observers[token]?(known) }
+            }
+            self.poll()
+        }
     }
 
     func unsubscribe(_ token: ObjectIdentifier) {
