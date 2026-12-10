@@ -89,6 +89,9 @@ public final class ShellController {
         notchMoments?.start()
         // the words of whatever plays, looked up as each song starts
         MusicLyrics.shared.start()
+        // the now-playing widget as it was left (hidden, maybe)
+        _ = BarLyrics.shared
+        if NowPlayingWidget.shared.mode == .hidden { viewModel.setWidget(NowPlayingWidget.name, on: false) }
         followVolumeKeys()
         makeMediaCenter()
         makeMusicLauncher()
@@ -266,6 +269,12 @@ public final class ShellController {
         eventTokens.append(bus.observe("bar_style_toggle") { [weak self] _ in self?.barDeck?.toggle() })
         eventTokens.append(bus.observe("bar_style_open") { [weak self] _ in self?.barDeck?.show() })
         eventTokens.append(bus.observe("bar_style_close") { [weak self] _ in self?.barDeck?.hide() })
+        // alt-p: the now-playing widget shows the song, then the line being
+        // sung, then nothing, and round again.
+        eventTokens.append(bus.observe("now_playing_cycle") { [weak self] _ in
+            let mode = NowPlayingWidget.shared.cycle()
+            self?.viewModel.setWidget(NowPlayingWidget.name, on: mode != .hidden)
+        })
         // `notch_moment track|volume|reminder <text>`: the island shows one now.
         eventTokens.append(bus.observe("notch_moment") { [weak self] payload in
             self?.notchMoments?.demo(payload.trimmingCharacters(in: .whitespacesAndNewlines))

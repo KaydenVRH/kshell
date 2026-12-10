@@ -183,9 +183,14 @@ and on with `kshell trigger widget_toggle <name>` (also `widget_hide`,
 
 The example config's now-playing widget is a `script` widget running
 `scripts/widgets/now_playing.sh`, which shows kshell's own player, termusic, or
-whatever macOS says is playing. It's named `now_playing`, so
-`kshell trigger widget_toggle now_playing` (alt-p in the suggested AeroSpace
-bindings) hides and shows it.
+whatever macOS says is playing. It's named `now_playing`, and
+`kshell trigger now_playing_cycle` (alt-p in the suggested AeroSpace bindings)
+steps it through three ways of being: the song; the line of it being sung —
+for a song of kshell's own player with synced lyrics (see the music panel's
+Lyrics tab), in a window of fixed width that a long line scrolls through,
+each new line rolling up into it, and the song again where there are none —
+and hidden. The choice outlives a restart. `kshell trigger widget_toggle
+now_playing` still just hides and shows it.
 
 ## `[border]` — the frame
 
