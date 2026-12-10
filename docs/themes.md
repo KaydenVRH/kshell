@@ -1,13 +1,18 @@
 # Themes
 
-A theme is a palette and, for the twelve flagships, a whole look. Putting one on
-re-colours kshell and dresses the rest of the setup to match, all at once.
+kshell is driven by **Chameleon**: a theme with no colours of its own, built
+each time from the wallpaper on the desktop. Pick a wallpaper (alt-w — or
+alt-t, which deals the wallpapers while Chameleon is the only theme) and
+kshell, the terminal, the editor and everything else re-colour to match it.
 
 ```sh
-kshell theme                 # list them; * marks the one you're wearing
-kshell theme Eclipse         # put one on
-kshell trigger theme_launcher_toggle   # or pick one from the menu (alt-t)
+kshell theme                         # what you're wearing
+kshell trigger theme_apply Chameleon # read the wallpaper on now again (alt-shift-t)
+kshell palette [picture]             # what it would take from a picture
 ```
+
+The older themes — the flagships and the calm ones — are archived; see
+[Archived themes](#archived-themes).
 
 ## What changes
 
@@ -26,7 +31,82 @@ Only the values change: comments and layout in every file are left as they
 were. Anything a theme doesn't name is skipped, and a target whose file isn't
 there is reported in the menu rather than created.
 
-## The twelve flagships
+## Chameleon
+
+**Chameleon** has no colours of its own. Put on, it reads the wallpaper on
+the desktop (the still, a frame of the video, or a still of lwp's shader) and
+builds a whole scheme from it, the same table the calm themes are made from:
+the ground and the text, three colours of the picture's own for anything that
+moves, the syntax, and the terminal's sixteen, their usual hues leaned toward
+the picture's. A light picture makes a light scheme. The colours are found by
+grouping the picture's pixels in OKLab, once over the whole picture and once
+over its most colourful fifth, so a lake's teal or a sign's neon isn't
+averaged into grey (`Services/WallpaperPalette.swift`).
+
+It writes `~/.config/kshell/chameleon.json` (the palette, and the picture it
+came from), `chameleon.conf` beside kitty.conf and
+`~/.claude/themes/chameleon.json`. Neovim's `chameleon` colorscheme, ked,
+yt-tui and recall read the JSON, and read it again whenever it changes, so a
+running editor changes with the wallpaper. tmux, the window borders and
+kshell itself take it from the `[theme]` section, as with any theme; kshell
+wears the calm look.
+
+Change the wallpaper while wearing it and everything follows. In the
+wallpaper deck, `c` puts the picture on and Chameleon with it. `kshell
+palette [picture]` prints what it would take from a picture, the wallpaper by
+default. A theme opts in with `from_wallpaper = true`:
+
+```toml
+[[theme_launcher.themes]]
+name           = "Chameleon"
+from_wallpaper = true
+kitty          = "chameleon.conf"
+nvim           = "chameleon"
+claude         = "chameleon"
+effects        = "calm"
+```
+
+## Animations off
+
+`kshell trigger animations_toggle` (or the `animations` bar widget) switches
+off everything kshell animates: menus simply appear and go, workspace
+switches jump, and the themes' switch-ins, flashes and pointer trails stay
+away. It stays off across restarts until you switch it on again. Live
+wallpapers keep moving; pick a still one for a completely still screen.
+
+Every theme respects macOS's **Reduce motion** setting the same way: menus
+then simply appear.
+
+## The matching files
+
+The flagships name files for the other tools:
+
+| Tool | Where kshell looks | Example |
+|---|---|---|
+| kitty | next to `kitty.conf` | `~/.config/kitty/eclipse.conf` |
+| neovim | a colorscheme | `~/.config/nvim/colors/eclipse.lua` |
+| Claude Code | a custom theme | `~/.claude/themes/eclipse.json` |
+| lwp | a built-in shader | `lwp set-builtin eclipse` |
+
+kshell ships them all. `kshell setup` copies them in for whichever of
+kitty, neovim and Claude Code you have, and `kshell setup themes` copies them
+all; neither ever replaces a file that's already there, so your own version of a
+theme wins. If `kitty.conf` has no `include` line, the first theme you put on
+adds one at the top.
+
+## Archived themes
+
+kshell used to come with a shelf of themes to switch between; it's driven by
+Chameleon now, and they're archived: the flagships and the calm ones, with
+their variants. Their entries are in `config/themes-archive.toml` (and, for an
+install that had them, `~/.config/kshell/themes-archive.toml`), which kshell
+doesn't read. To wear one again, copy its `[[theme_launcher.themes]]` block
+into your config: its kitty, neovim and Claude Code files still ship in
+`themes/`, its live wallpaper is still one of lwp's shaders, and its look —
+the panels, the bar's trim, the motion — is still in kshell. With more than
+one theme in the config, alt-t deals them as cards again.
+
+### The flagships
 
 Each one switching in, then opening the app launcher in its own style:
 
@@ -129,7 +209,7 @@ is a frame of that same scene.
   `dusk-rings` (a ringed giant and its moons) and `dusk` (the evening over a
   lake).
 
-## The calm themes
+### The calm themes
 
 **Paper** and **Moss** are everyday themes: as quick as Solitude, but warm.
 They share one look and differ in colour. Each has two colours that meet, its
@@ -151,69 +231,6 @@ go.
 Their kitty, neovim and Claude files, and Dusk's, are built by
 `scripts/calm-themes.py` from one table of palettes. Any theme of your own
 can wear the look with `effects = "calm"`.
-
-## Chameleon
-
-**Chameleon** has no colours of its own. Put on, it reads the wallpaper on
-the desktop (the still, a frame of the video, or a still of lwp's shader) and
-builds a whole scheme from it, the same table the calm themes are made from:
-the ground and the text, three colours of the picture's own for anything that
-moves, the syntax, and the terminal's sixteen, their usual hues leaned toward
-the picture's. A light picture makes a light scheme. The colours are found by
-grouping the picture's pixels in OKLab, once over the whole picture and once
-over its most colourful fifth, so a lake's teal or a sign's neon isn't
-averaged into grey (`Services/WallpaperPalette.swift`).
-
-It writes `~/.config/kshell/chameleon.json` (the palette, and the picture it
-came from), `chameleon.conf` beside kitty.conf and
-`~/.claude/themes/chameleon.json`. Neovim's `chameleon` colorscheme, ked,
-yt-tui and recall read the JSON, and read it again whenever it changes, so a
-running editor changes with the wallpaper. tmux, the window borders and
-kshell itself take it from the `[theme]` section, as with any theme; kshell
-wears the calm look.
-
-Change the wallpaper while wearing it and everything follows. In the
-wallpaper deck, `c` puts the picture on and Chameleon with it. `kshell
-palette [picture]` prints what it would take from a picture, the wallpaper by
-default. A theme opts in with `from_wallpaper = true`:
-
-```toml
-[[theme_launcher.themes]]
-name           = "Chameleon"
-from_wallpaper = true
-kitty          = "chameleon.conf"
-nvim           = "chameleon"
-claude         = "chameleon"
-effects        = "calm"
-```
-
-## Animations off
-
-`kshell trigger animations_toggle` (or the `animations` bar widget) switches
-off everything kshell animates: menus simply appear and go, workspace
-switches jump, and the themes' switch-ins, flashes and pointer trails stay
-away. It stays off across restarts until you switch it on again. Live
-wallpapers keep moving; pick a still one for a completely still screen.
-
-Every theme respects macOS's **Reduce motion** setting the same way: menus
-then simply appear.
-
-## The matching files
-
-The flagships name files for the other tools:
-
-| Tool | Where kshell looks | Example |
-|---|---|---|
-| kitty | next to `kitty.conf` | `~/.config/kitty/eclipse.conf` |
-| neovim | a colorscheme | `~/.config/nvim/colors/eclipse.lua` |
-| Claude Code | a custom theme | `~/.claude/themes/eclipse.json` |
-| lwp | a built-in shader | `lwp set-builtin eclipse` |
-
-kshell ships them all. `kshell setup` copies them in for whichever of
-kitty, neovim and Claude Code you have, and `kshell setup themes` copies them
-all; neither ever replaces a file that's already there, so your own version of a
-theme wins. If `kitty.conf` has no `include` line, the first theme you put on
-adds one at the top.
 
 ## Writing your own
 

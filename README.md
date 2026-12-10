@@ -67,8 +67,9 @@ If Homebrew says the tap isn't trusted: `brew trust --formula kaydenvrh/tap/kshe
    `~/.aerospace.toml`: the workspace event that keeps the bar in step, and the
    `alt-<n>` / `alt-shift-<n>` bindings that make switches and moves animate.
    [Workspaces](docs/workspaces.md) has the rest of the bindings worth having.
-2. **Pick a theme.** `kshell theme` lists them; `kshell theme Eclipse` puts one
-   on, or open the picker with `kshell trigger theme_launcher_toggle`.
+2. **Pick a wallpaper.** kshell's theme is Chameleon, built from the wallpaper:
+   pick one with `kshell trigger wallpaper_launcher_toggle` (alt-w) and
+   everything re-colours to match. See [Themes](docs/themes.md).
 3. **Make the bar yours.** Edit `~/.config/kshell/config.toml`; kshell reloads
    it the moment you save. [Configuration](docs/configuration.md) covers every
    section.
@@ -79,7 +80,7 @@ If Homebrew says the tap isn't trusted: `brew trust --formula kaydenvrh/tap/kshe
 |---|---|
 | [Configuration](docs/configuration.md) | The config file, section by section: the bar, widgets, colours, the frame, every menu's settings |
 | [Menus and features](docs/features.md) | What each menu does and how to drive it: launchers, clipboard, calendar, dashboard, Claude, music, notifications… |
-| [Themes](docs/themes.md) | The twelve flagship themes, what switching one changes, and writing your own |
+| [Themes](docs/themes.md) | Chameleon (kshell's theme, made from the wallpaper), what it changes, the archived themes, and writing your own |
 | [Workspaces](docs/workspaces.md) | AeroSpace, animated switches and moves, live wallpapers behind them |
 | [Scripting](docs/scripting.md) | The `kshell` command, every event, JavaScript and shell widgets, notifications from scripts and agents |
 | [How it fits together](docs/ecosystem.md) | kshell with AeroSpace, lwp, yt-tui and the dotfiles |
