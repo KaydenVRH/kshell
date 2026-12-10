@@ -25,6 +25,8 @@ public final class ShellController {
     private var barDeck: BarDeck?
     /// The notch's island growing to show what just happened.
     private var notchMoments: NotchMoments?
+    /// A real terminal in a panel, for the quick command (alt-enter).
+    private var quickTerminal: QuickTerminal?
     private var mediaCenter: MediaIsland?
     private var musicLauncher: MusicPanel?
     private var musicLibrary: MusicLibrary?
@@ -83,6 +85,7 @@ public final class ShellController {
         makeWallpaperLauncher()
         makeThemeLauncher()
         makeBarDeck()
+        quickTerminal = QuickTerminal(viewModel: viewModel)
         notchMoments = NotchMoments(viewModel: viewModel) { [weak self] in
             self?.notificationToast?.showing ?? false
         }
@@ -134,6 +137,7 @@ public final class ShellController {
             self.makeWorkspaceTransition()
             self.rebuildBars(fade: true)
             self.followVolumeKeys()
+            self.quickTerminal?.themeChanged()
         }
     }
 
@@ -269,6 +273,10 @@ public final class ShellController {
         eventTokens.append(bus.observe("bar_style_toggle") { [weak self] _ in self?.barDeck?.toggle() })
         eventTokens.append(bus.observe("bar_style_open") { [weak self] _ in self?.barDeck?.show() })
         eventTokens.append(bus.observe("bar_style_close") { [weak self] _ in self?.barDeck?.hide() })
+        // alt-enter: the quick terminal.
+        eventTokens.append(bus.observe("terminal_toggle") { [weak self] _ in self?.quickTerminal?.toggle() })
+        eventTokens.append(bus.observe("terminal_open") { [weak self] _ in self?.quickTerminal?.show() })
+        eventTokens.append(bus.observe("terminal_close") { [weak self] _ in self?.quickTerminal?.hide() })
         // alt-p: the now-playing widget shows the song, then the line being
         // sung, then nothing, and round again.
         eventTokens.append(bus.observe("now_playing_cycle") { [weak self] _ in

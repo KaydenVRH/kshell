@@ -16,12 +16,15 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/LebJe/TOMLKit.git", from: "0.6.0"),
+        // The quick terminal's emulator (MIT): a real xterm, PTY and all.
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm", .upToNextMinor(from: "1.21.0")),
     ],
     targets: [
         .target(
             name: "KShellCore",
             dependencies: [
                 .product(name: "TOMLKit", package: "TOMLKit"),
+                .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),

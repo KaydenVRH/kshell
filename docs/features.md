@@ -162,6 +162,20 @@ random. See [Themes](themes.md).
 `theme_launcher_toggle` — and `theme_grid_toggle` for the grid of cards it
 replaced, where a theme can be put on and the menu stays open to try the next.
 
+## Quick terminal — `alt-enter`
+
+A real terminal in a panel, for the command you need right now. It's
+SwiftTerm's xterm emulation over a PTY running your login shell, so your
+prompt, PATH and aliases are there, and colours, the mouse and full-screen
+programs (vim, htop, fzf) work. It wears the theme: Chameleon's sixteen
+colours (the ones kitty wears), kitty's font, the panel's glass — in the
+notch's style it unfolds black out of the notch. One shell lives as long as
+kshell: hide the panel mid-command and it's still running when you bring it
+back; `exit` ends it and closes the panel, and the next one starts fresh.
+`⌘C` `⌘V` copy and paste, `⌘A` selects everything, `⌘K` clears.
+
+`terminal_toggle` (also `terminal_open`, `terminal_close`).
+
 ## Bar styles — `alt-shift-s`
 
 Eight ways to cut the bar, as a deck like the themes': strip, plate, float,
