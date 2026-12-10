@@ -277,7 +277,8 @@ struct WidgetItemView: View {
                         // the song, or (alt-p) the line of it being sung
                         NowPlayingLabel(song: shownLabel,
                                         font: .custom(appearance.fontFamily, size: appearance.fontSize),
-                                        colour: labelColor, width: compact ? 200 : 250)
+                                        colour: labelColor, accent: theme.accent?.color ?? .accentColor,
+                                        width: compact ? 200 : 250)
                     } else if !model.label.isEmpty && (((!compact || keepsLabel) && !collapsed) || hovered) {
                         Text(shownLabel)
                             .font(.custom(appearance.fontFamily, size: appearance.fontSize))

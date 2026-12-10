@@ -131,6 +131,8 @@ struct NowPlayingLabel: View {
     let song: String
     let font: Font
     let colour: Color
+    /// The word being sung is lit in this.
+    var accent: Color = .accentColor
     /// How wide the window onto a line is.
     let width: CGFloat
     @ObservedObject private var widget = NowPlayingWidget.shared
@@ -139,7 +141,7 @@ struct NowPlayingLabel: View {
     var body: some View {
         if widget.mode == .lyrics, let current = lyrics.current {
             ZStack(alignment: .leading) {
-                LyricTicker(current: current, font: font, colour: colour, width: width)
+                LyricTicker(current: current, font: font, colour: colour, accent: accent, width: width)
                     .id(current.index)
                     .transition(.asymmetric(
                         insertion: .offset(y: 14).combined(with: .opacity),
@@ -160,14 +162,16 @@ struct NowPlayingLabel: View {
     }
 }
 
-/// One line in a window `width` wide, following the singing: the words
-/// sung so far fill in at full colour, those to come wait dimmer, and a line
-/// too long for the window scrolls along with the words, keeping the one
-/// being sung in view — its cut ends fading.
+/// One line in a window `width` wide, following the singing: the word being
+/// sung lit in the accent, underlined and glowing, the words sung before it
+/// at full colour, those to come dimmer; and a line too long for the window
+/// scrolls along with the words, keeping the one being sung in view — its
+/// cut ends fading. Nothing changes weight, so the line never shifts.
 struct LyricTicker: View {
     let current: BarLyrics.Current
     let font: Font
     let colour: Color
+    var accent: Color = .accentColor
     let width: CGFloat
     @ObservedObject private var player = MusicPlayer.shared
     @State private var length: CGFloat = 0
@@ -186,10 +190,13 @@ struct LyricTicker: View {
                 let reach = progress * length
                 let overflow = max(0, length - width)
                 let shift = -min(overflow, max(0, reach - width * Self.readingPoint))
+                let at = progress >= 1 ? nil : Self.word(in: pieces, at: Int(progress * CGFloat(current.text.count)))
                 ZStack(alignment: .leading) {
-                    words.foregroundColor(colour.opacity(0.45))
-                    words.foregroundColor(colour)
-                        .mask { sung(reach) }
+                    styled(at, glow: false)
+                    // the glow, under the word being sung alone
+                    styled(at, glow: true)
+                        .shadow(color: accent.opacity(0.9), radius: 5)
+                        .shadow(color: accent.opacity(0.5), radius: 10)
                 }
                 .fixedSize()
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { length = $0 }
@@ -201,19 +208,50 @@ struct LyricTicker: View {
         }
     }
 
-    private var words: Text {
-        Text(current.text).font(font)
+    /// The line as words and the spaces between them.
+    private var pieces: [Substring] { Self.pieces(of: current.text) }
+
+    static func pieces(of text: String) -> [Substring] {
+        var out: [Substring] = []
+        var start = text.startIndex
+        var inSpace = text.first?.isWhitespace ?? false
+        for index in text.indices where text[index].isWhitespace != inSpace {
+            out.append(text[start..<index])
+            start = index
+            inSpace.toggle()
+        }
+        if start < text.endIndex { out.append(text[start...]) }
+        return out
     }
 
-    /// The part sung so far, with a soft leading edge.
-    private func sung(_ reach: CGFloat) -> some View {
-        let soft: CGFloat = 10
-        let total = max(length, 1)
-        return LinearGradient(stops: [
-            .init(color: .black, location: 0),
-            .init(color: .black, location: max(0, min(1, (reach - soft) / total))),
-            .init(color: .clear, location: max(0.0001, min(1, (reach + soft) / total))),
-        ], startPoint: .leading, endPoint: .trailing)
+    /// Which piece holds the `at`th letter — the word being sung; in the
+    /// space between two words, the one coming.
+    static func word(in pieces: [Substring], at letter: Int) -> Int? {
+        var count = 0
+        for (i, piece) in pieces.enumerated() {
+            count += piece.count
+            guard letter < count else { continue }
+            if piece.first?.isWhitespace == true { return i + 1 < pieces.count ? i + 1 : nil }
+            return i
+        }
+        return nil
+    }
+
+    /// The line, each word in its colour; for the glow, only the word being
+    /// sung shows.
+    private func styled(_ at: Int?, glow: Bool) -> Text {
+        pieces.enumerated().reduce(Text("")) { line, item in
+            let (i, piece) = item
+            var word = Text(piece).font(font)
+            if i == at {
+                word = word.foregroundColor(accent).underline(!glow && piece.first?.isWhitespace != true, color: accent.opacity(0.75))
+            } else if glow {
+                word = word.foregroundColor(.clear)
+            } else {
+                word = word.foregroundColor(at.map { i < $0 } ?? (at == nil && current.progress(at: player.livePosition()) >= 1) ? colour : colour.opacity(0.42))
+            }
+            return line + word
+        }
     }
 
     /// The window's ends fade where they cut the line.

@@ -2001,7 +2001,8 @@ public enum BarLyricPicture {
         let rows = progress.map { p in
             let line = BarLyrics.Current(index: 0, text: text, start: now - p * singing, end: now + 30, offset: 0)
             return LyricTicker(current: line, font: .custom(config.bar.fontFamily, size: config.bar.fontSize),
-                               colour: config.theme.highlight?.color ?? .white, width: 250)
+                               colour: config.theme.highlight?.color ?? .white,
+                               accent: config.theme.accent?.color ?? .accentColor, width: 250)
                 .frame(width: 290, height: 30)
         }
         let view = VStack(alignment: .leading, spacing: 6) { ForEach(Array(rows.enumerated()), id: \.offset) { $0.element } }

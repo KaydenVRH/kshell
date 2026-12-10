@@ -52,3 +52,19 @@ final class BarLyricsPacingTests: XCTestCase {
         XCTAssertEqual(line.progress(at: 611), 0.5, accuracy: 0.001)
     }
 }
+
+final class LyricWordTests: XCTestCase {
+    func testALineIsWordsAndTheSpacesBetween() {
+        XCTAssertEqual(LyricTicker.pieces(of: "one two  three").map(String.init), ["one", " ", "two", "  ", "three"])
+    }
+
+    /// The word holding the letter being sung; on a space, the word coming.
+    func testTheWordBeingSung() {
+        let pieces = LyricTicker.pieces(of: "one two three")
+        XCTAssertEqual(LyricTicker.word(in: pieces, at: 0), 0)
+        XCTAssertEqual(LyricTicker.word(in: pieces, at: 2), 0)
+        XCTAssertEqual(LyricTicker.word(in: pieces, at: 3), 2, "the space before 'two' lights 'two'")
+        XCTAssertEqual(LyricTicker.word(in: pieces, at: 8), 4)
+        XCTAssertNil(LyricTicker.word(in: pieces, at: 13), "past the end: nothing left to sing")
+    }
+}
