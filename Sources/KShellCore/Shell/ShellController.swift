@@ -87,6 +87,8 @@ public final class ShellController {
             self?.notificationToast?.showing ?? false
         }
         notchMoments?.start()
+        // the words of whatever plays, looked up as each song starts
+        MusicLyrics.shared.start()
         followVolumeKeys()
         makeMediaCenter()
         makeMusicLauncher()
@@ -147,6 +149,7 @@ public final class ShellController {
         notchMoments?.stop()
         notchMoments = nil
         VolumeKeys.shared.stop()
+        MusicLyrics.shared.stop()
         mediaCenter?.hide(animated: false)
         musicLauncher?.hide(animated: false)
         bluetoothMenu?.hide(animated: false)

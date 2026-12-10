@@ -72,6 +72,8 @@ struct MusicPanelView: View {
         case library = "Library"
         /// The songs inside the playing track, when it is a full album.
         case album = "Album"
+        /// The words of the song playing, when it has any.
+        case lyrics = "Lyrics"
         case queue = "Queue"
         case playlists = "Playlists"
         var id: String { rawValue }
@@ -80,6 +82,7 @@ struct MusicPanelView: View {
             case .search: return "magnifyingglass"
             case .library: return "music.note.list"
             case .album: return "opticaldisc"
+            case .lyrics: return "quote.bubble"
             case .queue: return "list.bullet"
             case .playlists: return "square.stack"
             }
@@ -94,8 +97,14 @@ struct MusicPanelView: View {
     @State private var queueSelection = 0
     @State private var playlistsSelection = 0
     @State private var albumSelection = 0
+    /// The line armed in the lyrics; moving it by hand stops them following
+    /// the song for a few seconds.
+    @State private var lyricsSelection = 0
+    @State private var lyricsBrowsedAt = Date.distantPast
     /// Every track's songs, read from the files as the library is shown.
     @ObservedObject private var songBook = MusicChapters.shared
+    /// The words of the song playing, when it has any.
+    @ObservedObject private var lyricsStore = MusicLyrics.shared
     /// Which playlist is drilled into, if any, and the armed track inside it.
     @State private var openedPlaylist: String?
     @State private var trackSelection = 0
@@ -173,11 +182,15 @@ struct MusicPanelView: View {
         }
         .onChange(of: tab) { _, new in tabChanged(to: new) }
         .modifier(AlbumFollower(player: player, tab: $tab, selection: $albumSelection))
+        .modifier(LyricsFollower(lyrics: lyricsStore, tab: $tab))
     }
 
-    /// The tabs on show: Album only while the playing track has songs inside.
+    /// The tabs on show: Album only while the playing track has songs inside,
+    /// Lyrics only while the song playing has words to show.
     private var visibleTabs: [Tab] {
-        Tab.allCases.filter { $0 != .album || !player.chapters.isEmpty }
+        Tab.allCases.filter {
+            ($0 != .album || !player.chapters.isEmpty) && ($0 != .lyrics || lyricsStore.lyrics != nil)
+        }
     }
 
     /// Search wants the field; Library leaves the keys to the panel.
@@ -247,6 +260,7 @@ struct MusicPanelView: View {
         case .search: return resultSelection
         case .library: return librarySelection
         case .album: return albumSelection
+        case .lyrics: return lyricsSelection
         case .queue: return queueSelection
         case .playlists: return openedPlaylist == nil ? playlistsSelection : trackSelection
         }
@@ -257,6 +271,7 @@ struct MusicPanelView: View {
         case .search: return downloads.results.count
         case .library: return library.tracks.count
         case .album: return player.chapters.count
+        case .lyrics: return lyricsStore.lyrics?.lines.count ?? 0
         case .queue: return queue.tracks.count
         case .playlists:
             if let name = openedPlaylist {
@@ -271,6 +286,9 @@ struct MusicPanelView: View {
         case .search: resultSelection = value
         case .library: librarySelection = value
         case .album: albumSelection = value
+        case .lyrics:
+            lyricsSelection = value
+            lyricsBrowsedAt = Date()
         case .queue: queueSelection = value
         case .playlists:
             if openedPlaylist == nil { playlistsSelection = value } else { trackSelection = value }
@@ -307,6 +325,12 @@ struct MusicPanelView: View {
         case .album:
             guard player.chapters.indices.contains(albumSelection) else { return .ignored }
             player.jump(toChapter: albumSelection)
+        case .lyrics:
+            // sing from the armed line
+            guard let lyrics = lyricsStore.lyrics, lyrics.lines.indices.contains(lyricsSelection),
+                  let time = lyrics.lines[lyricsSelection].time else { return .ignored }
+            player.seek(toSeconds: time + lyrics.offset)
+            lyricsBrowsedAt = .distantPast
         case .queue:
             guard queue.tracks.indices.contains(queueSelection) else { return .ignored }
             player.play(queue.tracks, startAt: queueSelection)
@@ -491,6 +515,10 @@ struct MusicPanelView: View {
         case .search: return downloads.results.isEmpty ? "YouTube Music" : "\(downloads.results.count) results"
         case .library: return "\(library.tracks.count) tracks"
         case .album: return "\(player.chapters.count) songs"
+        case .lyrics:
+            guard let lyrics = lyricsStore.lyrics else { return "" }
+            let from = lyrics.source == "file" ? "from the file" : "lrclib.net"
+            return (lyrics.synced ? "synced · " : "") + from
         case .queue: return "\(queue.count) queued"
         case .playlists:
             if let name = openedPlaylist { return name }
@@ -505,6 +533,9 @@ struct MusicPanelView: View {
         case .search: return [("⏎", "download"), ("/", "search"), ("h l", "tabs")]
         case .library: return [("⏎", "play"), ("a", "queue"), ("space", "pause"), ("h l", "tabs")]
         case .album: return [("⏎", "play this song"), ("space", "pause"), ("h l", "tabs")]
+        case .lyrics:
+            if lyricsStore.lyrics?.synced == true { return [("⏎", "sing from here"), ("j k", "lines"), ("space", "pause"), ("h l", "tabs")] }
+            return [("j k", "scroll"), ("space", "pause"), ("h l", "tabs")]
         case .queue: return [("⏎", "play"), ("x", "remove"), ("J K", "move"), ("s", "save")]
         case .playlists:
             if openedPlaylist != nil { return [("⏎", "play"), ("x", "remove"), ("h", "back")] }
@@ -563,6 +594,13 @@ struct MusicPanelView: View {
         case .search: searchTab
         case .library: libraryTab
         case .album: albumTab
+        case .lyrics:
+            if let lyrics = lyricsStore.lyrics {
+                LyricsTabView(lyrics: lyrics, player: player, armed: $lyricsSelection,
+                              browsedAt: lyricsBrowsedAt, accent: accent, highlight: highlight,
+                              foreground: foreground, dim: dim, font: bar.fontFamily,
+                              onSeek: { lyricsBrowsedAt = .distantPast })
+            }
         case .queue: queueTab
         case .playlists: playlistsTab
         }
@@ -1766,5 +1804,187 @@ struct PlaylistMosaic: View {
     private func cell(_ image: NSImage, _ side: CGFloat) -> some View {
         Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
             .frame(width: side, height: side).clipped()
+    }
+}
+
+// MARK: - lyrics
+
+/// Off the Lyrics tab when the song changes to one without words.
+private struct LyricsFollower: ViewModifier {
+    @ObservedObject var lyrics: MusicLyrics
+    @Binding var tab: MusicPanelView.Tab
+
+    func body(content: Content) -> some View {
+        content.onChange(of: lyrics.lyrics == nil) { _, none in
+            if none, tab == .lyrics { withAnimation(.kLayout) { tab = .library } }
+        }
+    }
+}
+
+/// Which line of the lyrics is being sung, checked twenty times a second
+/// while the tab is open and published only when it changes.
+final class LyricsClock: ObservableObject {
+    @Published private(set) var current: Int?
+    private var timer: Timer?
+
+    /// Stand still at one line (a picture of the tab, not a song playing).
+    func pin(_ line: Int?) {
+        stop()
+        current = line
+    }
+
+    func start(_ lyrics: Lyrics, player: MusicPlayer) {
+        stop()
+        guard lyrics.synced else { return }
+        let tick = { [weak self, weak player] in
+            guard let self, let player else { return }
+            let now = lyrics.line(at: player.livePosition() - lyrics.offset)
+            if now != self.current { self.current = now }
+        }
+        tick()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in tick() }
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+    }
+}
+
+/// The song's words. Synced, the line being sung is lit in the theme's
+/// colours and kept in view, those sung fade back and those to come wait a
+/// little dimmer; a click (or ⏎ on the armed line) sings from there. Plain,
+/// they're simply there to read.
+struct LyricsTabView: View {
+    let lyrics: Lyrics
+    @ObservedObject var player: MusicPlayer
+    @Binding var armed: Int
+    /// When a line was last armed by hand: the view leaves the song alone a
+    /// few seconds after.
+    let browsedAt: Date
+    let accent: Color
+    let highlight: Color
+    let foreground: Color
+    let dim: Color
+    let font: String
+    let onSeek: () -> Void
+    /// Seconds into the song to stand still at, for a picture of the tab.
+    var pinned: Double?
+    @StateObject private var clock = LyricsClock()
+
+    private var browsing: Bool { Date().timeIntervalSince(browsedAt) < 4 }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 13) {
+                    ForEach(lyrics.lines) { line in
+                        row(line)
+                            .id(line.id)
+                            .contentShape(Rectangle())
+                            .onTapGesture { seek(line) }
+                    }
+                }
+                .padding(.leading, 28)
+                .padding(.trailing, 70)
+                .padding(.vertical, 120)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            // the lines fade in and out at the top and the foot
+            .mask(LinearGradient(stops: [
+                .init(color: .clear, location: 0), .init(color: .black, location: 0.16),
+                .init(color: .black, location: 0.84), .init(color: .clear, location: 1),
+            ], startPoint: .top, endPoint: .bottom))
+            .onAppear {
+                if let pinned { clock.pin(lyrics.line(at: pinned)) } else { clock.start(lyrics, player: player) }
+                if let now = clock.current { armed = now }
+                proxy.scrollTo(clock.current ?? armed, anchor: UnitPoint(x: 0, y: 0.38))
+            }
+            .onDisappear { clock.stop() }
+            .onChange(of: lyrics) { _, new in clock.start(new, player: player) }
+            .onChange(of: clock.current) { _, now in
+                guard let now, !browsing else { return }
+                armed = now
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.86)) {
+                    proxy.scrollTo(now, anchor: UnitPoint(x: 0, y: 0.38))
+                }
+            }
+            .onChange(of: armed) { _, at in
+                guard browsing else { return }
+                withAnimation(.kSelect) { proxy.scrollTo(at, anchor: .center) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ line: LyricLine) -> some View {
+        let singing = line.id == clock.current
+        let sung = lyrics.synced && (clock.current.map { line.id < $0 } ?? false)
+        let gap = line.text.isEmpty
+        Text(gap ? "♪" : line.text)
+            .font(.custom(font, size: gap ? 13 : 16.5).weight(singing ? .bold : .medium))
+            .foregroundStyle(singing
+                ? AnyShapeStyle(LinearGradient(colors: [accent, highlight], startPoint: .leading, endPoint: .trailing))
+                : AnyShapeStyle(lyrics.synced ? (sung ? dim.opacity(0.55) : foreground.opacity(0.62)) : foreground.opacity(0.86)))
+            .shadow(color: singing ? accent.opacity(0.55) : .clear, radius: 10)
+            .fixedSize(horizontal: false, vertical: true)
+            .scaleEffect(singing ? 1.1 : 1, anchor: .leading)
+            .padding(.vertical, 3)
+            .padding(.horizontal, 8)
+            .background {
+                // the line armed by hand, when it isn't the one being sung
+                if line.id == armed && browsing && !singing {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.07))
+                }
+            }
+            .animation(.spring(response: 0.42, dampingFraction: 0.72), value: singing)
+    }
+
+    private func seek(_ line: LyricLine) {
+        guard let time = line.time else { return }
+        player.seek(toSeconds: time + lyrics.offset)
+        armed = line.id
+        onSeek()
+    }
+}
+
+/// A picture of the lyrics tab partway through a song, for checking how it
+/// looks without playing anything (`kshell --render-lyrics`).
+public enum LyricsPicture {
+    public static func render(to file: URL, song text: String, at seconds: Double) -> Bool {
+        let (artist, title) = MusicLyrics.split(text, fallbackArtist: "")
+        let song = MusicLyrics.Song(title: title, artist: artist, album: "", duration: 0, offset: 0,
+                                    file: nil, key: "cli:" + text + "|0")
+        var found: Lyrics?
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            found = await MusicLyrics.find(song)
+            done.signal()
+        }
+        while done.wait(timeout: .now()) == .timedOut { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        guard let lyrics = found else { return false }
+        let config = ConfigLoader().config
+        let theme = config.theme
+        let tab = LyricsTabView(
+            lyrics: lyrics, player: MusicPlayer.shared, armed: .constant(0), browsedAt: .distantPast,
+            accent: theme.accent?.color ?? .white, highlight: theme.highlight?.color ?? .white,
+            foreground: theme.foreground?.color ?? .white, dim: theme.dim?.color ?? .gray,
+            font: config.bar.fontFamily, onSeek: {}, pinned: seconds
+        )
+        let view = tab
+            .frame(width: 760, height: 520)
+            .background(Color(red: 0.06, green: 0.07, blue: 0.1))
+        let host = NSHostingView(rootView: view)
+        host.frame = NSRect(x: 0, y: 0, width: 760, height: 520)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        for _ in 0..<10 {
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return false }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        guard let data = rep.representation(using: NSBitmapImageRep.FileType.png, properties: [:]) else { return false }
+        return (try? data.write(to: file)) != nil
     }
 }

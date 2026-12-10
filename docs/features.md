@@ -211,6 +211,17 @@ link), **Library**, **Queue** and **Playlists**.
   album. An **Album** tab appears while one plays: every song, the playing one
   filling as it plays, `⏎` to jump to another. Library rows say how many songs
   an album holds.
+- **Lyrics:** a **Lyrics** tab appears while the song playing has words to
+  show — an album's songs each looked up on their own. They come from the
+  file when it carries them, and otherwise from [LRCLIB](https://lrclib.net),
+  an open lyrics database (only the song's title, artist, album and length
+  are sent). Synced lyrics follow the song: the line being sung lit in the
+  theme's colours and kept in view, those sung fading back; `j`/`k` browse
+  (it lets the song lead again a few seconds later), and `⏎` or a click sings
+  from a line. Plain lyrics are just there to read. Songs no one has
+  transcribed, and instrumentals, have no tab. Lookups are kept in kshell's
+  cache, so each song is asked about once. `kshell lyrics "Artist - Title"`
+  says whether a song has any.
 - **Queue:** `a` adds a track, `x` removes it, `J`/`K` move it. The queue,
   shuffle and what was playing survive a restart — music that was playing in
   the last 15 minutes carries on from the same moment.

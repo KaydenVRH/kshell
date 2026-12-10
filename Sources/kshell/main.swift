@@ -9,7 +9,7 @@ let arguments = CommandLine.arguments
 // checks in with the WindowServer as an app carrying the shell's own bundle
 // id, right as the shell is asking to take the keyboard — and the shell's
 // panels came up without it.
-let messaging: Set<String> = ["trigger", "reload", "notify", "notifications", "notification", "theme", "palette", "workspace", "move", "doctor", "setup",
+let messaging: Set<String> = ["trigger", "reload", "notify", "notifications", "notification", "theme", "palette", "lyrics", "workspace", "move", "doctor", "setup",
                               "--version", "-v", "--help", "-h"]
 if arguments.count < 2 || !messaging.contains(arguments[1]) {
     // `.accessory` = no Dock icon, no app menu — a background "shell" process.
@@ -38,6 +38,7 @@ if arguments.count >= 2 {
           kshell theme                        list configured themes
           kshell theme <name>                 apply a theme (kitty/nvim/kshell/wallpaper)
           kshell palette [picture]            the colours Chameleon would take from a picture
+          kshell lyrics "Artist - Title" [s]  whether a song has words the music panel can show
                                               (default: the wallpaper now)
           kshell workspace <name>             switch aerospace workspace, animated
                                               (or next | prev | back-and-forth)
@@ -80,6 +81,29 @@ if arguments.count >= 2 {
         if !result.failed.isEmpty {
             FileHandle.standardError.write(Data("kshell: could not update: \(result.failed.joined(separator: ", "))\n".utf8))
         }
+        exit(0)
+
+    case "lyrics":
+        // `kshell lyrics "Artist - Title" [seconds]`: look a song's words up
+        // the way the music panel does, and say what was found (the words
+        // themselves are for the panel).
+        guard arguments.count >= 3 else { fail("usage: kshell lyrics \"Artist - Title\" [length in seconds]") }
+        let (artist, title) = MusicLyrics.split(arguments[2], fallbackArtist: "")
+        let length = arguments.count >= 4 ? Double(arguments[3]) ?? 0 : 0
+        let song = MusicLyrics.Song(title: title, artist: artist, album: "", duration: length, offset: 0,
+                                    file: nil, key: "cli:" + arguments[2] + "|\(Int(length))")
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            if let found = await MusicLyrics.find(song) {
+                let first = found.lines.first { $0.time != nil }?.time
+                print("\(found.synced ? "synced" : "plain") lyrics from \(found.source), \(found.lines.count) lines"
+                      + (first.map { String(format: ", the first at %d:%02d", Int($0) / 60, Int($0) % 60) } ?? ""))
+            } else {
+                print("no lyrics for \(artist.isEmpty ? "" : artist + " – ")\(title)")
+            }
+            done.signal()
+        }
+        done.wait()
         exit(0)
 
     case "palette":
@@ -295,6 +319,15 @@ if let index = arguments.firstIndex(of: "--render") {
         print("wrote \(path) (\(Int(size.width))x\(Int(size.height)), notch=\(Int(notch)))")
     }
     exit(0)
+}
+
+// `--render-lyrics out.png "Artist - Title" seconds`: the music panel's
+// lyrics tab, as it looks that far into the song.
+if let index = arguments.firstIndex(of: "--render-lyrics"), arguments.count > index + 3 {
+    let ok = LyricsPicture.render(to: URL(fileURLWithPath: arguments[index + 1]), song: arguments[index + 2],
+                                  at: Double(arguments[index + 3]) ?? 0)
+    print(ok ? "wrote \(arguments[index + 1])" : "no lyrics for \(arguments[index + 2])")
+    exit(ok ? 0 : 1)
 }
 
 if arguments.contains("--glyphs") {
