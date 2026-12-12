@@ -41,7 +41,11 @@ link_dir() {
     fi
     linked=$((linked + 1))
   done
-  echo "  ✓ $to: $linked linked, $kept already"
+  if ((check)); then
+    echo "  $to: $linked to link, $kept already"
+  else
+    echo "  ✓ $to: $linked linked, $kept already"
+  fi
 }
 
 link_dir "$repo/themes/kitty" "$config/kitty"
