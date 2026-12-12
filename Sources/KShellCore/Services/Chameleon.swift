@@ -11,7 +11,9 @@ import AVFoundation
 ///   from, which the neovim colorscheme (`chameleon.lua`), ked, yt-tui and
 ///   recall read, and watch;
 /// - `chameleon.conf` beside kitty.conf;
-/// - `~/.claude/themes/chameleon.json`.
+/// - `~/.claude/themes/chameleon.json`;
+/// - Vesktop's `themes/chameleon.theme.css`, worn at once when enabled;
+/// - a Chromium theme extension for Helium, worn on its next start.
 public enum Chameleon {
     /// The palette and where it came from, as saved.
     public struct State: Codable {
@@ -154,6 +156,183 @@ public enum Chameleon {
         if FileManager.default.fileExists(atPath: claudeThemes.path) {
             try? claude(palette).write(to: claudeThemes.appendingPathComponent("chameleon.json"), atomically: true, encoding: .utf8)
         }
+        writeVesktop(palette)
+        writeHelium(palette)
+    }
+
+    // MARK: - Vesktop
+
+    /// Vesktop's (Vencord's) themes folder. Vencord watches it and wears an
+    /// enabled theme's new colours as soon as the file changes.
+    static var vesktopThemes: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/vesktop/themes", isDirectory: true)
+    }
+
+    static func writeVesktop(_ palette: WallpaperPalette) {
+        guard FileManager.default.fileExists(atPath: vesktopThemes.path) else { return }
+        try? vesktop(palette).write(to: vesktopThemes.appendingPathComponent("chameleon.theme.css"),
+                                    atomically: true, encoding: .utf8)
+    }
+
+    /// The Discord theme: Discord's own colour variables, the old names and
+    /// the visual refresh's both, set from the palette. Ground darkest at the
+    /// server rail, then the channel list, then the chat; popouts a step up.
+    static func vesktop(_ p: WallpaperPalette) -> String {
+        let shade = p.light ? "#ffffff" : "#000000"
+        let rail = mix(p.bgDark, shade, 0.3)
+        let side = p.bgDark
+        let chat = p.bg
+        let raised = p.bgLight
+        let raisedMore = mix(p.bgLight, p.text, 0.05)
+        let a = p.ansi
+        let (green, yellow) = (a[2], a[3])
+        func alpha(_ hex: String, _ o: Double) -> String {
+            let c = rgb(hex)
+            return "rgba(\(Int(c.0)), \(Int(c.1)), \(Int(c.2)), \(o))"
+        }
+        let hover = alpha(p.text, 0.06), active = alpha(p.text, 0.10), strong = alpha(p.text, 0.16)
+        let accentDeep = mix(p.accent, shade, 0.12), accentDeeper = mix(p.accent, shade, 0.24)
+        let onAccent = p.light ? p.text : p.bgDark
+        let vars: [(String, String)] = [
+            // grounds, the old names
+            ("background-primary", chat), ("background-secondary", side),
+            ("background-secondary-alt", mix(side, chat, 0.5)), ("background-tertiary", rail),
+            ("background-accent", p.selection), ("background-floating", raised),
+            ("background-nested-floating", raisedMore), ("background-mobile-primary", chat),
+            ("background-mobile-secondary", side), ("channeltextarea-background", raised),
+            ("modal-background", raised), ("modal-footer-background", side), ("input-background", rail),
+            ("deprecated-card-bg", raised), ("deprecated-card-editable-bg", raised),
+            ("background-modifier-hover", hover), ("background-modifier-active", active),
+            ("background-modifier-selected", strong), ("background-modifier-accent", alpha(p.text, 0.08)),
+            ("home-background", chat), ("activity-card-background", raised),
+            // grounds, the visual refresh's
+            ("app-frame-background", rail), ("background-base-lowest", rail), ("background-base-lower", side),
+            ("background-base-low", chat), ("background-surface-high", raised),
+            ("background-surface-higher", raisedMore), ("background-surface-highest", mix(p.bgLight, p.text, 0.1)),
+            ("chat-background-default", chat), ("chat-input-container-background", chat),
+            ("bg-base-primary", chat), ("bg-base-secondary", side), ("bg-base-tertiary", rail),
+            ("bg-surface-raised", raised), ("bg-surface-overlay", raised), ("bg-surface-overlay-tmp", raised),
+            ("background-mod-subtle", hover), ("background-mod-normal", active), ("background-mod-strong", strong),
+            ("bg-mod-faint", hover), ("bg-mod-subtle", active), ("bg-mod-strong", strong),
+            ("background-mentioned", alpha(p.highlight, 0.10)), ("background-mentioned-hover", alpha(p.highlight, 0.14)),
+            ("background-message-hover", alpha(p.text, 0.03)),
+            // text and icons
+            ("text-normal", p.text), ("text-default", p.text), ("text-strong", p.type), ("text-primary", p.text),
+            ("text-secondary", p.dim), ("text-muted", p.dim), ("text-tertiary", p.comment),
+            ("header-primary", p.type), ("header-secondary", p.dim),
+            ("channels-default", p.dim), ("channel-icon", p.dim), ("icon-default", p.dim), ("icon-muted", p.comment),
+            ("interactive-normal", p.dim), ("interactive-hover", p.text), ("interactive-active", p.type),
+            ("interactive-muted", p.comment), ("text-link", p.mid), ("text-brand", p.accent),
+            ("text-positive", green), ("text-warning", yellow), ("text-danger", p.error),
+            ("status-positive", green), ("status-warning", yellow), ("status-danger", p.error),
+            ("mention-foreground", p.accent), ("mention-background", alpha(p.accent, 0.18)),
+            // the accent
+            ("brand-500", p.accent), ("brand-560", accentDeep), ("brand-600", accentDeeper),
+            ("brand-360", mix(p.accent, p.text, 0.3)), ("brand-430", mix(p.accent, p.text, 0.15)),
+            ("brand-experiment", p.accent), ("brand-experiment-560", accentDeep), ("brand-experiment-600", accentDeeper),
+            ("control-brand-foreground", p.accent), ("control-brand-foreground-new", p.accent),
+            ("button-filled-brand-background", p.accent), ("button-filled-brand-background-hover", accentDeep),
+            ("button-filled-brand-background-active", accentDeeper), ("button-filled-brand-text", onAccent),
+            ("button-filled-brand-text-hover", onAccent),
+            // lines and scrollbars
+            ("border-faint", alpha(p.text, 0.04)), ("border-subtle", alpha(p.text, 0.08)),
+            ("border-normal", alpha(p.text, 0.12)), ("border-strong", alpha(p.text, 0.2)),
+            ("scrollbar-thin-thumb", p.selection), ("scrollbar-thin-track", "transparent"),
+            ("scrollbar-auto-thumb", p.selection), ("scrollbar-auto-track", "transparent"),
+            ("scrollbar-auto-scrollbar-color-thumb", p.selection), ("scrollbar-auto-scrollbar-color-track", "transparent"),
+        ]
+        let rows = vars.map { "  --\($0.0): \($0.1) !important;" }.joined(separator: "\n")
+        return """
+        /**
+         * @name Chameleon
+         * @description The wallpaper's own colours. Written by kshell each time the theme is put on or the wallpaper changes under it.
+         * @author kshell
+         * @version 1.0.0
+         */
+
+        :root, .theme-dark, .theme-light, .theme-darker, .theme-midnight, .visual-refresh {
+        \(rows)
+        }
+
+        ::selection { background: \(alpha(p.accent, 0.35)); }
+
+        """
+    }
+
+    // MARK: - Helium
+
+    /// Helium's theme: an unpacked Chromium theme extension, loaded once from
+    /// here (helium://extensions → Load unpacked). Chromium can't change a
+    /// theme's colours while it runs; Helium wears new ones on its next start,
+    /// or when the theme is reloaded on the extensions page.
+    public static var heliumTheme: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/kshell/chameleon-helium", isDirectory: true)
+    }
+
+    static func writeHelium(_ palette: WallpaperPalette) {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: "/Applications/Helium.app") else { return }
+        try? fm.createDirectory(at: heliumTheme, withIntermediateDirectories: true)
+        try? helium(palette).write(to: heliumTheme.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
+        // Chromium keeps the built theme beside the manifest and, at start,
+        // wears that rather than reading the manifest again. Gone, it rebuilds.
+        try? fm.removeItem(at: heliumTheme.appendingPathComponent("Cached Theme.pak"))
+    }
+
+    /// The theme extension's manifest. The version changes with every write,
+    /// so Chromium sees a new theme each time.
+    static func helium(_ p: WallpaperPalette, now: Date = Date()) -> String {
+        func c(_ hex: String) -> String {
+            let v = rgb(hex)
+            return "[\(Int(v.0)), \(Int(v.1)), \(Int(v.2))]"
+        }
+        let shade = p.light ? "#ffffff" : "#000000"
+        let frame = mix(p.bgDark, shade, 0.2)
+        let colours: [(String, String)] = [
+            ("frame", c(frame)), ("frame_inactive", c(mix(frame, p.bg, 0.3))),
+            ("frame_incognito", c(mix(frame, p.highlight, 0.12))),
+            ("frame_incognito_inactive", c(mix(frame, p.highlight, 0.08))),
+            ("background_tab", c(frame)), ("background_tab_inactive", c(mix(frame, p.bg, 0.3))),
+            ("toolbar", c(p.bg)), ("toolbar_text", c(p.text)), ("toolbar_button_icon", c(p.dim)),
+            ("tab_text", c(p.text)), ("tab_background_text", c(p.dim)),
+            ("tab_background_text_inactive", c(p.comment)),
+            ("bookmark_text", c(p.text)), ("button_background", "[0, 0, 0, 0]"),
+            ("omnibox_background", c(p.bgLight)), ("omnibox_text", c(p.text)),
+            ("ntp_background", c(p.bg)), ("ntp_text", c(p.text)), ("ntp_link", c(p.accent)),
+            ("ntp_header", c(p.accent)),
+        ]
+        let rows = colours.map { "      \"\($0.0)\": \($0.1)" }.joined(separator: ",\n")
+        let t = Int(now.timeIntervalSince1970)
+        return """
+        {
+          "manifest_version": 3,
+          "name": "Chameleon",
+          "description": "The wallpaper's own colours, written by kshell.",
+          "version": "1.\(t / 65536 % 65536).\(t % 65536)",
+          "theme": {
+            "colors": {
+        \(rows)
+            },
+            "properties": { "ntp_background_alignment": "bottom" }
+          }
+        }
+
+        """
+    }
+
+    /// A `#rrggbb` colour's red, green and blue, 0–255.
+    static func rgb(_ hex: String) -> (Double, Double, Double) {
+        let v = UInt32(hex.dropFirst().prefix(6), radix: 16) ?? 0
+        return (Double(v >> 16 & 0xff), Double(v >> 8 & 0xff), Double(v & 0xff))
+    }
+
+    /// `a` moved a share `t` of the way to `b`.
+    static func mix(_ a: String, _ b: String, _ t: Double) -> String {
+        let x = rgb(a), y = rgb(b)
+        let m = { (p: Double, q: Double) in Int((p + (q - p) * t).rounded()) }
+        return String(format: "#%02x%02x%02x", m(x.0, y.0), m(x.1, y.1), m(x.2, y.2))
     }
 
     /// The kitty theme, laid out like the calm themes' (scripts/calm-themes.py).
@@ -210,15 +389,6 @@ public enum Chameleon {
 
     /// The Claude Code theme, mapped the way the calm themes' are.
     static func claude(_ p: WallpaperPalette) -> String {
-        func rgb(_ hex: String) -> (Double, Double, Double) {
-            let v = UInt32(hex.dropFirst(), radix: 16) ?? 0
-            return (Double(v >> 16 & 0xff), Double(v >> 8 & 0xff), Double(v & 0xff))
-        }
-        func mix(_ a: String, _ b: String, _ t: Double) -> String {
-            let x = rgb(a), y = rgb(b)
-            let m = { (p: Double, q: Double) in Int((p + (q - p) * t).rounded()) }
-            return String(format: "#%02x%02x%02x", m(x.0, y.0), m(x.1, y.1), m(x.2, y.2))
-        }
         let shimmer: (String) -> String = { mix($0, p.light ? "#000000" : "#ffffff", 0.25) }
         let towardText: (Double) -> String = { mix(p.bg, p.text, $0) }
         let a = p.ansi

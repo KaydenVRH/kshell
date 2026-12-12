@@ -358,6 +358,25 @@ final class WallpaperPaletteTests: XCTestCase {
         XCTAssertNoThrow(try JSONSerialization.jsonObject(with: Data(claude.utf8)))
     }
 
+    func testTheVesktopAndHeliumThemesAreWellFormed() throws {
+        let palette = try XCTUnwrap(WallpaperColours.palette(for: picture([(0.1, 0.1, 0.2, 1)])))
+        let css = Chameleon.vesktop(palette)
+        XCTAssertTrue(css.contains("@name Chameleon"))
+        XCTAssertTrue(css.contains("--background-base-low: \(palette.bg) !important;"))
+        XCTAssertTrue(css.contains("--brand-500: \(palette.accent) !important;"))
+        XCTAssertEqual(css.filter { $0 == "{" }.count, css.filter { $0 == "}" }.count)
+
+        let manifest = Chameleon.helium(palette, now: Date(timeIntervalSince1970: 1_800_000_000))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(manifest.utf8)) as? [String: Any])
+        // Chromium wants up to four dot-separated parts, each 0–65535
+        let parts = try XCTUnwrap(json["version"] as? String).split(separator: ".").compactMap { Int($0) }
+        XCTAssertEqual(parts.count, 3)
+        XCTAssertTrue(parts.allSatisfy { (0...65535).contains($0) })
+        let colours = try XCTUnwrap((json["theme"] as? [String: Any])?["colors"] as? [String: [Int]])
+        let v = Chameleon.rgb(palette.bg)
+        XCTAssertEqual(colours["toolbar"], [Int(v.0), Int(v.1), Int(v.2)])
+    }
+
     func testOKLabRoundTrips() throws {
         for hex in ["#16122a", "#e9c46a", "#6ff2c2", "#ffffff", "#000000"] {
             XCTAssertEqual(try XCTUnwrap(OKLab(hex: hex)).hex, hex)
