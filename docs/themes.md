@@ -232,6 +232,11 @@ Their kitty, neovim and Claude files, and Dusk's, are built by
 `scripts/calm-themes.py` from one table of palettes. Any theme of your own
 can wear the look with `effects = "calm"`.
 
+`kshell setup` copies the theme files kshell ships into kitty's, neovim's and
+Claude Code's folders. Working on them in a checkout, `scripts/link-themes.sh`
+links them there instead, so what the generators write is what those tools
+wear.
+
 ## Writing your own
 
 A theme is a block in your config. Only `name` is required; everything else
@@ -244,6 +249,10 @@ nvim_init    = "~/.config/nvim/init.lua"
 tmux_theme   = "~/bin/tmux-theme.sh"   # optional: gets name accent highlight foreground dim mid background
 opacity      = 0.7                     # kitty glass for themes that don't set their own
 blur         = 40
+# Optional: files of kshell's own for the theme, so kitty.conf and init.lua
+# are never rewritten (handy when they're kept in git). See below.
+# kitty_theme = "~/.config/kitty/kshell-theme.conf"
+# nvim_theme  = "~/.config/nvim/kshell-theme.lua"
 
 [[theme_launcher.themes]]
 name           = "Synthwave"
@@ -262,6 +271,23 @@ background     = "#100018AA"                # the bar's glass: lower alpha, more
 opacity        = 0.45                       # this theme's kitty glass
 blur           = 64
 ```
+
+### Keeping kitty.conf and init.lua as you wrote them
+
+By default a theme edits two lines in place: kitty.conf's `include` (and its
+glass), and init.lua's `vim.cmd.colorscheme(…)` and `local c = { … }` palette.
+With `kitty_theme` and `nvim_theme` set, it writes files of its own instead and
+leaves both configs alone:
+
+- `kitty_theme` gets the include and the glass. Put `include kshell-theme.conf`
+  in kitty.conf where the theme's colours should go.
+- `nvim_theme` gets a Lua module,
+  `return { colorscheme = "…", palette = { fg = …, dim = …, accent = …, mid = … } }`.
+  Read it from init.lua with `dofile`, and watch the file to follow a new
+  theme in open editors.
+
+Both files are rewritten whole on every theme (and, under Chameleon, on every
+new wallpaper), so they're best left out of git.
 
 To give your theme a flagship's look as well as its own colours, set
 `effects = "<flagship>"` on it (the picker writes it into `[theme]` when the

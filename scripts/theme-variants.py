@@ -23,7 +23,9 @@ from pathlib import Path
 
 THEMES = Path(__file__).resolve().parent.parent / "themes"
 
-# Arcane's colours, and what each variant wears in their place.
+# Arcane's colours, and what each variant wears in their place. ("181024" is
+# kitty's background, a shade over the panels' tint so that at opacity 0.76 it
+# lands on an Arcane panel's colour: each variant's was measured the same way.)
 ARCANE = {
     "bloodmoon": {
         "title": "Bloodmoon",
@@ -31,7 +33,7 @@ ARCANE = {
         "words": {"violet": "crimson", "an indigo": "a wine", "indigo": "wine", "rose": "amber",
                   "lavender": "blush", "spectral cyan": "lilac", "crimson": "scarlet"},
         "map": {
-            "0d0716": "16060b", "08040f": "0e0307", "170d26": "240c14", "2a1745": "45142a",
+            "0d0716": "16060b", "181024": "221015", "08040f": "0e0307", "170d26": "240c14", "2a1745": "45142a",
             "2a1d3d": "3d1d27", "3d2b57": "572b3a", "ecdfff": "ffe3e8", "f2e6ff": "ffedf0",
             "ffe3f6": "fff0de", "b56cff": "ff4f6e", "d7a6ff": "ff9aae", "9d8cff": "ff8f7a",
             "c2b6ff": "ffc0b3", "ff9fdc": "ffb86b", "ffc6ec": "ffd6a6", "ff7ad9": "ffb86b",
@@ -45,7 +47,7 @@ ARCANE = {
         "words": {"violet": "jade", "an indigo": "a forest", "indigo": "forest", "rose": "gold",
                   "lavender": "mint", "spectral cyan": "fey rose"},
         "map": {
-            "0d0716": "05120d", "08040f": "030a07", "170d26": "0b1f17", "2a1745": "143a2b",
+            "0d0716": "05120d", "181024": "111e1a", "08040f": "030a07", "170d26": "0b1f17", "2a1745": "143a2b",
             "2a1d3d": "1d3d30", "3d2b57": "2b5745", "ecdfff": "ddfbee", "f2e6ff": "eefff7",
             "ffe3f6": "fff6de", "b56cff": "3fe0a0", "d7a6ff": "96f2cb", "9d8cff": "7fd0ff",
             "c2b6ff": "b8e6ff", "ff9fdc": "f5c76b", "ffc6ec": "fae0a8", "ff7ad9": "f5c76b",
@@ -59,7 +61,7 @@ ARCANE = {
         "words": {"violet": "steel blue", "an indigo": "a graphite", "indigo": "graphite", "rose": "sand",
                   "lavender": "silver", "spectral cyan": "sage", "crimson": "red"},
         "map": {
-            "0d0716": "0a0d12", "08040f": "06080b", "170d26": "121821", "2a1745": "1f2a38",
+            "0d0716": "0a0d12", "181024": "161a21", "08040f": "06080b", "170d26": "121821", "2a1745": "1f2a38",
             "2a1d3d": "232b36", "3d2b57": "354050", "ecdfff": "e1e7ee", "f2e6ff": "eef2f6",
             "ffe3f6": "f3ead8", "b56cff": "6f9fd8", "d7a6ff": "a9c6ea", "9d8cff": "6fc2c6",
             "c2b6ff": "b3e1e3", "ff9fdc": "d9b98c", "ffc6ec": "ead5b2", "ff7ad9": "d9b98c",

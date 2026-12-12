@@ -274,6 +274,67 @@ final class ThemeTests: XCTestCase {
         XCTAssertFalse(again.contains("0.45"), "glass is replaced, not duplicated")
     }
 
+    /// With `kitty_theme` and `nvim_theme` set, a theme goes into files of
+    /// kshell's own, and kitty.conf and init.lua (kept in git, say) are left
+    /// exactly as they were.
+    func testThemeFilesOfItsOwnLeaveTheConfigsAlone() throws {
+        let (dir, base) = try makeFixture()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var config = base
+        config.kittyTheme = dir.appendingPathComponent("kshell-theme.conf").path
+        config.nvimTheme = dir.appendingPathComponent("kshell-theme.lua").path
+        config.blur = 40
+        let kittyBefore = try String(contentsOf: config.kittyConfig.url, encoding: .utf8)
+        let nvimBefore = try String(contentsOf: config.nvimInit.url, encoding: .utf8)
+
+        let theme = ThemeDefinition(
+            name: "Everforest", kitty: "everforest.conf", nvim: "everforest",
+            accent: "#83c092", highlight: "#7fbbb3", foreground: "#d3c6aa",
+            dim: "#859289", mid: "#7fbbb3", background: "#2d353bAA",
+            opacity: 0.6
+        )
+        let result = ThemeApplier.apply(theme, config: config)
+        XCTAssertEqual(result.failed, [])
+        XCTAssertTrue(result.changed.contains("kitty"))
+        XCTAssertTrue(result.changed.contains("nvim"))
+
+        XCTAssertEqual(try String(contentsOf: config.kittyConfig.url, encoding: .utf8), kittyBefore)
+        XCTAssertEqual(try String(contentsOf: config.nvimInit.url, encoding: .utf8), nvimBefore)
+
+        let kitty = try String(contentsOf: URL(fileURLWithPath: config.kittyTheme!), encoding: .utf8)
+        XCTAssertTrue(kitty.contains("\ninclude everforest.conf\n"))
+        XCTAssertTrue(kitty.contains("\nbackground_opacity 0.6\n"), "the theme's own glass")
+        XCTAssertTrue(kitty.contains("\nbackground_blur 40\n"), "the launcher's, where the theme has none")
+
+        let nvim = try String(contentsOf: URL(fileURLWithPath: config.nvimTheme!), encoding: .utf8)
+        XCTAssertTrue(nvim.contains("colorscheme = \"everforest\","))
+        XCTAssertTrue(nvim.contains("fg = \"#d3c6aa\","))
+        XCTAssertTrue(nvim.contains("accent = \"#83c092\","))
+        XCTAssertTrue(nvim.contains("mid = \"#7fbbb3\","))
+        XCTAssertTrue(nvim.hasSuffix("  },\n}\n"))
+
+        // The next theme replaces the files whole.
+        _ = ThemeApplier.apply(ThemeDefinition(name: "Mono", kitty: "bi.conf", nvim: "mono"), config: config)
+        let again = try String(contentsOf: URL(fileURLWithPath: config.kittyTheme!), encoding: .utf8)
+        XCTAssertTrue(again.contains("include bi.conf"))
+        XCTAssertFalse(again.contains("everforest"))
+        XCTAssertFalse(again.contains("background_opacity"), "no glass of its own, none set")
+        let nvimAgain = try String(contentsOf: URL(fileURLWithPath: config.nvimTheme!), encoding: .utf8)
+        XCTAssertTrue(nvimAgain.contains("colorscheme = \"mono\","))
+        XCTAssertFalse(nvimAgain.contains("accent"), "a theme without a palette writes none")
+    }
+
+    func testThemeFileKeysParse() throws {
+        let config = try ShellConfig.parse(toml: """
+        [theme_launcher]
+        kitty_theme = "~/.config/kitty/kshell-theme.conf"
+        nvim_theme  = "~/.config/nvim/kshell-theme.lua"
+        """)
+        XCTAssertEqual(config.themeLauncher.kittyTheme, "~/.config/kitty/kshell-theme.conf")
+        XCTAssertEqual(config.themeLauncher.nvimTheme, "~/.config/nvim/kshell-theme.lua")
+        XCTAssertNil(try ShellConfig.parse(toml: "[theme_launcher]\n").themeLauncher.kittyTheme)
+    }
+
     func testBordersFollowTheTheme() throws {
         let (dir, config) = try makeFixture()
         defer { try? FileManager.default.removeItem(at: dir) }

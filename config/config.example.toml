@@ -153,6 +153,10 @@ separator = "|"
 kitty_config = "~/.config/kitty/kitty.conf"
 nvim_init    = "~/.config/nvim/init.lua"
 # tmux_theme = "~/bin/tmux-theme.sh"  # a script that recolours tmux: gets name + palette
+# Files of kshell's own for the theme, instead of editing kitty.conf and
+# init.lua (docs/themes.md, "Keeping kitty.conf and init.lua as you wrote them"):
+# kitty_theme = "~/.config/kitty/kshell-theme.conf"
+# nvim_theme  = "~/.config/nvim/kshell-theme.lua"
 shell_config = "~/.config/kshell/config.toml"
 
 # Kitty glass used by themes that don't set their own.

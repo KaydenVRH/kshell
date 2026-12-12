@@ -176,6 +176,14 @@ public struct ThemeDefinition {
 public struct ThemeLauncherConfig {
     public var kittyConfig: String = "~/.config/kitty/kitty.conf"
     public var nvimInit: String = "~/.config/nvim/init.lua"
+    /// A file of kitty config that kshell owns: when set, a theme writes its
+    /// `include` and glass there (kitty.conf includes it) instead of editing
+    /// kitty.conf, so a kitty.conf kept in git stays as it was written.
+    public var kittyTheme: String?
+    /// A Lua file that kshell owns: when set, a theme writes its colorscheme
+    /// and status-line palette there (`return { colorscheme = …, palette = … }`,
+    /// for init.lua to read) instead of editing init.lua.
+    public var nvimTheme: String?
     public var shellConfig: String = "~/.config/kshell/config.toml"
     /// Claude Code's user settings, where its `theme` is set.
     public var claudeSettings: String = "~/.claude/settings.json"
@@ -507,6 +515,8 @@ public struct ShellConfig {
         if let launcher = root.table("theme_launcher") {
             if let v = launcher.string("kitty_config") { themeLauncher.kittyConfig = v }
             if let v = launcher.string("nvim_init") { themeLauncher.nvimInit = v }
+            if let v = launcher.string("kitty_theme"), !v.isEmpty { themeLauncher.kittyTheme = v }
+            if let v = launcher.string("nvim_theme"), !v.isEmpty { themeLauncher.nvimTheme = v }
             if let v = launcher.string("shell_config") { themeLauncher.shellConfig = v }
             if let v = launcher.string("borders_config") { themeLauncher.bordersConfig = v }
             if let v = launcher.string("claude_settings") { themeLauncher.claudeSettings = v }

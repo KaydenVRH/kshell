@@ -44,7 +44,9 @@ public enum ThemeApplier {
         }
 
         if let kitty = theme.kitty, !kitty.isEmpty {
-            if applyKitty(kitty, theme: theme, config: config, path: KShellPaths.resolve(config.kittyConfig)) {
+            let applied = config.kittyTheme.map { writeKittyTheme(kitty, theme: theme, config: config, to: KShellPaths.resolve($0)) }
+                ?? applyKitty(kitty, theme: theme, config: config, path: KShellPaths.resolve(config.kittyConfig))
+            if applied {
                 result.changed.append("kitty")
                 reloadKitty()
             } else {
@@ -61,7 +63,9 @@ public enum ThemeApplier {
         }
 
         if let nvim = theme.nvim, !nvim.isEmpty {
-            if setNvimTheme(nvim, palette: theme, path: KShellPaths.resolve(config.nvimInit)) {
+            let applied = config.nvimTheme.map { writeNvimTheme(nvim, palette: theme, to: KShellPaths.resolve($0)) }
+                ?? setNvimTheme(nvim, palette: theme, path: KShellPaths.resolve(config.nvimInit))
+            if applied {
                 result.changed.append("nvim")
             } else {
                 result.failed.append("nvim")
@@ -227,6 +231,26 @@ public enum ThemeApplier {
         }
     }
 
+    /// `[theme_launcher] kitty_theme`: the theme's include and glass, in a
+    /// file of their own that kitty.conf includes. The whole file is kshell's,
+    /// so it is written fresh rather than edited.
+    private static func writeKittyTheme(
+        _ themeFile: String,
+        theme: ThemeDefinition,
+        config: ThemeLauncherConfig,
+        to path: URL
+    ) -> Bool {
+        var lines = [
+            "# Written by kshell when a theme goes on: its colours and its glass.",
+            "# Don't edit it: kitty.conf includes it, and the next theme replaces it.",
+            "include \(themeFile)",
+        ]
+        if let opacity = theme.opacity ?? config.opacity { lines.append("background_opacity \(formatted(opacity))") }
+        if let blur = theme.blur ?? config.blur { lines.append("background_blur \(formatted(blur))") }
+        lines.append("")
+        return writeLines(lines, to: path)
+    }
+
     /// `0.45` stays a fraction; `40.0` prints as `40`.
     private static func formatted(_ value: Double) -> String {
         value == value.rounded() ? String(Int(value)) : String(value)
@@ -310,6 +334,27 @@ public enum ThemeApplier {
         }
 
         return touched && writeLines(lines, to: path)
+    }
+
+    /// `[theme_launcher] nvim_theme`: the colorscheme and the status line's
+    /// palette as a Lua module init.lua reads (and, to follow a new theme in
+    /// open editors, watches), so init.lua itself is never rewritten.
+    private static func writeNvimTheme(_ name: String, palette: ThemeDefinition, to path: URL) -> Bool {
+        let quoted: (String) -> String = {
+            "\"" + $0.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+        }
+        var lines = [
+            "-- Written by kshell when a theme goes on. Don't edit it: init.lua reads it,",
+            "-- and the next theme replaces it.",
+            "return {",
+            "  colorscheme = \(quoted(name)),",
+            "  palette = {",
+        ]
+        for (key, value) in [("fg", palette.foreground), ("dim", palette.dim), ("accent", palette.accent), ("mid", palette.mid)] {
+            if let value, !value.isEmpty { lines.append("    \(key) = \(quoted(value)),") }
+        }
+        lines += ["  },", "}", ""]
+        return writeLines(lines, to: path)
     }
 
     /// Replace the quoted value of `key = "…"`, preserving indentation/alignment.
