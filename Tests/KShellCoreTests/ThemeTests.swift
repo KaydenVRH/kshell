@@ -362,9 +362,13 @@ final class WallpaperPaletteTests: XCTestCase {
         let palette = try XCTUnwrap(WallpaperColours.palette(for: picture([(0.1, 0.1, 0.2, 1)])))
         let css = Chameleon.vesktop(palette)
         XCTAssertTrue(css.contains("@name Chameleon"))
-        XCTAssertTrue(css.contains("--background-base-low: \(palette.bg) !important;"))
+        XCTAssertTrue(css.contains("--text-default: \(palette.text) !important;"))
         XCTAssertTrue(css.contains("--brand-500: \(palette.accent) !important;"))
         XCTAssertEqual(css.filter { $0 == "{" }.count, css.filter { $0 == "}" }.count)
+        // with a backdrop, the window wears it under a veil of the ground
+        let backed = Chameleon.vesktop(palette, backdrop: "AAAA")
+        XCTAssertTrue(backed.contains("url(data:image/jpeg;base64,AAAA)"))
+        XCTAssertTrue(backed.contains("--background-base-lowest: transparent !important;"))
 
         let manifest = Chameleon.helium(palette, now: Date(timeIntervalSince1970: 1_800_000_000))
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(manifest.utf8)) as? [String: Any])
@@ -373,8 +377,14 @@ final class WallpaperPaletteTests: XCTestCase {
         XCTAssertEqual(parts.count, 3)
         XCTAssertTrue(parts.allSatisfy { (0...65535).contains($0) })
         let colours = try XCTUnwrap((json["theme"] as? [String: Any])?["colors"] as? [String: [Int]])
-        let v = Chameleon.rgb(palette.bg)
-        XCTAssertEqual(colours["toolbar"], [Int(v.0), Int(v.1), Int(v.2)])
+        XCTAssertNotNil(colours["toolbar"])
+        XCTAssertNil((json["theme"] as? [String: Any])?["images"], "no pictures, no images block")
+
+        let pictured = Chameleon.helium(palette, images: ["frame.png", "ntp.png"])
+        let withImages = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(pictured.utf8)) as? [String: Any])
+        let images = try XCTUnwrap((withImages["theme"] as? [String: Any])?["images"] as? [String: String])
+        XCTAssertEqual(images["theme_frame"], "frame.png")
+        XCTAssertEqual(images["theme_ntp_background"], "ntp.png")
     }
 
     func testOKLabRoundTrips() throws {

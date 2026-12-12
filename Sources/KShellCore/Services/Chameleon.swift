@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import CoreImage
 
 /// Chameleon: the theme that has no colours of its own. It reads whatever is
 /// on the desktop and builds a scheme from it — kitty, neovim, Claude Code,
@@ -156,8 +157,8 @@ public enum Chameleon {
         if FileManager.default.fileExists(atPath: claudeThemes.path) {
             try? claude(palette).write(to: claudeThemes.appendingPathComponent("chameleon.json"), atomically: true, encoding: .utf8)
         }
-        writeVesktop(palette)
-        writeHelium(palette)
+        writeVesktop(palette, source: source)
+        writeHelium(palette, source: source)
     }
 
     // MARK: - Vesktop
@@ -169,91 +170,190 @@ public enum Chameleon {
             .appendingPathComponent("Library/Application Support/vesktop/themes", isDirectory: true)
     }
 
-    static func writeVesktop(_ palette: WallpaperPalette) {
+    static func writeVesktop(_ palette: WallpaperPalette, source: URL) {
         guard FileManager.default.fileExists(atPath: vesktopThemes.path) else { return }
-        try? vesktop(palette).write(to: vesktopThemes.appendingPathComponent("chameleon.theme.css"),
-                                    atomically: true, encoding: .utf8)
+        try? vesktop(palette, backdrop: backdrop(of: source)).write(
+            to: vesktopThemes.appendingPathComponent("chameleon.theme.css"), atomically: true, encoding: .utf8)
     }
 
-    /// The Discord theme: Discord's own colour variables, the old names and
-    /// the visual refresh's both, set from the palette. Ground darkest at the
-    /// server rail, then the channel list, then the chat; popouts a step up.
-    static func vesktop(_ p: WallpaperPalette) -> String {
+    /// The wallpaper small and soft, as a base64 JPEG: what kitty shows
+    /// through its blur, for an app that can't see the desktop behind it.
+    static func backdrop(of url: URL) -> String? {
+        guard let image = picture(url, width: 960, blur: 18) else { return nil }
+        return NSBitmapImageRep(cgImage: image)
+            .representation(using: .jpeg, properties: [.compressionFactor: 0.7])?.base64EncodedString()
+    }
+
+    /// The picture at `url` scaled to `width`, blurred by `blur` (0: sharp),
+    /// with `veil` (a colour and how much of it) laid over, and cut to its
+    /// top `height` points when given.
+    static func picture(_ url: URL, width: CGFloat, blur: Double, veil: (String, Double)? = nil,
+                        height: CGFloat? = nil) -> CGImage? {
+        guard let source = CIImage(contentsOf: url), source.extent.width > 0 else { return nil }
+        let scale = width / source.extent.width
+        var image = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let extent = image.extent
+        if blur > 0 { image = image.clampedToExtent().applyingGaussianBlur(sigma: blur).cropped(to: extent) }
+        if let (hex, amount) = veil {
+            let c = rgb(hex)
+            let colour = CIColor(red: c.0 / 255, green: c.1 / 255, blue: c.2 / 255, alpha: amount)
+            image = CIImage(color: colour).cropped(to: extent).composited(over: image)
+        }
+        if let height {
+            // Core Image counts from the bottom: the top strip is the last `height`
+            image = image.cropped(to: CGRect(x: extent.minX, y: extent.maxY - height, width: extent.width, height: height))
+        }
+        return CIContext().createCGImage(image, from: image.extent)
+    }
+
+    static func png(_ image: CGImage?) -> Data? {
+        image.flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
+    }
+
+    /// The Discord theme: Discord's own colour tokens set from the palette,
+    /// over the wallpaper. `backdrop` (see `backdrop(of:)`) fills the window
+    /// under a tint of the ground, the way kitty sits over the desktop; every
+    /// ground in Discord is then clear or nearly, since they stack (the chat
+    /// sits on the frame, which sits on the app). Hover, selection and
+    /// buttons take the accent; code blocks take the editor's colours.
+    static func vesktop(_ p: WallpaperPalette, backdrop: String? = nil) -> String {
         let shade = p.light ? "#ffffff" : "#000000"
-        let rail = mix(p.bgDark, shade, 0.3)
-        let side = p.bgDark
-        let chat = p.bg
-        let raised = p.bgLight
-        let raisedMore = mix(p.bgLight, p.text, 0.05)
-        let a = p.ansi
-        let (green, yellow) = (a[2], a[3])
         func alpha(_ hex: String, _ o: Double) -> String {
             let c = rgb(hex)
             return "rgba(\(Int(c.0)), \(Int(c.1)), \(Int(c.2)), \(o))"
         }
-        let hover = alpha(p.text, 0.06), active = alpha(p.text, 0.10), strong = alpha(p.text, 0.16)
+        let a = p.ansi
+        let (red, green, yellow, blue, cyan) = (a[1], a[2], a[3], a[4], a[6])
+        // grounds: the window's own (below) carries the tint; on it the frame
+        // and the chat are clear, the channel list a shade darker
+        let frame = "transparent"
+        let side = alpha(p.bgDark, 0.18)
+        let chat = "transparent"
+        // things that float over the app stay nearly solid, to read
+        let raised = alpha(p.bgLight, 0.96)
+        let raisedMore = alpha(mix(p.bgLight, p.text, 0.05), 0.97)
+        let raisedMost = alpha(mix(p.bgLight, p.text, 0.1), 0.98)
+        let field = alpha(p.bgDark, 0.55)
+        let tint = { (o: Double) in alpha(p.accent, o) }
         let accentDeep = mix(p.accent, shade, 0.12), accentDeeper = mix(p.accent, shade, 0.24)
         let onAccent = p.light ? p.text : p.bgDark
         let vars: [(String, String)] = [
-            // grounds, the old names
-            ("background-primary", chat), ("background-secondary", side),
-            ("background-secondary-alt", mix(side, chat, 0.5)), ("background-tertiary", rail),
-            ("background-accent", p.selection), ("background-floating", raised),
-            ("background-nested-floating", raisedMore), ("background-mobile-primary", chat),
-            ("background-mobile-secondary", side), ("channeltextarea-background", raised),
-            ("modal-background", raised), ("modal-footer-background", side), ("input-background", rail),
-            ("deprecated-card-bg", raised), ("deprecated-card-editable-bg", raised),
-            ("background-modifier-hover", hover), ("background-modifier-active", active),
-            ("background-modifier-selected", strong), ("background-modifier-accent", alpha(p.text, 0.08)),
-            ("home-background", chat), ("activity-card-background", raised),
-            // grounds, the visual refresh's
-            ("app-frame-background", rail), ("background-base-lowest", rail), ("background-base-lower", side),
-            ("background-base-low", chat), ("background-surface-high", raised),
-            ("background-surface-higher", raisedMore), ("background-surface-highest", mix(p.bgLight, p.text, 0.1)),
-            ("chat-background-default", chat), ("chat-input-container-background", chat),
-            ("bg-base-primary", chat), ("bg-base-secondary", side), ("bg-base-tertiary", rail),
-            ("bg-surface-raised", raised), ("bg-surface-overlay", raised), ("bg-surface-overlay-tmp", raised),
-            ("background-mod-subtle", hover), ("background-mod-normal", active), ("background-mod-strong", strong),
-            ("bg-mod-faint", hover), ("bg-mod-subtle", active), ("bg-mod-strong", strong),
-            ("background-mentioned", alpha(p.highlight, 0.10)), ("background-mentioned-hover", alpha(p.highlight, 0.14)),
-            ("background-message-hover", alpha(p.text, 0.03)),
+            // grounds
+            ("app-frame-background", frame), ("app-frame-border", "transparent"),
+            ("background-base-lowest", frame), ("background-base-lower", side), ("background-base-low", chat),
+            ("background-tertiary", frame), ("background-secondary", side), ("background-secondary-alt", side),
+            ("background-primary", chat), ("chat-background", "transparent"), ("chat-background-default", "transparent"),
+            ("chat-border", alpha(p.text, 0.06)), ("channel-background-default", "transparent"),
+            ("home-background", "transparent"), ("panel-bg", side), ("background-gradient-chat", "transparent"),
+            ("background-surface-high", raised), ("background-surface-higher", raisedMore),
+            ("background-surface-highest", raisedMost), ("background-floating", raised),
+            ("background-nested-floating", raisedMore), ("modal-background", raised), ("modal-footer-background", raisedMore),
+            ("card-background-default", alpha(p.bgLight, 0.5)), ("card-border-default", alpha(p.text, 0.06)),
+            ("card-secondary-bg", alpha(p.bgLight, 0.35)), ("embed-background", alpha(p.bgLight, 0.5)),
+            ("embed-background-alternate", alpha(p.bgLight, 0.65)), ("deprecated-card-bg", alpha(p.bgLight, 0.5)),
+            ("user-profile-overlay-background", alpha(p.bgDark, 0.6)),
+            ("input-background-default", field), ("input-background", field), ("channeltextarea-background", field),
+            ("input-border-default", alpha(p.text, 0.08)), ("input-border-hover", alpha(p.text, 0.16)),
+            ("input-border-active", p.accent), ("input-text-default", p.text), ("input-placeholder-text-default", p.comment),
+            ("channel-text-area-placeholder", p.comment), ("input-icon-default", p.dim),
+            ("background-accent", p.selection), ("background-code", alpha(p.bgDark, 0.6)),
+            ("background-scrim", alpha(p.bgDark, 0.6)),
+            // hover and selection, in the accent
+            ("background-mod-muted", tint(0.05)), ("background-mod-subtle", tint(0.09)),
+            ("background-mod-normal", tint(0.14)), ("background-mod-strong", tint(0.2)),
+            ("background-modifier-hover", tint(0.09)), ("background-modifier-active", tint(0.14)),
+            ("background-modifier-selected", tint(0.2)), ("background-modifier-accent", alpha(p.text, 0.08)),
+            ("interactive-background-default", "transparent"), ("interactive-background-hover", tint(0.1)),
+            ("interactive-background-active", tint(0.16)), ("interactive-background-selected", tint(0.2)),
+            ("interactive-accent-background-default", tint(0.16)), ("interactive-accent-background-hover", tint(0.24)),
+            ("interactive-accent-background-active", tint(0.3)), ("interactive-accent-background-selected", tint(0.3)),
+            ("message-background-hover", alpha(p.text, 0.03)), ("background-message-hover", alpha(p.text, 0.03)),
+            ("message-mentioned-background-default", alpha(p.highlight, 0.1)),
+            ("message-mentioned-background-hover", alpha(p.highlight, 0.14)),
+            ("background-mentioned", alpha(p.highlight, 0.1)), ("background-mentioned-hover", alpha(p.highlight, 0.14)),
+            ("message-highlight-background-default", tint(0.1)), ("message-highlight-background-hover", tint(0.14)),
+            ("mention-foreground", p.accent), ("mention-background", tint(0.2)),
+            ("reaction-background-default", alpha(p.bgLight, 0.6)), ("reaction-background-hover", alpha(p.bgLight, 0.8)),
+            ("reaction-background-reacted-default", tint(0.18)), ("reaction-background-reacted-hover", tint(0.24)),
+            ("reaction-border-reacted-default", p.accent), ("reaction-text-reacted-default", p.accent),
+            ("context-menu-backdrop-background", raised),
             // text and icons
-            ("text-normal", p.text), ("text-default", p.text), ("text-strong", p.type), ("text-primary", p.text),
-            ("text-secondary", p.dim), ("text-muted", p.dim), ("text-tertiary", p.comment),
-            ("header-primary", p.type), ("header-secondary", p.dim),
-            ("channels-default", p.dim), ("channel-icon", p.dim), ("icon-default", p.dim), ("icon-muted", p.comment),
+            ("text-default", p.text), ("text-normal", p.text), ("text-strong", p.type), ("text-muted", p.dim),
+            ("text-subtle", p.doc), ("text-link", p.mid), ("text-brand", p.accent), ("text-invert", p.bg),
+            ("header-primary", p.type), ("header-secondary", p.dim), ("chat-text-muted", p.dim),
+            ("text-feedback-critical", p.error), ("text-feedback-positive", green), ("text-feedback-warning", yellow),
+            ("text-feedback-info", blue), ("text-danger", p.error), ("text-positive", green), ("text-warning", yellow),
+            ("icon-default", p.dim), ("icon-strong", p.text), ("icon-muted", p.comment), ("icon-subtle", p.doc),
+            ("icon-brand", p.accent), ("icon-link", p.mid), ("icon-feedback-critical", p.error),
+            ("icon-feedback-positive", green), ("icon-feedback-warning", yellow), ("icon-feedback-info", blue),
+            ("channels-default", p.dim), ("channel-icon", p.dim),
+            ("interactive-text-default", p.dim), ("interactive-text-hover", p.text), ("interactive-text-active", p.type),
+            ("interactive-icon-default", p.dim), ("interactive-icon-hover", p.text), ("interactive-icon-active", p.type),
             ("interactive-normal", p.dim), ("interactive-hover", p.text), ("interactive-active", p.type),
-            ("interactive-muted", p.comment), ("text-link", p.mid), ("text-brand", p.accent),
-            ("text-positive", green), ("text-warning", yellow), ("text-danger", p.error),
-            ("status-positive", green), ("status-warning", yellow), ("status-danger", p.error),
-            ("mention-foreground", p.accent), ("mention-background", alpha(p.accent, 0.18)),
+            ("interactive-muted", p.comment),
             // the accent
             ("brand-500", p.accent), ("brand-560", accentDeep), ("brand-600", accentDeeper),
             ("brand-360", mix(p.accent, p.text, 0.3)), ("brand-430", mix(p.accent, p.text, 0.15)),
-            ("brand-experiment", p.accent), ("brand-experiment-560", accentDeep), ("brand-experiment-600", accentDeeper),
+            ("brand-experiment", p.accent), ("brand-experiment-560", accentDeep), ("background-brand", p.accent),
             ("control-brand-foreground", p.accent), ("control-brand-foreground-new", p.accent),
+            ("control-primary-background-default", p.accent), ("control-primary-background-hover", accentDeep),
+            ("control-primary-background-active", accentDeeper), ("control-primary-border-default", "transparent"),
+            ("control-primary-text-default", onAccent), ("control-primary-text-hover", onAccent),
+            ("control-primary-text-active", onAccent), ("control-primary-icon-default", onAccent),
+            ("control-primary-icon-hover", onAccent), ("control-primary-icon-active", onAccent),
+            ("control-secondary-background-default", alpha(p.bgLight, 0.7)),
+            ("control-secondary-background-hover", alpha(mix(p.bgLight, p.text, 0.08), 0.8)),
+            ("control-secondary-background-active", alpha(mix(p.bgLight, p.text, 0.12), 0.85)),
+            ("control-secondary-text-default", p.text), ("control-secondary-icon-default", p.text),
             ("button-filled-brand-background", p.accent), ("button-filled-brand-background-hover", accentDeep),
             ("button-filled-brand-background-active", accentDeeper), ("button-filled-brand-text", onAccent),
-            ("button-filled-brand-text-hover", onAccent),
+            ("switch-background-selected-default", p.accent), ("switch-background-selected-hover", accentDeep),
+            ("checkbox-background-selected-default", p.accent), ("checkbox-background-selected-hover", accentDeep),
+            ("radio-background-selected-default", p.accent), ("slider-indicator-background", p.accent),
+            ("progressbar-indicator-background", p.accent), ("border-focus", p.accent),
+            ("badge-notification-background", p.error), ("badge-primary-background", p.accent),
+            ("badge-primary-text", onAccent),
             // lines and scrollbars
-            ("border-faint", alpha(p.text, 0.04)), ("border-subtle", alpha(p.text, 0.08)),
+            ("border-muted", alpha(p.text, 0.04)), ("border-subtle", alpha(p.text, 0.07)),
             ("border-normal", alpha(p.text, 0.12)), ("border-strong", alpha(p.text, 0.2)),
-            ("scrollbar-thin-thumb", p.selection), ("scrollbar-thin-track", "transparent"),
-            ("scrollbar-auto-thumb", p.selection), ("scrollbar-auto-track", "transparent"),
-            ("scrollbar-auto-scrollbar-color-thumb", p.selection), ("scrollbar-auto-scrollbar-color-track", "transparent"),
+            ("scrollbar-thin-thumb", alpha(p.text, 0.15)), ("scrollbar-thin-track", "transparent"),
+            ("scrollbar-auto-thumb", alpha(p.text, 0.15)), ("scrollbar-auto-track", "transparent"),
+            ("scrollbar-auto-scrollbar-color-thumb", alpha(p.text, 0.15)),
+            ("scrollbar-auto-scrollbar-color-track", "transparent"),
+            // status and voice
+            ("status-positive", green), ("status-warning", yellow), ("status-danger", p.error),
+            ("icon-status-online", green), ("icon-status-idle", yellow), ("icon-status-dnd", red),
+            ("text-voice-speaking", green), ("icon-voice-speaking", green),
+            // code blocks, in the editor's colours
+            ("text-code", p.text), ("text-code-keyword", p.keyword), ("text-code-string", p.string),
+            ("text-code-number", p.number), ("text-code-comment", p.comment), ("text-code-title", p.function),
+            ("text-code-type", p.kind), ("text-code-builtin", p.kind), ("text-code-property", p.property),
+            ("text-code-attribute", p.property), ("text-code-variable", p.text), ("text-code-tag", p.keyword),
+            ("text-code-operator", p.operator), ("text-code-escape", p.escape), ("text-code-regexp", p.escape),
+            ("text-code-link", p.mid), ("text-code-section", p.accent), ("text-code-bullet", p.punct),
+            ("text-code-decorator", p.special), ("text-code-namespace", p.label), ("text-code-error", p.error),
+            ("text-code-addition", green), ("text-code-deletion", red),
+            ("background-code-addition", alpha(green, 0.12)), ("background-code-deletion", alpha(red, 0.12)),
+            ("textbox-markdown-syntax", p.comment), ("spoiler-hidden-background", p.bgLight),
+            ("keyword-highlight-background", alpha(p.highlight, 0.25)),
         ]
         let rows = vars.map { "  --\($0.0): \($0.1) !important;" }.joined(separator: "\n")
+        let veil = alpha(p.bg, p.light ? 0.6 : 0.55)
+        let ground = backdrop.map { "linear-gradient(\(veil), \(veil)), url(data:image/jpeg;base64,\($0)) center / cover fixed" } ?? p.bg
         return """
         /**
          * @name Chameleon
          * @description The wallpaper's own colours. Written by kshell each time the theme is put on or the wallpaper changes under it.
          * @author kshell
-         * @version 1.0.0
+         * @version 3.0.0
          */
 
         :root, .theme-dark, .theme-light, .theme-darker, .theme-midnight, .visual-refresh {
         \(rows)
         }
+
+        html, body { background: \(p.bg) !important; }
+        #app-mount { background: \(ground) !important; }
 
         ::selection { background: \(alpha(p.accent, 0.35)); }
 
@@ -271,11 +371,24 @@ public enum Chameleon {
             .appendingPathComponent("Library/Application Support/kshell/chameleon-helium", isDirectory: true)
     }
 
-    static func writeHelium(_ palette: WallpaperPalette) {
+    static func writeHelium(_ palette: WallpaperPalette, source: URL) {
         let fm = FileManager.default
         guard fm.fileExists(atPath: "/Applications/Helium.app") else { return }
         try? fm.createDirectory(at: heliumTheme, withIntermediateDirectories: true)
-        try? helium(palette).write(to: heliumTheme.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
+        // the tab strip: the top of the wallpaper, soft, under the ground's veil;
+        // the new tab page: the wallpaper itself
+        let images = [
+            ("frame.png", picture(source, width: 2560, blur: 24, veil: (palette.bg, 0.5), height: 160)),
+            ("ntp.png", picture(source, width: 2560, blur: 0)),
+        ]
+        var have: [String] = []
+        for (name, image) in images {
+            let url = heliumTheme.appendingPathComponent(name)
+            if let data = png(image), (try? data.write(to: url, options: .atomic)) != nil { have.append(name) }
+            else { try? fm.removeItem(at: url) }
+        }
+        try? helium(palette, images: have).write(to: heliumTheme.appendingPathComponent("manifest.json"),
+                                                 atomically: true, encoding: .utf8)
         // Chromium keeps the built theme beside the manifest and, at start,
         // wears that rather than reading the manifest again. Gone, it rebuilds.
         try? fm.removeItem(at: heliumTheme.appendingPathComponent("Cached Theme.pak"))
@@ -283,27 +396,40 @@ public enum Chameleon {
 
     /// The theme extension's manifest. The version changes with every write,
     /// so Chromium sees a new theme each time.
-    static func helium(_ p: WallpaperPalette, now: Date = Date()) -> String {
+    static func helium(_ p: WallpaperPalette, images: [String] = [], now: Date = Date()) -> String {
         func c(_ hex: String) -> String {
             let v = rgb(hex)
             return "[\(Int(v.0)), \(Int(v.1)), \(Int(v.2))]"
         }
         let shade = p.light ? "#ffffff" : "#000000"
-        let frame = mix(p.bgDark, shade, 0.2)
+        let frame = mix(mix(p.bgDark, shade, 0.2), p.accent, 0.06)
+        // the toolbar (and the tab that's open, which wears its colour) leans to the accent
+        let toolbar = mix(p.bg, p.accent, 0.1)
         let colours: [(String, String)] = [
             ("frame", c(frame)), ("frame_inactive", c(mix(frame, p.bg, 0.3))),
             ("frame_incognito", c(mix(frame, p.highlight, 0.12))),
             ("frame_incognito_inactive", c(mix(frame, p.highlight, 0.08))),
             ("background_tab", c(frame)), ("background_tab_inactive", c(mix(frame, p.bg, 0.3))),
-            ("toolbar", c(p.bg)), ("toolbar_text", c(p.text)), ("toolbar_button_icon", c(p.dim)),
+            ("toolbar", c(toolbar)), ("toolbar_text", c(p.text)), ("toolbar_button_icon", c(p.dim)),
             ("tab_text", c(p.text)), ("tab_background_text", c(p.dim)),
             ("tab_background_text_inactive", c(p.comment)),
             ("bookmark_text", c(p.text)), ("button_background", "[0, 0, 0, 0]"),
-            ("omnibox_background", c(p.bgLight)), ("omnibox_text", c(p.text)),
+            ("omnibox_background", c(mix(p.bgLight, p.accent, 0.08))), ("omnibox_text", c(p.text)),
             ("ntp_background", c(p.bg)), ("ntp_text", c(p.text)), ("ntp_link", c(p.accent)),
             ("ntp_header", c(p.accent)),
         ]
         let rows = colours.map { "      \"\($0.0)\": \($0.1)" }.joined(separator: ",\n")
+        var pictures: [String] = []
+        if images.contains("frame.png") {
+            pictures += ["\"theme_frame\": \"frame.png\"", "\"theme_frame_inactive\": \"frame.png\""]
+        }
+        if images.contains("ntp.png") { pictures.append("\"theme_ntp_background\": \"ntp.png\"") }
+        let imageBlock = pictures.isEmpty ? "" : """
+            "images": {
+              \(pictures.joined(separator: ",\n          "))
+            },
+
+        """
         let t = Int(now.timeIntervalSince1970)
         return """
         {
@@ -312,10 +438,10 @@ public enum Chameleon {
           "description": "The wallpaper's own colours, written by kshell.",
           "version": "1.\(t / 65536 % 65536).\(t % 65536)",
           "theme": {
-            "colors": {
+        \(imageBlock)    "colors": {
         \(rows)
             },
-            "properties": { "ntp_background_alignment": "bottom" }
+            "properties": { "ntp_background_alignment": "center", "ntp_background_repeat": "no-repeat" }
           }
         }
 
