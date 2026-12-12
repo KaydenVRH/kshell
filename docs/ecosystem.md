@@ -99,8 +99,9 @@ curl -fsSL https://raw.githubusercontent.com/KaydenVRH/MacOS-rice/main/install.s
 ```
 
 They install AeroSpace, kshell, lwp and yt-tui from Homebrew, link the configs
-for kitty, neovim, tmux, AeroSpace (with kshell's bindings), Claude Code (a theme
-per flagship) and kshell, and put on the Eclipse theme.
+for kitty, neovim, tmux, AeroSpace (with kshell's bindings), Claude Code and
+kshell, let `kshell setup` copy in the themes' kitty, neovim and Claude files,
+and put on Chameleon. The wallpapers are a repo of their own.
 
 ## Who keeps what
 
