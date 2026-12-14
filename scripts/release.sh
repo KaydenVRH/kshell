@@ -25,7 +25,7 @@ fi
 source="$out/source"
 git clone --quiet --no-hardlinks . "$source"
 
-KSHELL_SWIFT_FLAGS="--arch arm64 --arch x86_64" KSHELL_SIGN_IDENTITY="-" KSHELL_WALLPAPERS="$wallpapers" \
+KSHELL_ARCHS="arm64 x86_64" KSHELL_SIGN_IDENTITY="-" KSHELL_WALLPAPERS="$wallpapers" \
   "$source/scripts/bundle.sh" "$out/kshell.app"
 lipo -archs "$out/kshell.app/Contents/MacOS/kshell"
 

@@ -5,6 +5,8 @@
 #   scripts/bundle.sh [where]       default: .build/kshell.app
 #
 #   KSHELL_SWIFT_FLAGS      extra `swift build` flags (Homebrew: --disable-sandbox)
+#   KSHELL_ARCHS            build for these, joined into one binary ("arm64 x86_64"
+#                           for a universal one); default: this Mac's own
 #   KSHELL_WALLPAPERS       a folder of theme wallpapers to ship (default: ./wallpapers)
 #   KSHELL_SIGN_IDENTITY    who signs it (default: this Mac's "kshell local signing"
 #                           certificate, else an Apple Development one, else ad hoc)
@@ -16,9 +18,19 @@ version=$(sed -n 's/.*version = "\(.*\)".*/\1/p' Sources/KShellCore/Services/KSh
 echo "Building kshell ${version}…"
 # A build folder of its own: sharing .build/release relinked the everyday
 # build there and left it signed ad hoc, which costs it its permissions.
-# shellcheck disable=SC2086
-swift build -c release --build-path .build/bundle ${KSHELL_SWIFT_FLAGS:-}
-binary="$(swift build -c release --build-path .build/bundle ${KSHELL_SWIFT_FLAGS:-} --show-bin-path)/kshell"
+# Each architecture is built on its own and joined with lipo: SwiftPM's
+# --arch x --arch y hands the build to Xcode's build system, which can't
+# resolve SwiftTerm's plugin.
+binaries=()
+for arch in ${KSHELL_ARCHS:-$(uname -m)}; do
+  flags=(-c release --build-path ".build/bundle-$arch" --triple "$arch-apple-macosx14.0")
+  # shellcheck disable=SC2086
+  swift build "${flags[@]}" ${KSHELL_SWIFT_FLAGS:-}
+  # shellcheck disable=SC2086
+  binaries+=("$(swift build "${flags[@]}" ${KSHELL_SWIFT_FLAGS:-} --show-bin-path)/kshell")
+done
+binary=".build/bundle-kshell"
+lipo -create -output "$binary" "${binaries[@]}"
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
