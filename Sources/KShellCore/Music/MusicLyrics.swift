@@ -17,8 +17,9 @@ public struct Lyrics: Equatable, Sendable {
     public let lines: [LyricLine]
     /// The lines carry times, so the one being sung can be followed.
     public let synced: Bool
-    /// Where the song starts in its file (an album's chapter), so a line's
-    /// time maps onto the player's.
+    /// Where the song starts in its file (an album's chapter), plus how far
+    /// its lyrics were moved to meet the singing in it (`LyricsAlignment`),
+    /// so a line's time maps onto the player's.
     public let offset: Double
     /// Where they came from: `lrclib` or `file`.
     public let source: String
@@ -193,6 +194,9 @@ public final class MusicLyrics: ObservableObject {
         var plain: String?
         var source: String
         var checked: Date
+        /// How far the synced lyrics were moved to meet the singing in this
+        /// file; nil until it has been listened to.
+        var shift: Double?
     }
 
     static var folder: URL {
@@ -211,7 +215,7 @@ public final class MusicLyrics: ObservableObject {
         if let data = try? Data(contentsOf: file), let cached = try? JSONDecoder().decode(Cached.self, from: data) {
             let fresh = Date().timeIntervalSince(cached.checked) < 3 * 24 * 3600
             if cached.synced != nil || cached.plain != nil || fresh {
-                return lyrics(synced: cached.synced, plain: cached.plain, offset: song.offset, source: cached.source)
+                return aligned(cached, song, cache: file)
             }
         }
         var found = Cached(synced: nil, plain: nil, source: "none", checked: Date())
@@ -229,7 +233,27 @@ public final class MusicLyrics: ObservableObject {
             if Task.isCancelled { return nil }
         }
         if let data = try? JSONEncoder().encode(found) { try? data.write(to: file) }
-        return lyrics(synced: found.synced, plain: found.plain, offset: song.offset, source: found.source)
+        return aligned(found, song, cache: file)
+    }
+
+    /// The lyrics found, moved to meet the singing when they were timed to
+    /// another cut of the song (a music video's longer intro): LRCLIB's synced
+    /// lyrics for a song that is the whole of its file are listened against it
+    /// once, and the move kept with them.
+    private static func aligned(_ found: Cached, _ song: Song, cache: URL) -> Lyrics? {
+        var found = found
+        guard let plain = lyrics(synced: found.synced, plain: found.plain, offset: song.offset, source: found.source) else {
+            return nil
+        }
+        if found.shift == nil, plain.synced, found.source == "lrclib", let url = song.file {
+            let shift = LyricsAlignment.shift(for: plain, in: url)
+            // skipped on to another song mid-listen: don't keep half an answer
+            if Task.isCancelled { return plain }
+            found.shift = shift
+            if let data = try? JSONEncoder().encode(found) { try? data.write(to: cache) }
+        }
+        guard let shift = found.shift, shift != 0 else { return plain }
+        return Lyrics(lines: plain.lines, synced: plain.synced, offset: song.offset + shift, source: plain.source)
     }
 
     /// Words the file carries itself (an iTunes or ID3 lyrics tag).

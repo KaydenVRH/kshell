@@ -237,7 +237,10 @@ link), **Library**, **Queue** and **Playlists**.
   are sent). Synced lyrics follow the song: the line being sung lit in the
   theme's colours and kept in view, those sung fading back; `j`/`k` browse
   (it lets the song lead again a few seconds later), and `⏎` or a click sings
-  from a line. Plain lyrics are just there to read. Songs no one has
+  from a line. Synced lyrics timed to another cut of the song — a music
+  video's longer intro — are moved to meet the singing: the file is listened
+  to once, on this Mac, with macOS's own sound classifier, and lyrics that
+  already fit are left alone. Plain lyrics are just there to read. Songs no one has
   transcribed, and instrumentals, have no tab. Lookups are kept in kshell's
   cache, so each song is asked about once. `kshell lyrics "Artist - Title"`
   says whether a song has any.
