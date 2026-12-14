@@ -1,9 +1,10 @@
-# kshell's archived themes: the flagships (Stark, Arcane, Neon, Eclipse,
-# Abyss, Forge, Frost, Phosphor, Sakura, Tempest, Obsidian, Solitude, Dusk)
-# and the calm ones (Paper, Moss). kshell is driven by Chameleon now, and
-# this file isn't read: to wear one again, copy its [[theme_launcher.themes]]
-# block into your config.toml (its kitty, neovim and Claude Code files ship
-# in themes/, and its live wallpaper is one of lwp's shaders).
+# kshell's archived themes: the flagships (Stark, Neon, Abyss, Forge, Frost,
+# Phosphor, Sakura, Tempest, Obsidian, Solitude, Dusk) and the calm ones
+# (Paper, Moss). kshell is driven by Chameleon now, with Arcane and Eclipse
+# beside it, and this file isn't read: to wear one again, copy its
+# [[theme_launcher.themes]] block into your config.toml (its kitty, neovim and
+# Claude Code files ship in themes/, and its live wallpaper is one of lwp's
+# shaders).
 
 [[theme_launcher.themes]]
 # Iron Man holographic: arc-reactor cyan on near-black blue, gold readouts, red
@@ -20,60 +21,6 @@ foreground     = "#CFE9F7"
 dim            = "#4A6B7C"
 mid            = "#FF4D3D"
 background     = "#05090FAA"
-
-[[theme_launcher.themes]]
-# Arcane: violet spellglow on an indigo night, rose highlights, spectral cyan
-# sparks. The wallpaper is a live astrolabe sigil (an lwp Metal shader); the
-# shell gets particles — sparks trail the pointer, menus open in a burst.
-name           = "Arcane"
-variant        = "Amethyst"       # its name in the variant menu
-kitty          = "arcane.conf"
-nvim           = "arcane"
-claude         = "arcane"
-wallpaper      = "wallpapers/arcane.png"
-shader         = "arcane"
-accent         = "#B56CFF"
-highlight      = "#FF7AD9"
-foreground     = "#ECDFFF"
-dim            = "#7D6A9E"
-mid            = "#7DF0FF"
-background     = "#0D0716AA"
-
-# Arcane's colour variants: picked from a small menu on Arcane's card (⏎ on
-# the card), not cards of their own.
-[[theme_launcher.themes]]
-# Bloodmoon: crimson spellfire on a wine-dark night, amber highlights, lilac sparks.
-name           = "Arcane Bloodmoon"
-variant_of     = "Arcane"
-variant        = "Bloodmoon"
-kitty          = "arcane-bloodmoon.conf"
-nvim           = "arcane-bloodmoon"
-claude         = "arcane-bloodmoon"
-wallpaper      = "wallpapers/arcane-bloodmoon.png"
-shader         = "arcane-bloodmoon"
-accent         = "#FF4F6E"
-highlight      = "#FFB86B"
-foreground     = "#FFE3E8"
-dim            = "#9E6A78"
-mid            = "#B98CFF"
-background     = "#16060BAA"
-
-[[theme_launcher.themes]]
-# Verdant: fey jade on a forest night, gold highlights, rose sparks.
-name           = "Arcane Verdant"
-variant_of     = "Arcane"
-variant        = "Verdant"
-kitty          = "arcane-verdant.conf"
-nvim           = "arcane-verdant"
-claude         = "arcane-verdant"
-wallpaper      = "wallpapers/arcane-verdant.png"
-shader         = "arcane-verdant"
-accent         = "#3FE0A0"
-highlight      = "#F5C76B"
-foreground     = "#DDFBEE"
-dim            = "#5F8A78"
-mid            = "#FF9FCF"
-background     = "#05120DAA"
 
 [[theme_launcher.themes]]
 # Neon: a cyberpunk city at night. Hot magenta and electric cyan on purple-black,
@@ -114,26 +61,6 @@ foreground     = "#F1E4FF"
 dim            = "#8060A8"
 mid            = "#FFD23F"
 background     = "#0D0320AA"
-
-[[theme_launcher.themes]]
-# Eclipse: the sky at totality. The sun's gold and moonlit silver on midnight,
-# the corona's ember. The wallpaper is Solar Slate (lwp's `eclipse` shader: the
-# panels' slate glass hung in the sky round a crescent sun, washed gold as rings
-# of sunlight roll out across them; the old one is `eclipse-classic`); panels
-# have a crescent bitten out and wax open behind a sliding moon, the frame is
-# starlit, and the pointer sheds star dust.
-name           = "Eclipse"
-kitty          = "eclipse.conf"
-nvim           = "eclipse"
-claude         = "eclipse"
-wallpaper      = "wallpapers/eclipse.png"
-shader         = "eclipse"
-accent         = "#E9C46A"
-highlight      = "#C8D3F5"
-foreground     = "#E6E9F5"
-dim            = "#6A7193"
-mid            = "#FF9E5E"
-background     = "#070A18AA"
 
 [[theme_launcher.themes]]
 # Abyss: the deep sea, lit only by what lives there. Bioluminescent teal and

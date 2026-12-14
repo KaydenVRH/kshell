@@ -143,11 +143,10 @@ the deck lists with the rest.
 
 ## Themes — `alt-t`
 
-kshell is driven by Chameleon, made from the wallpaper, so while it's the only
-theme in the config alt-t deals the wallpapers (the deck above): picking one
-re-colours everything. The older themes are archived (see
-[Themes](themes.md#archived-themes)); with more than one in the config, alt-t
-is a deck of themes again:
+kshell is driven by Chameleon, made from the wallpaper; beside it ship two
+flagships, Arcane and Eclipse (see [Themes](themes.md#the-flagships-arcane-and-eclipse)),
+and the older themes are archived. alt-t deals them as a deck of themes (with
+Chameleon the only theme in the config, it deals the wallpapers instead):
 
 A deck like the wallpapers': every theme as a card in a fanned hand along the
 bottom of the screen — its wallpaper, its name and palette along the foot,

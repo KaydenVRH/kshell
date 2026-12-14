@@ -9,13 +9,33 @@ final class ExampleConfigTests: XCTestCase {
         return try String(contentsOf: root.appendingPathComponent("config/" + name), encoding: .utf8)
     }
 
-    /// kshell is driven by Chameleon: it's what a new install wears, and the
-    /// only theme it ships.
-    func testShipsChameleonAlone() throws {
+    /// kshell is driven by Chameleon: it's what a new install wears. Beside
+    /// it ship two flagships, Arcane and Eclipse, to show what a theme can be;
+    /// the rest of their variants hang off their cards.
+    func testShipsChameleonAndTwoFlagships() throws {
         let config = try ShellConfig.parse(toml: try read("config.example.toml"))
-        XCTAssertEqual(config.themeLauncher.themes.map(\.name), ["Chameleon"])
-        XCTAssertTrue(config.themeLauncher.themes[0].fromWallpaper)
+        let themes = config.themeLauncher.themes
+        XCTAssertEqual(themes.filter { $0.variantOf == nil }.map(\.name), ["Chameleon", "Arcane", "Eclipse"])
+        XCTAssertTrue(themes[0].fromWallpaper)
         XCTAssertEqual(config.theme.name, "Chameleon")
+        XCTAssertEqual(Set(themes.compactMap(\.variantOf)), ["Arcane", "Eclipse"])
+    }
+
+    /// Every shipped theme's kitty, neovim and Claude Code files are in
+    /// themes/, so putting one on never points at something missing.
+    func testShippedThemesHaveTheirFiles() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let config = try ShellConfig.parse(toml: try read("config.example.toml"))
+        func exists(_ path: String) -> Bool {
+            FileManager.default.fileExists(atPath: root.appendingPathComponent("themes/" + path).path)
+        }
+        for theme in config.themeLauncher.themes where !theme.fromWallpaper {
+            if let kitty = theme.kitty { XCTAssertTrue(exists("kitty/" + kitty), "\(theme.name): kitty/\(kitty)") }
+            if let nvim = theme.nvim { XCTAssertTrue(exists("nvim/colors/\(nvim).lua"), "\(theme.name): nvim \(nvim)") }
+            if let claude = theme.claude { XCTAssertTrue(exists("claude/\(claude).json"), "\(theme.name): claude \(claude)") }
+            XCTAssertNotNil(theme.shader, "\(theme.name) has no live wallpaper")
+        }
     }
 
     /// No key set twice in one table: TOMLKit lets the second win, but it's

@@ -1,8 +1,7 @@
 # Themes
 
 kshell is driven by **Chameleon**: a theme with no colours of its own, built
-each time from the wallpaper on the desktop. Pick a wallpaper (alt-w — or
-alt-t, which deals the wallpapers while Chameleon is the only theme) and
+each time from the wallpaper on the desktop. Pick a wallpaper (alt-w) and
 kshell, the terminal, the editor and everything else re-colour to match it.
 
 ```sh
@@ -11,8 +10,10 @@ kshell trigger theme_apply Chameleon # read the wallpaper on now again (alt-shif
 kshell palette [picture]             # what it would take from a picture
 ```
 
-The older themes — the flagships and the calm ones — are archived; see
-[Archived themes](#archived-themes).
+Beside it ship two flagships, [Arcane and Eclipse](#the-flagships-arcane-and-eclipse):
+whole looks of their own, live wallpaper and all, to show what a theme can
+be. alt-t deals the three as cards. The other flagships and the calm themes
+are archived; see [Archived themes](#archived-themes).
 
 ## What changes
 
@@ -66,6 +67,51 @@ claude         = "chameleon"
 effects        = "calm"
 ```
 
+## The flagships: Arcane and Eclipse
+
+Beside Chameleon ship two flagships, to show what a theme in kshell can be:
+not just colours but a whole look. Each has its own panel shape and motion —
+how menus open and close — its own menu chrome, frame, bar trim, pointer
+trail, switch-in animation and music card, and a live wallpaper drawn by an
+lwp shader of the same name that answers what kshell does. Both have colour
+variants, picked from the dots on their card in the theme deck (alt-t).
+
+| | |
+|---|---|
+| ![Arcane](media/themes/arcane.gif)<br>**Arcane** | ![Eclipse](media/themes/eclipse.gif)<br>**Eclipse** |
+
+### Arcane
+
+Magic: violet, rose, a spectral spark. Menus are summoned out of
+a spinning circle of runes, swelling from an orb, and dispelled into sparks.
+Its wallpaper, an astrolabe sigil, answers: the runes facing the pointer
+wake and the motes lean toward it, and when a menu opens the sigil's heart
+flares and sends a bolt along a ley line to it, where a circle of runes
+writes itself into the sky behind the menu, its seven nodes turning while it
+is open. Closing it, the circle unwinds and the light runs home.
+The pointer sheds sparks; motes drift up the frame. Switching casts a magic
+circle across every display (`arcane_cast`).
+
+Its variants recolour the same spellwork: **Bloodmoon** (crimson spellfire on
+a wine-dark night), **Verdant** (fey jade on a forest night) and **Moonsteel**
+(steel blue and sand on graphite, nothing pink or purple).
+
+### Eclipse
+
+The sky at totality: gold, moonlight, corona ember. Its
+wallpaper is a sky of floating slates of glass round a crescent sun, and
+menus are pulled out of it: kshell works out where every slate is right now,
+asks lwp to lift a matching one out of the picture, and flies it forward
+until it becomes the menu. Closing throws it back into the sky.
+Its other skies, from the dots on its card, keep the slates (and pulling
+menus out of them): **Blood Moon** (a lunar eclipse, the moon copper-red,
+the galaxy blazing), **Ring of Fire** (an annular eclipse over a burning
+dusk), **Aurora** (an ice world under rippling aurora) and **Binary** (two
+suns, a blue-white companion beside the eclipsed one), each with its own
+colours through kitty, neovim and Claude. **Corona** has no slates —
+totality close up, the corona streaming round a black moon — and its menus
+open the Eclipse way of old, waxing from behind a sliding moon.
+
 ## Animations off
 
 `kshell trigger animations_toggle` (or the `animations` bar widget) switches
@@ -97,14 +143,14 @@ adds one at the top.
 ## Archived themes
 
 kshell used to come with a shelf of themes to switch between; it's driven by
-Chameleon now, and they're archived: the flagships and the calm ones, with
-their variants. Their entries are in `config/themes-archive.toml` (and, for an
+Chameleon now, with Arcane and Eclipse beside it, and the rest are archived:
+the other flagships and the calm ones, with their variants. Their entries are in `config/themes-archive.toml` (and, for an
 install that had them, `~/.config/kshell/themes-archive.toml`), which kshell
 doesn't read. To wear one again, copy its `[[theme_launcher.themes]]` block
 into your config: its kitty, neovim and Claude Code files still ship in
 `themes/`, its live wallpaper is still one of lwp's shaders, and its look —
-the panels, the bar's trim, the motion — is still in kshell. With more than
-one theme in the config, alt-t deals them as cards again.
+the panels, the bar's trim, the motion — is still in kshell, and it joins
+the cards alt-t deals.
 
 ### The flagships
 
@@ -112,13 +158,12 @@ Each one switching in, then opening the app launcher in its own style:
 
 | | |
 |---|---|
-| ![Stark](media/themes/stark.gif)<br>**Stark** | ![Arcane](media/themes/arcane.gif)<br>**Arcane** |
-| ![Neon](media/themes/neon.gif)<br>**Neon** | ![Eclipse](media/themes/eclipse.gif)<br>**Eclipse** |
+| ![Stark](media/themes/stark.gif)<br>**Stark** | ![Neon](media/themes/neon.gif)<br>**Neon** |
 | ![Abyss](media/themes/abyss.gif)<br>**Abyss** | ![Forge](media/themes/forge.gif)<br>**Forge** |
 | ![Frost](media/themes/frost.gif)<br>**Frost** | ![Phosphor](media/themes/phosphor.gif)<br>**Phosphor** |
 | ![Sakura](media/themes/sakura.gif)<br>**Sakura** | ![Tempest](media/themes/tempest.gif)<br>**Tempest** |
 
-Each is a whole look of its own, not just colours. It has its own panel shape
+Like Arcane and Eclipse, each is a whole look of its own, not just colours. It has its own panel shape
 and motion — how menus open and close — and its own menu chrome, frame, bar
 trim, pointer trail, switch-in animation and music card. Each has a live
 wallpaper drawn by an lwp shader of the same name, and a still wallpaper that
@@ -130,15 +175,6 @@ is a frame of that same scene.
   Hard-edged cells, a targeting reticle for the selection, a light running
   round the frame. Switching to it plays a boot sequence (`kshell trigger
   hud_boot` replays it).
-- **Arcane** — magic: violet, rose, a spectral spark. Menus are summoned out of
-  a spinning circle of runes, swelling from an orb, and dispelled into sparks.
-  Its wallpaper, an astrolabe sigil, answers: the runes facing the pointer
-  wake and the motes lean toward it, and when a menu opens the sigil's heart
-  flares and sends a bolt along a ley line to it, where a circle of runes
-  writes itself into the sky behind the menu, its seven nodes turning while it
-  is open. Closing it, the circle unwinds and the light runs home.
-  The pointer sheds sparks; motes drift up the frame. Switching casts a magic
-  circle across every display (`arcane_cast`).
 - **Neon** — a cyberpunk city on tape: magenta, cyan, sunset yellow. Menus
   strike up like neon tubes with a stutter, extrude out of a line of light and
   close like an old CRT switching off. Everything leans forward; tape glitches
@@ -147,19 +183,6 @@ is a frame of that same scene.
   register now and then. Street signs glow behind the windows. Its wallpaper
   is a rain-soaked street of blade signs with a neon equaliser at its end,
   playing whatever kshell is. Switching glitches it in (`neon_boot`).
-- **Eclipse** — the sky at totality: gold, moonlight, corona ember. Its
-  wallpaper is a sky of floating slates of glass round a crescent sun, and
-  menus are pulled out of it: kshell works out where every slate is right now,
-  asks lwp to lift a matching one out of the picture, and flies it forward
-  until it becomes the menu. Closing throws it back into the sky.
-  Its other skies, from the dots on its card, keep the slates (and pulling
-  menus out of them): **Blood Moon** (a lunar eclipse, the moon copper-red,
-  the galaxy blazing), **Ring of Fire** (an annular eclipse over a burning
-  dusk), **Aurora** (an ice world under rippling aurora) and **Binary** (two
-  suns, a blue-white companion beside the eclipsed one), each with its own
-  colours through kitty, neovim and Claude. **Corona** has no slates —
-  totality close up, the corona streaming round a black moon — and its menus
-  open the Eclipse way of old, waxing from behind a sliding moon.
 - **Abyss** — the deep sea: bioluminescent teal, jellyfish violet, plankton
   green. Panels rise from the dark like living things.
 - **Forge** — a smithy at night: molten orange and white-gold on soot. Menus are

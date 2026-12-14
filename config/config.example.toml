@@ -167,8 +167,8 @@ blur    = 40
 # Chameleon: kshell's theme. No colours of its own: put on, it reads the
 # wallpaper on the desktop — a still, a video, or lwp's shader — and builds
 # everything from it: kitty, neovim, Claude Code, tmux, the borders, kshell.
-# Change the wallpaper (alt-w) and everything follows. The old flagship and
-# calm themes are in themes-archive.toml.
+# Change the wallpaper (alt-w) and everything follows. The other flagships
+# and the calm themes are in themes-archive.toml.
 name           = "Chameleon"
 from_wallpaper = true
 kitty          = "chameleon.conf"
@@ -177,6 +177,218 @@ claude         = "chameleon"
 effects        = "calm"
 opacity        = 0.62
 blur           = 24
+
+# The flagships: whole looks of their own — a live wallpaper drawn by lwp,
+# panels that open and close their own way, a frame and a pointer trail —
+# each with its colour variants (from the dots on its card).
+
+[[theme_launcher.themes]]
+# Arcane: violet spellglow on an indigo night, rose highlights, spectral cyan
+# sparks. The wallpaper is a live astrolabe sigil (an lwp Metal shader); the
+# shell gets particles — sparks trail the pointer, menus open in a burst.
+name           = "Arcane"
+variant        = "Amethyst"       # its name in the variant menu
+kitty          = "arcane.conf"
+nvim           = "arcane"
+claude         = "arcane"
+wallpaper      = "wallpapers/arcane.png"
+shader         = "arcane"
+accent         = "#B56CFF"
+highlight      = "#FF7AD9"
+foreground     = "#ECDFFF"
+dim            = "#7D6A9E"
+mid            = "#7DF0FF"
+background     = "#0D0716AA"
+# kitty matched to the panels' glass (see arcane.conf)
+opacity        = 0.76
+blur           = 0              # off: re-blurring over a live wallpaper costs battery
+
+# Arcane's colour variants: picked from a small menu on Arcane's card (⏎ on
+# the card), not cards of their own. Same spellwork, recoloured; built by
+# kshell's scripts/theme-variants.py and lwp's arcane-* shaders.
+[[theme_launcher.themes]]
+# Bloodmoon: crimson spellfire on a wine-dark night, amber highlights, lilac sparks.
+name           = "Arcane Bloodmoon"
+variant_of     = "Arcane"
+variant        = "Bloodmoon"
+kitty          = "arcane-bloodmoon.conf"
+nvim           = "arcane-bloodmoon"
+claude         = "arcane-bloodmoon"
+wallpaper      = "wallpapers/arcane-bloodmoon.png"
+shader         = "arcane-bloodmoon"
+accent         = "#FF4F6E"
+highlight      = "#FFB86B"
+foreground     = "#FFE3E8"
+dim            = "#9E6A78"
+mid            = "#B98CFF"
+background     = "#16060BAA"
+# kitty matched to the panels' glass (see arcane.conf)
+opacity        = 0.76
+blur           = 0
+
+[[theme_launcher.themes]]
+# Verdant: fey jade on a forest night, gold highlights, rose sparks.
+name           = "Arcane Verdant"
+variant_of     = "Arcane"
+variant        = "Verdant"
+kitty          = "arcane-verdant.conf"
+nvim           = "arcane-verdant"
+claude         = "arcane-verdant"
+wallpaper      = "wallpapers/arcane-verdant.png"
+shader         = "arcane-verdant"
+accent         = "#3FE0A0"
+highlight      = "#F5C76B"
+foreground     = "#DDFBEE"
+dim            = "#5F8A78"
+mid            = "#FF9FCF"
+background     = "#05120DAA"
+# kitty matched to the panels' glass (see arcane.conf)
+opacity        = 0.76
+blur           = 0
+
+[[theme_launcher.themes]]
+# Moonsteel: steel-blue spellglow on a graphite night, sand highlights, sage
+# sparks. The quiet one: nothing pink or purple, errors included.
+name           = "Arcane Moonsteel"
+variant_of     = "Arcane"
+variant        = "Moonsteel"
+kitty          = "arcane-moonsteel.conf"
+nvim           = "arcane-moonsteel"
+claude         = "arcane-moonsteel"
+wallpaper      = "wallpapers/arcane-moonsteel.png"
+shader         = "arcane-moonsteel"
+accent         = "#6F9FD8"
+highlight      = "#D9B98C"
+foreground     = "#E1E7EE"
+dim            = "#66748A"
+mid            = "#9CCF9F"
+background     = "#0A0D12AA"
+# kitty matched to the panels' glass (see arcane.conf)
+opacity        = 0.76
+blur           = 0
+
+[[theme_launcher.themes]]
+# Eclipse: the sky at totality. The sun's gold and moonlit silver on midnight,
+# the corona's ember. The wallpaper is Solar Slate (lwp's `eclipse` shader: the
+# panels' slate glass hung in the sky round a crescent sun, washed gold as rings
+# of sunlight roll out across them; the old one is `eclipse-classic`); panels
+# have a crescent bitten out and wax open behind a sliding moon, the frame is
+# starlit, and the pointer sheds star dust.
+name           = "Eclipse"
+variant        = "Solar Slate"    # its name in the variant menu
+kitty          = "eclipse.conf"
+nvim           = "eclipse"
+claude         = "eclipse"
+wallpaper      = "wallpapers/eclipse.png"
+shader         = "eclipse"
+accent         = "#E9C46A"
+highlight      = "#C8D3F5"
+foreground     = "#E6E9F5"
+dim            = "#6A7193"
+mid            = "#FF9E5E"
+background     = "#070A18AA"
+# More see-through, and only lightly frosted, so the slates in the sky stay
+# legible behind the terminal — menus are pulled out of them.
+opacity        = 0.5
+blur           = 12
+
+# Eclipse's other skies (lwp's eclipse-* shaders), from the dots on its card.
+[[theme_launcher.themes]]
+# Blood Moon: a lunar eclipse — the moon copper-red in the planet's shadow, the galaxy
+# blazing, the slates washed copper.
+name           = "Eclipse Blood Moon"
+variant_of     = "Eclipse"
+variant        = "Blood Moon"
+kitty          = "eclipse-bloodmoon.conf"
+nvim           = "eclipse-bloodmoon"
+claude         = "eclipse-bloodmoon"
+wallpaper      = "wallpapers/eclipse-bloodmoon.png"
+shader         = "eclipse-bloodmoon"
+accent         = "#E8734A"
+highlight      = "#F2C4C4"
+foreground     = "#F5E4E4"
+dim            = "#8A5A62"
+mid            = "#D93A4A"
+background     = "#12060AAA"
+opacity        = 0.5
+blur           = 12
+
+[[theme_launcher.themes]]
+# Ring of Fire: an annular eclipse — a blazing ring over a burning dusk, smoke and embers.
+name           = "Eclipse Ring of Fire"
+variant_of     = "Eclipse"
+variant        = "Ring of Fire"
+kitty          = "eclipse-annular.conf"
+nvim           = "eclipse-annular"
+claude         = "eclipse-annular"
+wallpaper      = "wallpapers/eclipse-annular.png"
+shader         = "eclipse-annular"
+accent         = "#FF8A3D"
+highlight      = "#FFD9A8"
+foreground     = "#FBEBDD"
+dim            = "#8C6A55"
+mid            = "#FF4D2E"
+background     = "#120804AA"
+opacity        = 0.5
+blur           = 12
+
+[[theme_launcher.themes]]
+# Aurora: the eclipse over an ice world under rippling aurora, the slates washed mint.
+name           = "Eclipse Aurora"
+variant_of     = "Eclipse"
+variant        = "Aurora"
+kitty          = "eclipse-aurora.conf"
+nvim           = "eclipse-aurora"
+claude         = "eclipse-aurora"
+wallpaper      = "wallpapers/eclipse-aurora.png"
+shader         = "eclipse-aurora"
+accent         = "#6FF2C2"
+highlight      = "#B7E6FF"
+foreground     = "#E3F6F5"
+dim            = "#5F8A8C"
+mid            = "#C08CFF"
+background     = "#03111AAA"
+opacity        = 0.5
+blur           = 12
+
+[[theme_launcher.themes]]
+# Binary: two suns — the gold one eclipsed, a blue-white companion throwing its own light.
+name           = "Eclipse Binary"
+variant_of     = "Eclipse"
+variant        = "Binary"
+kitty          = "eclipse-binary.conf"
+nvim           = "eclipse-binary"
+claude         = "eclipse-binary"
+wallpaper      = "wallpapers/eclipse-binary.png"
+shader         = "eclipse-binary"
+accent         = "#FFC86B"
+highlight      = "#8FC2FF"
+foreground     = "#E6ECF8"
+dim            = "#6A7A99"
+mid            = "#FF7F6B"
+background     = "#060A16AA"
+opacity        = 0.5
+blur           = 12
+
+[[theme_launcher.themes]]
+# Corona: totality close up, no slates — the corona streaming round a black moon. Menus
+# open the Eclipse way of old, waxing from behind a sliding moon.
+name           = "Eclipse Corona"
+variant_of     = "Eclipse"
+variant        = "Corona"
+kitty          = "eclipse.conf"
+nvim           = "eclipse"
+claude         = "eclipse"
+wallpaper      = "wallpapers/eclipse-corona.png"
+shader         = "eclipse-corona"
+accent         = "#E9C46A"
+highlight      = "#C8D3F5"
+foreground     = "#E6E9F5"
+dim            = "#6A7193"
+mid            = "#FF9E5E"
+background     = "#070A18AA"
+opacity        = 0.5
+blur           = 12
 
 # The line drawn inside the screen edges — the bar's glass carried around the
 # screen, in the same style as the media centre's surface. It stops at the bar
