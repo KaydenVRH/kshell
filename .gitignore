@@ -2,3 +2,6 @@
 .build/
 .swiftpm/
 *.xcodeproj/
+
+# Add-ons of your own, linked in from a checkout of their own (AddOns.swift).
+/Sources/KShellCore/AddOns

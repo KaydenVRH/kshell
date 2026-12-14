@@ -13,8 +13,6 @@ public final class ShellController {
     private var powerMenu: PowerMenu?
     private var calendarPanel: CalendarPanel?
     private var dashboard: DashboardPanel?
-    private var fleetPanel: FleetPanel?
-    private var recallPanel: RecallPanel?
     /// Panels made of web pages, from `~/.local/share/kshell/panels`.
     private var webPanels: WebPanels?
     private var wallpaperLauncher: WallpaperLauncher?
@@ -229,22 +227,8 @@ public final class ShellController {
         eventTokens.append(bus.observe("dashboard_toggle") { [weak self] _ in self?.dashboard?.toggle() })
         eventTokens.append(bus.observe("dashboard_open") { [weak self] _ in self?.dashboard?.show() })
         eventTokens.append(bus.observe("dashboard_close") { [weak self] _ in self?.dashboard?.hide() })
-        // While the Fleet switch is off the panel can't open (and closes).
-        eventTokens.append(bus.observe("fleet_toggle") { [weak self] _ in
-            guard FleetSwitch.shared.isOn else { return }
-            self?.fleetPanel?.toggle()
-        })
-        eventTokens.append(bus.observe("fleet_open") { [weak self] _ in
-            guard FleetSwitch.shared.isOn else { return }
-            self?.fleetPanel?.show()
-        })
-        eventTokens.append(bus.observe("fleet_close") { [weak self] _ in self?.fleetPanel?.hide() })
-        eventTokens.append(bus.observe("recall_toggle") { [weak self] _ in self?.recallPanel?.toggle() })
-        eventTokens.append(bus.observe("recall_open") { [weak self] _ in self?.recallPanel?.show() })
-        eventTokens.append(bus.observe("recall_close") { [weak self] _ in self?.recallPanel?.hide() })
-        eventTokens.append(bus.observe("fleet_enabled_toggle") { [weak self] _ in self?.setFleetEnabled(!FleetSwitch.shared.isOn) })
-        eventTokens.append(bus.observe("fleet_enable") { [weak self] _ in self?.setFleetEnabled(true) })
-        eventTokens.append(bus.observe("fleet_disable") { [weak self] _ in self?.setFleetEnabled(false) })
+        // The add-ons' own events (see AddOns.swift).
+        for addOn in AddOns.all { eventTokens.append(contentsOf: addOn.observe()) }
         // A panel of your own, by its folder's name: `kshell trigger panel_toggle globe`.
         eventTokens.append(bus.observe("panel_toggle") { [weak self] payload in self?.webPanels?.toggle(payload) })
         eventTokens.append(bus.observe("panel_open") { [weak self] payload in self?.webPanels?.show(payload) })
@@ -712,7 +696,7 @@ public final class ShellController {
             powerMenu?.hide()
             calendarPanel?.hide()
             dashboard?.hide()
-            fleetPanel?.hide()
+            AddOns.all.forEach { $0.hideAll() }
             webPanels?.hideAll()
             claudeMenu?.hide()
             wallpaperLauncher?.hide()
@@ -737,17 +721,9 @@ public final class ShellController {
         claudeMenu = ClaudeMenu(viewModel: viewModel)
         dashboard?.hide()
         dashboard = DashboardPanel(viewModel: viewModel, margin: panelMargin, config: loader.config.dashboard)
-        fleetPanel?.hide()
-        fleetPanel = FleetPanel(viewModel: viewModel)
-        recallPanel?.hide()
-        recallPanel = RecallPanel(viewModel: viewModel)
+        for addOn in AddOns.all { addOn.rebuild(viewModel: viewModel) }
         webPanels?.hideAll()
         webPanels = WebPanels(viewModel: viewModel)
-    }
-
-    private func setFleetEnabled(_ on: Bool) {
-        FleetSwitch.shared.set(on)
-        if !on { fleetPanel?.hide() }
     }
 
     private func makeWallpaperLauncher() {

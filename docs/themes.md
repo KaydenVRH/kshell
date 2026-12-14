@@ -45,8 +45,8 @@ averaged into grey (`Services/WallpaperPalette.swift`).
 
 It writes `~/.config/kshell/chameleon.json` (the palette, and the picture it
 came from), `chameleon.conf` beside kitty.conf and
-`~/.claude/themes/chameleon.json`. Neovim's `chameleon` colorscheme, ked,
-yt-tui and recall read the JSON, and read it again whenever it changes, so a
+`~/.claude/themes/chameleon.json`. Neovim's `chameleon` colorscheme, ked
+and yt-tui read the JSON, and read it again whenever it changes, so a
 running editor changes with the wallpaper. tmux, the window borders and
 kshell itself take it from the `[theme]` section, as with any theme; kshell
 wears the calm look.

@@ -16,3 +16,8 @@
 
   Inside, finish everything else first, then ask the user to restart from a
   terminal, or start the restart detached as the very last step after saying so.
+- **Add-ons aren't kshell's.** `Sources/KShellCore/AddOns` (ignored by git),
+  when it's there, links in panels from a private checkout of their own (see
+  `AddOns.swift`). Change them there and commit them there, never here, and
+  keep this repo free of what they're about. `scripts/release.sh` builds from
+  a clean clone, so releases never carry them.

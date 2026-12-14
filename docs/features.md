@@ -206,8 +206,8 @@ another style, as a card under the bar. See `menus` and `volume_hud` in
 
 Moments: When the song
 changes the island shows it, artwork and all; turn the volume and it shows
-the level as it moves; when a recall reminder comes due it says so. A click
-on a song opens the media centre, on a reminder the recall panel. Moments
+the level as it moves; when a reminder comes due (from an add-on) it says so.
+A click on a song opens the media centre. Moments
 wait while a menu or a notification card is up.
 `kshell trigger notch_moment track|volume|reminder <text>` shows one now.
 

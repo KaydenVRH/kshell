@@ -95,7 +95,7 @@ final class NotificationToast {
             glass: viewModel.makeGlass,
             takesKeyboard: false,
             hang: hang,
-            anchor: hang?.stretches == true ? ["notch"] : ["recall", "clock"],
+            anchor: hang?.stretches == true ? ["notch"] : AddOns.all.flatMap(\.notificationAnchors) + ["clock"],
             content: AnyView(NotificationToastView(
                 viewModel: viewModel,
                 item: item,

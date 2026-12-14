@@ -9,8 +9,8 @@ import CoreImage
 ///
 /// A theme opts in with `from_wallpaper = true`. What it writes:
 /// - `~/.config/kshell/chameleon.json`: the palette and the picture it came
-///   from, which the neovim colorscheme (`chameleon.lua`), ked, yt-tui and
-///   recall read, and watch;
+///   from, which the neovim colorscheme (`chameleon.lua`), ked and yt-tui
+///   read, and watch;
 /// - `chameleon.conf` beside kitty.conf;
 /// - `~/.claude/themes/chameleon.json`;
 /// - Vesktop's `themes/chameleon.theme.css`, worn at once when enabled;

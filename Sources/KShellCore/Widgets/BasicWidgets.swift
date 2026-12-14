@@ -82,35 +82,6 @@ final class CaffeineRuntime: WidgetRuntime {
     func stop() { watch = nil }
 }
 
-/// The Fleet switch: a laptop that's lit while the Fleet panel can be used,
-/// dim and labelled "off" while it can't (see `FleetSwitch`). Click to flip it
-/// (or `kshell trigger fleet_enabled_toggle`).
-final class FleetSwitchRuntime: WidgetRuntime {
-    let model: WidgetModel
-    private let onColour: RGBA?
-    private let offColour: RGBA?
-    private var watch: AnyCancellable?
-
-    init(spec: WidgetSpec, theme: Theme) {
-        model = WidgetFactory.baseModel(spec, theme: theme, icon: WidgetFactory.resolvedIcon(spec) ?? "\u{f109}", label: "")
-        onColour = spec.color("on_color") ?? theme.mid ?? theme.accent
-        offColour = spec.color("icon_color") ?? theme.dim
-        model.action = { EventBus.post("fleet_enabled_toggle") }
-    }
-
-    func start() {
-        watch = FleetSwitch.shared.$isOn
-            .receive(on: RunLoop.main)
-            .sink { [weak self] on in
-                guard let self else { return }
-                self.model.iconColor = on ? self.onColour : self.offColour
-                self.model.label = on ? "" : "off"
-            }
-    }
-
-    func stop() { watch = nil }
-}
-
 /// The animations switch: a wand that's lit while kshell animates, dim and
 /// labelled "still" while everything simply appears (see `AnimationSwitch`).
 /// Click to flip it (or `kshell trigger animations_toggle`).

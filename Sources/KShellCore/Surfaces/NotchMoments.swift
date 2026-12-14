@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The notch's moments: with the bar cut as the notch, the island grows for a
 /// moment to show what just happened — the next song, with its artwork; the
-/// volume as it's turned; a recall reminder coming due — and folds back into
+/// volume as it's turned; a reminder coming due — and folds back into
 /// the notch. Each is a card unfolding out of the notch, black as it is, the
 /// wings stretching to meet it.
 ///
@@ -36,7 +36,8 @@ final class NotchMoments {
     private var started = false
 
     private var lastTrack: String?
-    private var knownOverdue: Set<String>?
+    /// What a click on the reminder showing posts.
+    private var reminderTap: String?
     private var volume: VolumeWatch?
 
     init(viewModel: BarViewModel, busy: @escaping () -> Bool) {
@@ -67,12 +68,8 @@ final class NotchMoments {
 
         volume = VolumeWatch { [weak self] level, muted in self?.volumeChanged(level, muted: muted) }
 
-        if RecallStore.installed {
-            RecallStore.shared.start()
-            RecallStore.shared.$agenda
-                .receive(on: RunLoop.main)
-                .sink { [weak self] agenda in self?.agendaChanged(agenda) }
-                .store(in: &watches)
+        for addOn in AddOns.all {
+            addOn.momentsStarted { [weak self] title, subtitle, tap in self?.remind(title, subtitle, tap: tap) }
         }
     }
 
@@ -81,7 +78,7 @@ final class NotchMoments {
         started = false
         watches.removeAll()
         volume = nil
-        if RecallStore.installed { RecallStore.shared.stop() }
+        AddOns.all.forEach { $0.momentsStopped() }
         hide(animated: false)
     }
 
@@ -96,10 +93,7 @@ final class NotchMoments {
             let state = SystemAudio.defaultOutput()
             volumeChanged(state.volume, muted: state.muted)
         case "reminder":
-            present(.reminder, seconds: 6) { state in
-                state.title = words.count > 1 ? words[1] : "Something you wanted to remember"
-                state.subtitle = "due now"
-            }
+            remind(words.count > 1 ? words[1] : "Something you wanted to remember", "due now", tap: nil)
         default: break
         }
     }
@@ -148,16 +142,12 @@ final class NotchMoments {
         }
     }
 
-    private func agendaChanged(_ agenda: RecallStore.Agenda?) {
-        guard let agenda else { return }
-        let overdue = Set(agenda.overdue.map(\.id))
-        defer { knownOverdue = overdue }
-        // the first look says what's already due, not what has just come due
-        guard let known = knownOverdue else { return }
-        guard let item = agenda.overdue.first(where: { !known.contains($0.id) && $0.kind != "note" }) else { return }
+    /// A reminder coming due; a click on it posts `tap`, if there is one.
+    private func remind(_ title: String, _ subtitle: String, tap: String?) {
+        reminderTap = tap
         present(.reminder, seconds: 6) { state in
-            state.title = item.title
-            state.subtitle = "due now"
+            state.title = title
+            state.subtitle = subtitle
         }
     }
 
@@ -236,7 +226,7 @@ final class NotchMoments {
     private func tapped() {
         switch showing {
         case .track: EventBus.post("media_center_toggle")
-        case .reminder: EventBus.post("recall_toggle")
+        case .reminder: if let tap = reminderTap { EventBus.post(tap) }
         default: break
         }
         hide(animated: true)

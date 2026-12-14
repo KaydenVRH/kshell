@@ -461,7 +461,8 @@ struct WidgetItemView: View {
     private var keepsLabel: Bool {
         if model.icon?.isEmpty ?? true { return true }
         switch model.spec.type {
-        case "clock", "front_app", "workspaces", "text", "recall": return true
+        case "clock", "front_app", "workspaces", "text": return true
+        case let type where AddOns.all.contains(where: { $0.labelledWidgets.contains(type) }): return true
         default: return model.name == "now_playing"
         }
     }

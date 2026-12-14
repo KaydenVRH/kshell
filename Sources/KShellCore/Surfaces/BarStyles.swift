@@ -124,7 +124,9 @@ struct ShapedBar: View {
     /// one tray. Chevrons and spacers
     /// go: the gaps between pills say what they said.
     static func groups(_ runtimes: [WidgetRuntime]) -> [[WidgetRuntime]] {
-        let switches: Set<String> = ["caffeine", "keep_awake", "fleet", "recall", "animations", "motion"]
+        let switches = AddOns.all.reduce(into: Set(["caffeine", "keep_awake", "animations", "motion"])) {
+            $0.formUnion($1.switchWidgets)
+        }
         let tray: Set<String> = ["volume", "battery", "cpu", "ram", "wifi", "bluetooth"]
         func kind(_ runtime: WidgetRuntime) -> String {
             let type = runtime.model.spec.type

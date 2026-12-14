@@ -11,12 +11,22 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 wallpapers="${1:?usage: scripts/release.sh <folder of theme wallpapers>}"
+wallpapers=$(cd "$wallpapers" && pwd)
 version=$(sed -n 's/.*version = "\(.*\)".*/\1/p' Sources/KShellCore/Services/KShellInfo.swift)
-out=".build/release-$version"
+out="$PWD/.build/release-$version"
 rm -rf "$out" && mkdir -p "$out"
 
+# A release is what's in git, built from a clean copy of it: nothing local
+# (uncommitted changes, add-ons linked in at Sources/KShellCore/AddOns) gets in.
+if [[ -n $(git status --porcelain) ]]; then
+  echo "Commit or stash first: a release is built from what's in git." >&2
+  exit 1
+fi
+source="$out/source"
+git clone --quiet --no-hardlinks . "$source"
+
 KSHELL_SWIFT_FLAGS="--arch arm64 --arch x86_64" KSHELL_SIGN_IDENTITY="-" KSHELL_WALLPAPERS="$wallpapers" \
-  scripts/bundle.sh "$out/kshell.app"
+  "$source/scripts/bundle.sh" "$out/kshell.app"
 lipo -archs "$out/kshell.app/Contents/MacOS/kshell"
 
 asset="$out/kshell-$version-macos.tar.gz"

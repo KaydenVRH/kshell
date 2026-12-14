@@ -1,9 +1,14 @@
 // swift-tools-version: 6.0
+import Foundation
 import PackageDescription
 
 // The executable carries an Info.plist in its __TEXT segment: it has no bundle,
 // and macOS reads the bundle id and the calendar-access reason from there.
 let infoPlist = Context.packageDirectory + "/Support/Info.plist"
+
+// Add-ons: panels for tools of your own, kept out of this repo, compiled in
+// from a folder linked at Sources/KShellCore/AddOns (see AddOns.swift).
+let addOns = FileManager.default.fileExists(atPath: Context.packageDirectory + "/Sources/KShellCore/AddOns")
 
 let package = Package(
     name: "kshell",
@@ -26,7 +31,7 @@ let package = Package(
                 .product(name: "TOMLKit", package: "TOMLKit"),
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
-            swiftSettings: [.swiftLanguageMode(.v5)]
+            swiftSettings: [.swiftLanguageMode(.v5)] + (addOns ? [.define("KSHELL_ADDONS")] : [])
         ),
         .executableTarget(
             name: "kshell",

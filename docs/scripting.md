@@ -152,18 +152,20 @@ kshell notify "Build failed" "3 errors" --tone=error --action="open -a Terminal"
 
 The same as an event: `kshell trigger notify '{"title":"Hi","body":"…"}'`.
 
-**Coding agents.** The dotfiles' `scripts/agent-notify.sh` wraps `kshell notify`
-for agents: it stays quiet for short turns and while you're looking at the
-terminal, speaks up when an agent needs you, and falls back to a macOS
-notification when kshell isn't running. Claude Code and OpenCode call it from
-their hooks:
+**Coding agents.** A hook can tell you when an agent is done. In Claude Code's
+settings:
 
 ```json
 "hooks": {
   "Stop": [{ "hooks": [{ "type": "command",
-    "command": "sh ~/dotfiles/scripts/agent-notify.sh done claude \"Claude finished this turn.\"" }] }]
+    "command": "kshell notify \"Claude\" \"Finished this turn.\" --tone=success --app=Claude" }] }]
 }
 ```
+
+For more, see [`agent-notify.sh`](https://github.com/KaydenVRH/MacOS-rice/blob/main/scripts/agent-notify.sh)
+in kshell's author's dotfiles: it wraps `kshell notify`, stays quiet for short
+turns and while you're looking at the terminal, speaks up when an agent needs
+you, and falls back to a macOS notification when kshell isn't running.
 
 ## Panels of your own
 
