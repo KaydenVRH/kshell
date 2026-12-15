@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The notch's moments: with the bar cut as the notch, the island grows for a
 /// moment to show what just happened — the next song, with its artwork; the
-/// volume as it's turned; a reminder coming due — and folds back into
+/// volume or the brightness as it's turned; a reminder coming due — and folds back into
 /// the notch. Each is a card unfolding out of the notch, black as it is, the
 /// wings stretching to meet it.
 ///
@@ -13,7 +13,7 @@ import SwiftUI
 /// menu is up, and a second one of the same kind (the volume still turning)
 /// updates the card that's showing rather than dealing another.
 final class NotchMoments {
-    enum Kind: Equatable { case track, volume, reminder }
+    enum Kind: Equatable { case track, volume, brightness, reminder }
 
     final class State: ObservableObject {
         @Published var kind: Kind = .track
@@ -45,10 +45,12 @@ final class NotchMoments {
         self.busy = busy
     }
 
-    /// Only the notch's style has an island to grow; the volume shows in any
-    /// style while kshell has the volume keys (macOS's own HUD is gone then).
+    /// Only the notch's style has an island to grow; the volume and the
+    /// brightness show in any style while kshell has their keys (macOS's own
+    /// HUD is gone then).
     private func shows(_ kind: Kind) -> Bool {
         if kind == .volume && viewModel.appearance.ownsVolumeKeys { return true }
+        if kind == .brightness && viewModel.appearance.ownsBrightnessKeys { return true }
         return viewModel.appearance.style == .notch
     }
 
@@ -67,6 +69,7 @@ final class NotchMoments {
             .store(in: &watches)
 
         volume = VolumeWatch { [weak self] level, muted in self?.volumeChanged(level, muted: muted) }
+        MediaKeys.shared.onBrightness = { [weak self] level in self?.brightnessChanged(level) }
 
         for addOn in AddOns.all {
             addOn.momentsStarted { [weak self] title, subtitle, tap in self?.remind(title, subtitle, tap: tap) }
@@ -78,12 +81,14 @@ final class NotchMoments {
         started = false
         watches.removeAll()
         volume = nil
+        MediaKeys.shared.onBrightness = nil
         AddOns.all.forEach { $0.momentsStopped() }
         hide(animated: false)
     }
 
     /// Show a moment now, for a look at it: `track` (what's playing),
-    /// `volume` (where it is), or `reminder` with the rest as its text.
+    /// `volume` or `brightness` (where it is), or `reminder` with the rest as
+    /// its text.
     func demo(_ payload: String) {
         let words = payload.split(separator: " ", maxSplits: 1).map(String.init)
         switch words.first ?? "" {
@@ -92,6 +97,10 @@ final class NotchMoments {
         case "volume":
             let state = SystemAudio.defaultOutput()
             volumeChanged(state.volume, muted: state.muted)
+        case "brightness":
+            if let display = SystemBrightness.target(), let level = SystemBrightness.level(of: display) {
+                brightnessChanged(level)
+            }
         case "reminder":
             remind(words.count > 1 ? words[1] : "Something you wanted to remember", "due now", tap: nil)
         default: break
@@ -142,6 +151,13 @@ final class NotchMoments {
         }
     }
 
+    private func brightnessChanged(_ level: Float) {
+        present(.brightness, seconds: 1.6) { state in
+            state.level = Double(level)
+            state.muted = false
+        }
+    }
+
     /// A reminder coming due; a click on it posts `tap`, if there is one.
     private func remind(_ title: String, _ subtitle: String, tap: String?) {
         reminderTap = tap
@@ -156,7 +172,7 @@ final class NotchMoments {
     private static func size(_ kind: Kind) -> NSSize {
         switch kind {
         case .track: NSSize(width: 400, height: 78)
-        case .volume: NSSize(width: 300, height: 48)
+        case .volume, .brightness: NSSize(width: 300, height: 48)
         case .reminder: NSSize(width: 400, height: 66)
         }
     }
@@ -164,8 +180,10 @@ final class NotchMoments {
     /// Show a moment of `kind`, filled in by `fill`; the same kind showing is
     /// updated in place and kept up a little longer.
     private func present(_ kind: Kind, seconds: TimeInterval, fill: @escaping (State) -> Void) {
-        // the volume always answers its keys; the rest wait their turn
-        guard shows(kind), kind == .volume || (!busy() && !OpenMenu.isOpen) else { return }
+        // the volume and the brightness always answer their keys; the rest
+        // wait their turn
+        let keyed = kind == .volume || kind == .brightness
+        guard shows(kind), keyed || (!busy() && !OpenMenu.isOpen) else { return }
         if showing == kind, panel != nil, !folding {
             fill(state)
             keep(for: seconds)
@@ -189,7 +207,7 @@ final class NotchMoments {
             panel = OverlayPanel(screen: screen, size: Self.size(kind), appearance: viewModel.appearance,
                                  takesKeyboard: false, hang: hang, anchor: ["notch"], content: AnyView(view))
         } else {
-            // any other bar (only the volume comes here): a card just under
+            // any other bar (only the volume and the brightness come here): a card just under
             // it, in the middle, opening the theme's way
             let line = viewModel.barHang?(screen)?.line ?? screen.frame.maxY - CGFloat(viewModel.appearance.height)
             panel = OverlayPanel(
@@ -325,6 +343,7 @@ struct NotchMomentView: View {
             switch state.kind {
             case .track: track
             case .volume: volume
+            case .brightness: brightness
             case .reminder: reminder
             }
         }
@@ -373,7 +392,18 @@ struct NotchMomentView: View {
         let level = state.muted ? 0 : state.level
         let symbol = state.muted || level == 0 ? "speaker.slash.fill"
             : level < 0.34 ? "speaker.wave.1.fill" : level < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
-        return HStack(spacing: 12) {
+        return meter(symbol: symbol, level: level, label: state.muted ? "muted" : "\(Int((level * 100).rounded()))")
+    }
+
+    private var brightness: some View {
+        let level = state.level
+        return meter(symbol: level < 0.5 ? "sun.min.fill" : "sun.max.fill", level: level,
+                     label: "\(Int((level * 100).rounded()))")
+    }
+
+    /// A level as it's turned: its symbol, the bar filling, the number.
+    private func meter(symbol: String, level: Double, label: String) -> some View {
+        HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(accent)
@@ -390,7 +420,7 @@ struct NotchMomentView: View {
             }
             .frame(height: 6)
             .animation(.spring(response: 0.3, dampingFraction: 0.82), value: level)
-            Text(state.muted ? "muted" : "\(Int((level * 100).rounded()))")
+            Text(label)
                 .font(.custom(font, size: 12).weight(.semibold).monospacedDigit())
                 .foregroundColor(foreground)
                 .frame(width: 42, alignment: .trailing)

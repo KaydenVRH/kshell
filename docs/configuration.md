@@ -43,6 +43,7 @@ corner_radius  = 0
 style          = "strip"          # strip | plate | float | split | pills | notch | bare | dock
 menus          = "unfold"         # with the notch's style, menus unfold out of it | centered
 volume_hud     = "kshell"         # kshell: the volume keys show kshell's level, not macOS's HUD | macos
+brightness_hud = "kshell"         # kshell: the brightness keys show kshell's level, not macOS's HUD | macos
 padding_x      = 10               # inside, at each end
 background     = "$background"
 blur           = true             # frosted glass behind the background colour
@@ -93,6 +94,19 @@ keys — the same steps as macOS, a quarter of one with ⌥⇧ — and show the 
 itself — out of the notch in its style, a card under the bar otherwise — so macOS's
 own volume HUD never appears. It needs kshell to have Accessibility
 (`kshell setup` asks); until then, and with `"macos"`, the keys stay macOS's.
+
+`brightness_hud = "kshell"` (the default) does the same for the brightness
+keys: they dim the display under the mouse, in the same steps, and kshell
+shows the level. That's the built-in display and Apple's own; a monitor that
+only answers DDC keeps its keys with macOS, or with BetterDisplay and the like.
+
+kshell keeps these keys against other apps that take them too — BetterDisplay
+takes the brightness keys, and it and others set up their hold on the keys
+again after sleep or a display change, which put them first in line and gave
+the keys back to macOS's HUD. kshell checks every couple of seconds, and on
+waking, that it's still first, and takes the keys back if not; no restart is
+needed. kshell's log says when it has: `taking the volume and brightness keys
+again (…)`.
 
 `style = "plate"` cuts the bar in the theme's panel outline, as a plate set in
 from the frame's sides: Arcane's scooped corners and breathing outline, Neon's

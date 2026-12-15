@@ -93,7 +93,7 @@ public final class ShellController {
         // the now-playing widget as it was left (hidden, maybe)
         _ = BarLyrics.shared
         if NowPlayingWidget.shared.mode == .hidden { viewModel.setWidget(NowPlayingWidget.name, on: false) }
-        followVolumeKeys()
+        followMediaKeys()
         makeMediaCenter()
         makeMusicLauncher()
         makeNotifications()
@@ -134,7 +134,7 @@ public final class ShellController {
             self.makeBluetoothMenu()
             self.makeWorkspaceTransition()
             self.rebuildBars(fade: true)
-            self.followVolumeKeys()
+            self.followMediaKeys()
             self.quickTerminal?.themeChanged()
         }
     }
@@ -153,7 +153,7 @@ public final class ShellController {
         barDeck?.hide()
         notchMoments?.stop()
         notchMoments = nil
-        VolumeKeys.shared.stop()
+        MediaKeys.shared.stop()
         MusicLyrics.shared.stop()
         mediaCenter?.hide(animated: false)
         musicLauncher?.hide(animated: false)
@@ -849,14 +849,11 @@ public final class ShellController {
         for bar in bars { bar.setRevealed(!hidden, animated: true) }
     }
 
-    /// Take the volume keys (so macOS shows no HUD of its own) or give them
-    /// back, as `[bar] volume_hud` says.
-    private func followVolumeKeys() {
-        if viewModel.configured.ownsVolumeKeys {
-            VolumeKeys.shared.start()
-        } else {
-            VolumeKeys.shared.stop()
-        }
+    /// Take the volume and brightness keys (so macOS shows no HUD of its
+    /// own) or give them back, as `[bar] volume_hud` and `brightness_hud` say.
+    private func followMediaKeys() {
+        MediaKeys.shared.take(volume: viewModel.configured.ownsVolumeKeys,
+                              brightness: viewModel.configured.ownsBrightnessKeys)
     }
 
     /// Chameleon is the only theme left to wear (the rest archived): there's

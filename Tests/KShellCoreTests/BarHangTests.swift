@@ -110,12 +110,31 @@ final class BarHangTests: XCTestCase {
 
     /// The volume keys step on macOS's grid: sixteenths, or quarters of one.
     func testVolumeStepsLikeMacOS() {
-        XCTAssertEqual(VolumeKeys.stepped(0.5, by: 1, fine: false), 0.5625, accuracy: 0.0001)
-        XCTAssertEqual(VolumeKeys.stepped(0.5, by: -1, fine: false), 0.4375, accuracy: 0.0001)
-        XCTAssertEqual(VolumeKeys.stepped(0.5, by: 1, fine: true), 0.515625, accuracy: 0.0001)
+        XCTAssertEqual(MediaKeys.stepped(0.5, by: 1, fine: false), 0.5625, accuracy: 0.0001)
+        XCTAssertEqual(MediaKeys.stepped(0.5, by: -1, fine: false), 0.4375, accuracy: 0.0001)
+        XCTAssertEqual(MediaKeys.stepped(0.5, by: 1, fine: true), 0.515625, accuracy: 0.0001)
         // off the grid (another app set it): onto the nearest step, then on
-        XCTAssertEqual(VolumeKeys.stepped(0.52, by: 1, fine: false), 0.5625, accuracy: 0.0001)
-        XCTAssertEqual(VolumeKeys.stepped(1, by: 1, fine: false), 1)
-        XCTAssertEqual(VolumeKeys.stepped(0.03, by: -1, fine: false), 0)
+        XCTAssertEqual(MediaKeys.stepped(0.52, by: 1, fine: false), 0.5625, accuracy: 0.0001)
+        XCTAssertEqual(MediaKeys.stepped(1, by: 1, fine: false), 1)
+        XCTAssertEqual(MediaKeys.stepped(0.03, by: -1, fine: false), 0)
+    }
+
+    func testAnotherAppsTapInFrontOfTheMediaKeysIsSeen() {
+        let me: pid_t = 100, mask = MediaKeys.mask
+        let display = MediaKeys.Seen(pid: 200, mask: 0x4c00)
+        // first in line: nothing to do
+        XCTAssertNil(MediaKeys.inFront(of: me, mask: mask, in: [.init(pid: me, mask: mask), display], passing: []))
+        // another app set its tap up again, in front of ours
+        XCTAssertEqual(MediaKeys.inFront(of: me, mask: mask, in: [display, .init(pid: me, mask: mask)], passing: []), 200)
+        // one listening only, one turned off, one not after the media keys: no matter
+        let harmless: [MediaKeys.Seen] = [
+            .init(pid: 300, mask: 0x4000, filters: false),
+            .init(pid: 400, mask: 0x4000, enabled: false),
+            .init(pid: 500, mask: 0x400),
+            .init(pid: me, mask: mask),
+        ]
+        XCTAssertNil(MediaKeys.inFront(of: me, mask: mask, in: harmless, passing: []))
+        // one that couldn't be passed is left be
+        XCTAssertNil(MediaKeys.inFront(of: me, mask: mask, in: [display, .init(pid: me, mask: mask)], passing: [200]))
     }
 }

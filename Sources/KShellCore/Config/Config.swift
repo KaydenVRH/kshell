@@ -26,6 +26,10 @@ public struct BarConfig {
     /// `volume_hud = "kshell"`: kshell takes the volume keys and shows the
     /// level itself, so macOS's own HUD never appears; `"macos"` leaves them.
     public var ownsVolumeKeys = true
+    /// `brightness_hud = "kshell"`: the same for the brightness keys, for the
+    /// displays kshell can dim (the built-in one, Apple's own); `"macos"`
+    /// leaves them.
+    public var ownsBrightnessKeys = true
     public var paddingX: Double = 10
     public var background: RGBA = RGBA(hex: "#00000066")!
     public var blur: Bool = false
@@ -471,6 +475,7 @@ public struct ShellConfig {
             bar.panelShape = bar.style == .plate
             if let v = t.string("menus") { bar.menusUnfold = v.lowercased() != "centered" && v.lowercased() != "centred" }
             if let v = t.string("volume_hud") { bar.ownsVolumeKeys = v.lowercased() != "macos" }
+            if let v = t.string("brightness_hud") { bar.ownsBrightnessKeys = v.lowercased() != "macos" }
             if let v = t.number("padding_x") { bar.paddingX = v }
             if let v = RGBA.parse(t.string("background")) { bar.background = v }
             if let v = t.bool("blur") { bar.blur = v }
