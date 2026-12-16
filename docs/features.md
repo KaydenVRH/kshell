@@ -143,8 +143,8 @@ the deck lists with the rest.
 
 ## Themes — `alt-t`
 
-kshell is driven by Chameleon, made from the wallpaper; beside it ship two
-flagships, Arcane and Eclipse (see [Themes](themes.md#the-flagships-arcane-and-eclipse)),
+kshell is driven by Chameleon, made from the wallpaper; beside it ship three
+flagships, Arcane, Eclipse and Neon (see [Themes](themes.md#the-flagships-arcane-eclipse-and-neon)),
 and the older themes are archived. alt-t deals them as a deck of themes (with
 Chameleon the only theme in the config, it deals the wallpapers instead):
 

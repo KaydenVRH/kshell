@@ -1,7 +1,7 @@
-# kshell's archived themes: the flagships (Stark, Neon, Abyss, Forge, Frost,
+# kshell's archived themes: the flagships (Stark, Abyss, Forge, Frost,
 # Phosphor, Sakura, Tempest, Obsidian, Solitude, Dusk) and the calm ones
-# (Paper, Moss). kshell is driven by Chameleon now, with Arcane and Eclipse
-# beside it, and this file isn't read: to wear one again, copy its
+# (Paper, Moss). kshell is driven by Chameleon now, with Arcane, Eclipse and
+# Neon beside it, and this file isn't read: to wear one again, copy its
 # [[theme_launcher.themes]] block into your config.toml (its kitty, neovim and
 # Claude Code files ship in themes/, and its live wallpaper is one of lwp's
 # shaders).
@@ -21,46 +21,6 @@ foreground     = "#CFE9F7"
 dim            = "#4A6B7C"
 mid            = "#FF4D3D"
 background     = "#05090FAA"
-
-[[theme_launcher.themes]]
-# Neon: a cyberpunk city at night. Hot magenta and electric cyan on purple-black,
-# sunset yellow. The wallpaper is a live lwp shader (a rain-soaked street of
-# blade signs, a neon equaliser at its end playing the music, the wet road
-# mirroring it all; the old synthwave one is `neon-classic`); the shell gets
-# neon tubes and tape glitches.
-name           = "Neon"
-variant        = "Magenta"        # its name in the variant menu
-kitty          = "neon.conf"
-nvim           = "neon"
-claude         = "neon"
-wallpaper      = "wallpapers/neon.png"
-shader         = "neon"
-accent         = "#FF2E97"
-highlight      = "#00F0FF"
-foreground     = "#F5E6FF"
-dim            = "#7A5C99"
-mid            = "#FFD23F"
-background     = "#0B0418AA"
-
-# Neon's colour variant, from the menu on its card (built by kshell's
-# scripts/theme-variants.py and lwp's neon-violet shader).
-[[theme_launcher.themes]]
-# Violet: the street's signs in electric violet and orchid on a violet-black
-# night, the sunset's yellow kept.
-name           = "Neon Violet"
-variant_of     = "Neon"
-variant        = "Violet"
-kitty          = "neon-violet.conf"
-nvim           = "neon-violet"
-claude         = "neon-violet"
-wallpaper      = "wallpapers/neon-violet.png"
-shader         = "neon-violet"
-accent         = "#A83AFF"
-highlight      = "#E479FF"
-foreground     = "#F1E4FF"
-dim            = "#8060A8"
-mid            = "#FFD23F"
-background     = "#0D0320AA"
 
 [[theme_launcher.themes]]
 # Abyss: the deep sea, lit only by what lives there. Bioluminescent teal and

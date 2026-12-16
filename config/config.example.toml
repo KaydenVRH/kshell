@@ -390,6 +390,46 @@ background     = "#070A18AA"
 opacity        = 0.5
 blur           = 12
 
+[[theme_launcher.themes]]
+# Neon: a cyberpunk city at night. Hot magenta and electric cyan on purple-black,
+# sunset yellow. The wallpaper is a live lwp shader (a rain-soaked street of
+# blade signs, a neon equaliser at its end playing the music, the wet road
+# mirroring it all; the old synthwave one is `neon-classic`); menus strike up
+# like neon tubes and close like an old CRT, and tape glitches tear across.
+name           = "Neon"
+variant        = "Magenta"        # its name in the variant menu
+kitty          = "neon.conf"
+nvim           = "neon"
+claude         = "neon"
+wallpaper      = "wallpapers/neon.png"
+shader         = "neon"
+accent         = "#FF2E97"
+highlight      = "#00F0FF"
+foreground     = "#F5E6FF"
+dim            = "#7A5C99"
+mid            = "#FFD23F"
+background     = "#0B0418AA"
+
+# Neon's colour variant, from the menu on its card (built by kshell's
+# scripts/theme-variants.py and lwp's neon-violet shader).
+[[theme_launcher.themes]]
+# Violet: the street's signs in electric violet and orchid on a violet-black
+# night, the sunset's yellow kept.
+name           = "Neon Violet"
+variant_of     = "Neon"
+variant        = "Violet"
+kitty          = "neon-violet.conf"
+nvim           = "neon-violet"
+claude         = "neon-violet"
+wallpaper      = "wallpapers/neon-violet.png"
+shader         = "neon-violet"
+accent         = "#A83AFF"
+highlight      = "#E479FF"
+foreground     = "#F1E4FF"
+dim            = "#8060A8"
+mid            = "#FFD23F"
+background     = "#0D0320AA"
+
 # The line drawn inside the screen edges — the bar's glass carried around the
 # screen, in the same style as the media centre's surface. It stops at the bar
 # (it never crosses it) and lives in your window manager's outer gap.

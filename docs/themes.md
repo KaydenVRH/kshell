@@ -10,9 +10,9 @@ kshell trigger theme_apply Chameleon # read the wallpaper on now again (alt-shif
 kshell palette [picture]             # what it would take from a picture
 ```
 
-Beside it ship two flagships, [Arcane and Eclipse](#the-flagships-arcane-and-eclipse):
+Beside it ship three flagships, [Arcane, Eclipse and Neon](#the-flagships-arcane-eclipse-and-neon):
 whole looks of their own, live wallpaper and all, to show what a theme can
-be. alt-t deals the three as cards. The other flagships and the calm themes
+be. alt-t deals the four as cards. The other flagships and the calm themes
 are archived; see [Archived themes](#archived-themes).
 
 ## What changes
@@ -67,18 +67,18 @@ claude         = "chameleon"
 effects        = "calm"
 ```
 
-## The flagships: Arcane and Eclipse
+## The flagships: Arcane, Eclipse and Neon
 
-Beside Chameleon ship two flagships, to show what a theme in kshell can be:
+Beside Chameleon ship three flagships, to show what a theme in kshell can be:
 not just colours but a whole look. Each has its own panel shape and motion —
 how menus open and close — its own menu chrome, frame, bar trim, pointer
 trail, switch-in animation and music card, and a live wallpaper drawn by an
-lwp shader of the same name that answers what kshell does. Both have colour
+lwp shader of the same name that answers what kshell does. Each has colour
 variants, picked from the dots on their card in the theme deck (alt-t).
 
-| | |
-|---|---|
-| ![Arcane](media/themes/arcane.gif)<br>**Arcane** | ![Eclipse](media/themes/eclipse.gif)<br>**Eclipse** |
+| | | |
+|---|---|---|
+| ![Arcane](media/themes/arcane.gif)<br>**Arcane** | ![Eclipse](media/themes/eclipse.gif)<br>**Eclipse** | ![Neon](media/themes/neon.gif)<br>**Neon** |
 
 ### Arcane
 
@@ -112,6 +112,20 @@ colours through kitty, neovim and Claude. **Corona** has no slates —
 totality close up, the corona streaming round a black moon — and its menus
 open the Eclipse way of old, waxing from behind a sliding moon.
 
+### Neon
+
+A cyberpunk city on tape: magenta, cyan, sunset yellow. Menus strike up like
+neon tubes with a stutter, extrude out of a line of light and close like an
+old CRT switching off. Everything leans forward; tape glitches tear across now
+and then. The bar, cut as a panel, wears the menus' doubled tube and
+scanlines, a glint running its foot and its tubes jolting out of register now
+and then. Street signs glow behind the windows. Its wallpaper is a
+rain-soaked street of blade signs with a neon equaliser at its end, playing
+whatever kshell is. Switching glitches it in (`neon_boot`).
+
+Its variant, **Violet**, puts the street's signs in electric violet and
+orchid on a violet-black night, the sunset's yellow kept.
+
 ## Animations off
 
 `kshell trigger animations_toggle` (or the `animations` bar widget) switches
@@ -143,7 +157,7 @@ adds one at the top.
 ## Archived themes
 
 kshell used to come with a shelf of themes to switch between; it's driven by
-Chameleon now, with Arcane and Eclipse beside it, and the rest are archived:
+Chameleon now, with Arcane, Eclipse and Neon beside it, and the rest are archived:
 the other flagships and the calm ones, with their variants. Their entries are in `config/themes-archive.toml` (and, for an
 install that had them, `~/.config/kshell/themes-archive.toml`), which kshell
 doesn't read. To wear one again, copy its `[[theme_launcher.themes]]` block
@@ -158,12 +172,12 @@ Each one switching in, then opening the app launcher in its own style:
 
 | | |
 |---|---|
-| ![Stark](media/themes/stark.gif)<br>**Stark** | ![Neon](media/themes/neon.gif)<br>**Neon** |
-| ![Abyss](media/themes/abyss.gif)<br>**Abyss** | ![Forge](media/themes/forge.gif)<br>**Forge** |
-| ![Frost](media/themes/frost.gif)<br>**Frost** | ![Phosphor](media/themes/phosphor.gif)<br>**Phosphor** |
-| ![Sakura](media/themes/sakura.gif)<br>**Sakura** | ![Tempest](media/themes/tempest.gif)<br>**Tempest** |
+| ![Stark](media/themes/stark.gif)<br>**Stark** | ![Abyss](media/themes/abyss.gif)<br>**Abyss** |
+| ![Forge](media/themes/forge.gif)<br>**Forge** | ![Frost](media/themes/frost.gif)<br>**Frost** |
+| ![Phosphor](media/themes/phosphor.gif)<br>**Phosphor** | ![Sakura](media/themes/sakura.gif)<br>**Sakura** |
+| ![Tempest](media/themes/tempest.gif)<br>**Tempest** | |
 
-Like Arcane and Eclipse, each is a whole look of its own, not just colours. It has its own panel shape
+Like Arcane, Eclipse and Neon, each is a whole look of its own, not just colours. It has its own panel shape
 and motion — how menus open and close — and its own menu chrome, frame, bar
 trim, pointer trail, switch-in animation and music card. Each has a live
 wallpaper drawn by an lwp shader of the same name, and a still wallpaper that
@@ -175,14 +189,6 @@ is a frame of that same scene.
   Hard-edged cells, a targeting reticle for the selection, a light running
   round the frame. Switching to it plays a boot sequence (`kshell trigger
   hud_boot` replays it).
-- **Neon** — a cyberpunk city on tape: magenta, cyan, sunset yellow. Menus
-  strike up like neon tubes with a stutter, extrude out of a line of light and
-  close like an old CRT switching off. Everything leans forward; tape glitches
-  tear across now and then. The bar, cut as a panel, wears the menus' doubled
-  tube and scanlines, a glint running its foot and its tubes jolting out of
-  register now and then. Street signs glow behind the windows. Its wallpaper
-  is a rain-soaked street of blade signs with a neon equaliser at its end,
-  playing whatever kshell is. Switching glitches it in (`neon_boot`).
 - **Abyss** — the deep sea: bioluminescent teal, jellyfish violet, plankton
   green. Panels rise from the dark like living things.
 - **Forge** — a smithy at night: molten orange and white-gold on soot. Menus are
