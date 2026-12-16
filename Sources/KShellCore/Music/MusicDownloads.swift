@@ -106,7 +106,13 @@ public final class MusicDownloads: ObservableObject {
         let folder = directory.path
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let template = "\(folder)/%(title)s [%(id)s].%(ext)s"
-        let command = "\(ytdlp) -x --audio-format \(audioFormat) --embed-thumbnail --add-metadata "
+        // Take YouTube's AAC stream as-is (format 140) so nothing is re-encoded:
+        // left to choose, yt-dlp grabs Opus and transcodes it to AAC, a second
+        // lossy generation. The default player client overrides a `player_client`
+        // in the user's yt-dlp config, which can leave only muxed video formats.
+        let command = "\(ytdlp) -f '140/bestaudio[ext=m4a]/bestaudio/best' "
+            + "--extractor-args youtube:player_client=default "
+            + "-x --audio-format \(audioFormat) --embed-thumbnail --add-metadata "
             + "--no-playlist --newline --no-warnings --no-call-home "
             + "-o \(quote(template)) \(quote(result.webURL))"
 
