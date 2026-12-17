@@ -62,6 +62,8 @@ instead; the others say so and exit with status 1.
 | `bluetooth_toggle` | a device's name or address | Connect or disconnect it |
 | `bluetooth_power` | `on`, `off`, `toggle` | The Bluetooth radio |
 | `keep_awake_toggle` | | Stop the Mac sleeping, or let it again |
+| `clip` | seconds (optional) | Save a clip of the last stretch of the screen (what `kshell clip` sends) |
+| `clips_on`, `clips_off`, `clips_toggle` | | Resume or pause clips (what `kshell clips on/off/toggle` sends) |
 | `animations_toggle` | | Everything kshell animates, off or back on (also `animations_on`, `animations_off`) |
 | `bar_hide`, `bar_show`, `bar_toggle` | | The bars |
 | `border_hide`, `border_show`, `border_toggle` | | The frame |

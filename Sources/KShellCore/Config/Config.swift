@@ -367,6 +367,38 @@ public struct BluetoothConfig {
     public init() {}
 }
 
+/// `[clips]`: the screen's last half minute, kept, and saved by voice.
+public struct ClipsConfig: Equatable {
+    /// Off unless asked for: it records the screen, and listens.
+    public var enabled = false
+    /// How much is kept, and so how long a clip is (5–300 s).
+    public var seconds: Double = 30
+    /// What to say to save one.
+    public var phrase = "jarvis, clip that"
+    /// Listen for the phrase at all (`kshell clip` works either way).
+    public var voice = true
+    /// The language the phrase is heard in.
+    public var language = "en-US"
+    /// Put your mic in the clip too, as a second sound track (macOS 15+).
+    public var mic = false
+    public var directory = "~/Movies/Clips"
+    public var fps = 60
+    /// The picture's height in pixels; 0 is the display's own.
+    public var resolution = 1080
+    /// Megabits a second; 0 picks one from the size and rate.
+    public var bitrate: Double = 0
+    /// `h264` (plays anywhere) or `hevc` (smaller).
+    public var codec = "h264"
+    /// A system sound when a clip is taken ("" for none).
+    public var sound = "Pop"
+
+    public init() {}
+
+    var recorderSettings: ClipRecorder.Settings {
+        ClipRecorder.Settings(fps: fps, height: resolution, bitrate: bitrate, hevc: codec == "hevc", mic: mic)
+    }
+}
+
 /// A single widget declaration. Kept as a raw TOML table plus a `type` so the
 /// registry can interpret it and new widget types stay cheap to add.
 public struct WidgetSpec {
@@ -420,6 +452,8 @@ public struct ShellConfig {
     public var dashboard: DashboardConfig
     /// Workspace switches.
     public var workspaces: WorkspacesConfig
+    /// Clips of the screen.
+    public var clips = ClipsConfig()
 
     public init(
         bar: BarConfig = BarConfig(),
@@ -621,6 +655,21 @@ public struct ShellConfig {
             if let v = table.number("width") { windowBorder.width = min(max(v, 0.5), 8) }
             if let v = table.number("glow") { windowBorder.glow = min(max(v, 0), 2) }
         }
+        var clips = ClipsConfig()
+        if let table = root.table("clips") {
+            if let v = table.bool("enabled") { clips.enabled = v }
+            if let v = table.number("seconds") { clips.seconds = min(max(v, 5), 300) }
+            if let v = table.string("phrase"), !ClipPhrase(v).words.isEmpty { clips.phrase = v }
+            if let v = table.bool("voice") { clips.voice = v }
+            if let v = table.string("language"), !v.isEmpty { clips.language = v }
+            if let v = table.bool("mic") { clips.mic = v }
+            if let v = table.string("directory"), !v.isEmpty { clips.directory = v }
+            if let v = table.number("fps") { clips.fps = min(max(Int(v), 10), 120) }
+            if let v = table.number("resolution") { clips.resolution = max(0, Int(v)) }
+            if let v = table.number("bitrate") { clips.bitrate = max(0, v) }
+            if let v = table.string("codec") { clips.codec = v.lowercased() == "hevc" ? "hevc" : "h264" }
+            if let v = table.string("sound") { clips.sound = v }
+        }
         var bluetooth = BluetoothConfig()
         if let table = root.table("bluetooth") {
             if let v = table.bool("enabled") { bluetooth.enabled = v }
@@ -661,6 +710,7 @@ public struct ShellConfig {
             workspaces: workspaces
         )
         config.windowBorder = windowBorder
+        config.clips = clips
         if let wallpaperDownloads, !wallpaperDownloads.isEmpty { config.wallpaperDownloads = wallpaperDownloads }
         return config
     }

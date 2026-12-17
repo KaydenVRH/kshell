@@ -175,6 +175,7 @@ format = "EEE h:mm a"
 | `wifi` | `interval` | Whether Wi-Fi is on (and its name, if macOS lets kshell see it). |
 | `bluetooth` | `interval` | Whether Bluetooth is on. |
 | `caffeine` | `icon_color`, `on_color` | Keep-awake: click to stop the Mac and display sleeping. |
+| `clips` | `icon_color`, `on_color` | Lit while clips are recording; flashes "clip" when one is saved. Click to pause or resume. |
 | `animations` | `icon_color`, `on_color` | Click to switch kshell's animations off (it reads "still") and on again. |
 | `chevron` | `icon_hex` | A separator glyph. |
 | `spacer` | | A flexible gap. |
@@ -263,6 +264,31 @@ glass_blur = 12        # blur behind translucent windows: your terminal's backgr
 ```
 
 See [Workspaces](workspaces.md).
+
+## `[clips]` — voice clips
+
+The last stretch of the screen, kept, and saved when you say the phrase (see
+[Clips](features.md#clips--jarvis-clip-that)). Off unless turned on.
+
+```toml
+[clips]
+enabled    = true
+seconds    = 30                    # how much is kept: a clip's length (5–300)
+phrase     = "jarvis, clip that"   # what to say
+voice      = true                  # listen for it (`kshell clip` works either way)
+language   = "en-US"               # the language it's heard in
+mic        = false                 # your mic too, as a second sound track (macOS 15+)
+directory  = "~/Movies/Clips"
+fps        = 60
+resolution = 1080                  # the picture's height in pixels; 0 = the display's own
+bitrate    = 0                     # Mb/s; 0 picks one (about 11 for 1080p60)
+codec      = "h264"                # h264 plays anywhere; hevc is smaller
+sound      = "Pop"                 # a system sound when a clip is taken; "" for none
+```
+
+The phrase has to be the last thing said, and a long word in it may be heard
+a letter off ("Jervis"); short words must be exact, so "clip this" doesn't
+count.
 
 ## `[visualiser]`
 

@@ -493,6 +493,22 @@ history       = 200     # kept across restarts, in ~/Library/Caches/kshell
 # The Bluetooth menu (right-edge sidebar): paired devices, connect/disconnect
 # (enter), radio power (p), refresh (r). Scriptable as
 # `kshell trigger bluetooth_toggle "AirPods"` and `bluetooth_power on|off`.
+# Clips, like a game clipper: the last `seconds` of the screen are always
+# kept, and saying the phrase (on-device speech, your default mic; needs
+# Dictation on) saves them to `directory`. `kshell clip` does the same, and
+# `kshell clips` shows how it's doing. Add a `clips` widget to the bar to see
+# it and pause it.
+[clips]
+enabled    = false
+seconds    = 30
+phrase     = "jarvis, clip that"
+mic        = false     # true: your mic as a second sound track
+directory  = "~/Movies/Clips"
+fps        = 60
+resolution = 1080      # picture height; 0 = the display's own
+codec      = "h264"    # h264 plays anywhere; hevc is smaller
+sound      = "Pop"     # played when a clip is taken; "" for none
+
 [bluetooth]
 enabled = true
 

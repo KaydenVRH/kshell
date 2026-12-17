@@ -101,6 +101,7 @@ public final class ShellController {
         makeWorkspaceTransition()
         ClipboardHistory.shared.start()
         KeepAwake.shared.restore()
+        startClips()
         BarScroll.start()
         subscribeToEvents()
         rebuildBars()
@@ -133,6 +134,7 @@ public final class ShellController {
             self.makeNotifications()
             self.makeBluetoothMenu()
             self.makeWorkspaceTransition()
+            Clips.shared.apply(config.clips)
             self.rebuildBars(fade: true)
             self.followMediaKeys()
             self.quickTerminal?.themeChanged()
@@ -146,6 +148,7 @@ public final class ShellController {
         scriptLauncher?.hide()
         clipboardLauncher?.hide()
         ClipboardHistory.shared.stop()
+        Clips.shared.stop()
         BarScroll.stop()
         wallpaperLauncher?.hide()
         themeLauncher?.hide(animated: false)
@@ -214,6 +217,15 @@ public final class ShellController {
         eventTokens.append(bus.observe("clipboard_close") { [weak self] _ in self?.clipboardLauncher?.hide() })
         eventTokens.append(bus.observe("clipboard_clear") { _ in ClipboardHistory.shared.clear() })
         eventTokens.append(bus.observe("keep_awake_toggle") { _ in KeepAwake.shared.toggle() })
+        // Clips: `clip [seconds]` saves the last stretch of the screen (what
+        // "jarvis, clip that" does); the rest pause and resume the recording.
+        eventTokens.append(bus.observe("clip") { payload in
+            Clips.shared.save(seconds: Double(payload.trimmingCharacters(in: .whitespaces)))
+        })
+        eventTokens.append(bus.observe("clips_toggle") { _ in Clips.shared.toggle() })
+        eventTokens.append(bus.observe("clips_on") { _ in Clips.shared.setOn(true) })
+        eventTokens.append(bus.observe("clips_off") { _ in Clips.shared.setOn(false) })
+        IPCServer.questions["clips"] = { Clips.shared.status() }
         // Everything kshell animates, on or off: `animations_toggle`, `_on`, `_off`.
         eventTokens.append(bus.observe("animations_toggle") { [weak self] _ in self?.setAnimations(!AnimationSwitch.shared.current) })
         eventTokens.append(bus.observe("animations_on") { [weak self] _ in self?.setAnimations(true) })
@@ -383,6 +395,24 @@ public final class ShellController {
         eventTokens.append(bus.observe("config_reload") { [weak self] _ in
             self?.loader.reloadNow()
         })
+    }
+
+    /// Clips: a card for each one saved (a click shows it in Finder), and
+    /// one when it can't.
+    private func startClips() {
+        let clips = Clips.shared
+        clips.onSaved = { url, seconds, app in
+            let path = "'" + url.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+            NotificationStore.shared.ingest([KShellNotification(
+                source: .kshell, app: "Clips", title: "Clip saved",
+                body: "\(app) · \(Int(seconds.rounded())) s — click to show it",
+                action: "open -R \(path)", tone: .success)])
+        }
+        clips.onFailed = { why in
+            NotificationStore.shared.ingest([KShellNotification(
+                source: .kshell, app: "Clips", title: "No clip", body: why, tone: .warning)])
+        }
+        clips.apply(loader.config.clips)
     }
 
     /// Which of the newer flagships is on, if one is; they share one way of

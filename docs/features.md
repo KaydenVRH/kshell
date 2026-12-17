@@ -324,6 +324,34 @@ kshell's own player — nothing is recorded from the system, so it needs no
 permission. `visualiser_toggle` hides it. Settings are in
 [Configuration](configuration.md#visualiser).
 
+## Clips — "jarvis, clip that"
+
+Like a game clipper: with `[clips] enabled = true`, kshell keeps the last half
+minute of the main display (picture, the Mac's sound, and your mic if you
+like) and saves it when you say **"jarvis, clip that"**, or run `kshell clip`.
+A sound plays, "clip" flashes beside the `clips` widget's camera, and a card
+says where it went: a click shows the clip in Finder. Clips land in
+`~/Movies/Clips`, named for the app in front (`Minecraft 2026-12-17
+21.04.33.mp4`).
+
+- **Always ready.** The picture is encoded by the hardware as it comes (H.264,
+  a keyframe a second) and held in memory: half a minute of 1080p60 is
+  around 40 MB. Saving copies those frames into an MP4 without encoding them
+  again, so a clip is ready within a second.
+- **Heard on the Mac.** The phrase is recognised by macOS's on-device speech,
+  from your default mic: nothing you say leaves the Mac, or is written down.
+  It needs Dictation on (System Settings → Keyboard → Dictation), and the
+  Microphone and Speech Recognition permissions, which kshell asks for the
+  first time. While it listens, macOS shows the orange mic dot.
+- **Pause it** by clicking the camera (or `kshell clips off`): nothing is
+  recorded or heard until you resume it, and a pause is kept across restarts.
+
+`kshell clips` shows how it's doing: whether it's recording and listening,
+how much is held, and what the mic sends. If the phrase is never caught,
+`touch /tmp/kshell-clips-heard.log` makes kshell write what it hears into that
+file (delete the file to stop). Settings are in
+[Configuration](configuration.md#clips--voice-clips).
+
 ## Keep awake
 
 The `caffeine` widget, or `kshell trigger keep_awake_toggle`, keeps the Mac

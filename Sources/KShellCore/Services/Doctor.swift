@@ -1,6 +1,8 @@
 import AppKit
 import ApplicationServices
+import AVFoundation
 import EventKit
+import Speech
 
 /// `kshell doctor`: everything kshell depends on, checked and explained.
 public enum Doctor {
@@ -24,6 +26,8 @@ public enum Doctor {
             "screen_recording=\(CGPreflightScreenCaptureAccess())",
             "accessibility=\(AXIsProcessTrusted())",
             "calendar=\(EKEventStore.authorizationStatus(for: .event) == .fullAccess)",
+            "microphone=\(AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)",
+            "speech=\(SFSpeechRecognizer.authorizationStatus() == .authorized)",
             "executable=\(Bundle.main.executableURL?.resolvingSymlinksInPath().path ?? CommandLine.arguments[0])",
         ]
         if let app = Signing.bundle { lines.append("bundle=\(app.path)") }
@@ -82,6 +86,15 @@ public enum Doctor {
                 let granted = answers[key] == "true"
                 permissions.append(Line(mark: granted ? .ok : .missing, title: title,
                                         detail: granted ? why : "\(why) — `kshell setup` asks for it"))
+            }
+        }
+        if !answers.isEmpty {
+            // only clips use these, and they ask for them when turned on
+            for (key, title) in [("microphone", "Microphone"), ("speech", "Speech Recognition")] {
+                let granted = answers[key] == "true"
+                permissions.append(Line(mark: granted ? .ok : .optional, title: title,
+                                        detail: granted ? "hearing \"jarvis, clip that\" for clips"
+                                            : "only for voice clips — `[clips] enabled = true` asks for it"))
             }
         }
         if let signed {

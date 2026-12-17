@@ -110,3 +110,33 @@ final class AnimationSwitchRuntime: WidgetRuntime {
 
     func stop() { watch = nil }
 }
+
+/// Clips: a camera that's lit while the screen is being kept, with "clip"
+/// beside it for a moment when one is saved. Click to pause or resume (or
+/// `kshell trigger clips_toggle`).
+final class ClipsRuntime: WidgetRuntime {
+    let model: WidgetModel
+    private let onColour: RGBA?
+    private let offColour: RGBA?
+    private var watch: AnyCancellable?
+
+    init(spec: WidgetSpec, theme: Theme) {
+        model = WidgetFactory.baseModel(spec, theme: theme, icon: WidgetFactory.resolvedIcon(spec) ?? "\u{f03d}", label: "")
+        onColour = spec.color("on_color") ?? theme.highlight ?? theme.accent
+        offColour = spec.color("icon_color") ?? theme.dim
+        model.action = { Clips.shared.toggle() }
+    }
+
+    func start() {
+        let clips = Clips.shared
+        watch = clips.$recording.combineLatest(clips.$justSaved)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] recording, saved in
+                guard let self else { return }
+                self.model.iconColor = recording ? self.onColour : self.offColour
+                self.model.label = saved ? "clip" : ""
+            }
+    }
+
+    func stop() { watch = nil }
+}

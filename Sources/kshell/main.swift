@@ -9,7 +9,7 @@ let arguments = CommandLine.arguments
 // checks in with the WindowServer as an app carrying the shell's own bundle
 // id, right as the shell is asking to take the keyboard — and the shell's
 // panels came up without it.
-let messaging: Set<String> = ["trigger", "reload", "notify", "notifications", "notification", "theme", "palette", "lyrics", "workspace", "move", "doctor", "setup",
+let messaging: Set<String> = ["trigger", "clip", "clips", "reload", "notify", "notifications", "notification", "theme", "palette", "lyrics", "workspace", "move", "doctor", "setup",
                               "--version", "-v", "--help", "-h"]
 if arguments.count < 2 || !messaging.contains(arguments[1]) {
     // `.accessory` = no Dock icon, no app menu — a background "shell" process.
@@ -47,6 +47,9 @@ if arguments.count >= 2 {
                                               permissions, AeroSpace — or one step:
                                               themes | signature | aerospace
           kshell doctor                       check everything kshell depends on
+          kshell clip [seconds]               save the last stretch of the screen
+                                              (what "jarvis, clip that" does)
+          kshell clips [on | off | toggle]    how clips are doing, or pause/resume them
           kshell notify <title> [body]        post a notification to the shell
                                               [--app=NAME] [--bundle=ID] [--action=CMD]
           kshell notifications                open the notification centre
@@ -177,6 +180,28 @@ if arguments.count >= 2 {
         guard IPCClient.send(line) else {
             fail("kshell: no running instance to receive '\(line)' — is the kshell bar running?", code: 1)
         }
+        exit(0)
+
+    case "clip":
+        let seconds = arguments.count >= 3 ? arguments[2] : ""
+        if !seconds.isEmpty, Double(seconds) == nil { fail("usage: kshell clip [seconds]") }
+        guard IPCClient.send(("clip " + seconds).trimmingCharacters(in: .whitespaces)) else {
+            fail("kshell: no running instance — is the kshell bar running?", code: 1)
+        }
+        exit(0)
+
+    case "clips":
+        if arguments.count >= 3 {
+            guard ["on", "off", "toggle"].contains(arguments[2]) else { fail("usage: kshell clips [on | off | toggle]") }
+            guard IPCClient.send("clips_" + arguments[2]) else {
+                fail("kshell: no running instance — is the kshell bar running?", code: 1)
+            }
+            exit(0)
+        }
+        guard let status = IPCClient.ask("clips") else {
+            fail("kshell: no running instance — is the kshell bar running?", code: 1)
+        }
+        print(status, terminator: "")
         exit(0)
 
     case "workspace":

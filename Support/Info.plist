@@ -8,5 +8,9 @@
 	<string>kshell</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>The dashboard shows what's on your calendar today and tomorrow.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Clips listen for the phrase that saves one, and can put your voice in them.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Clips hear the phrase that saves one, on this Mac.</string>
 </dict>
 </plist>
