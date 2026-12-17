@@ -89,15 +89,29 @@ public struct SpringValue: Sendable, Equatable {
 /// A `CADisplayLink` rather than a timer: it fires in step with the display, so
 /// a stepped panel never lands two updates in one frame and none in the next —
 /// which is what made the timer-driven morph look faintly uneven.
+///
+/// The time it hands out is the display's, not the main thread's: the gap
+/// between the refreshes the frames will be *seen* at (`targetTimestamp`).
+/// Measured when the callback happened to run, a step that ran a few
+/// milliseconds late moved the panel further than the refresh it shows on
+/// warranted, and the next one less — an unevenness of its own.
+///
+/// `/tmp/kshell-frames.log` existing turns on a line per run in it: how many
+/// frames, how many refreshes went by with none, and the worst gap.
 final class FrameClock: NSObject {
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
     private let screen: NSScreen
+    private let label: String
     /// Given the seconds since the last frame; returns false to stop.
     private let tick: (Double) -> Bool
+    private var stats: (frames: Int, missed: Int, worst: Double, began: CFTimeInterval, at: [Int])?
 
-    init(screen: NSScreen, tick: @escaping (Double) -> Bool) {
+    static let logPath = "/tmp/kshell-frames.log"
+
+    init(screen: NSScreen, label: String = #fileID, tick: @escaping (Double) -> Bool) {
         self.screen = screen
+        self.label = label
         self.tick = tick
     }
 
@@ -111,18 +125,46 @@ final class FrameClock: NSObject {
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: fps, preferred: fps)
         link.add(to: .main, forMode: .common)
         self.link = link
+        stats = FileManager.default.fileExists(atPath: Self.logPath) ? (0, 0, 0, last, []) : nil
     }
 
     func stop() {
         link?.invalidate()
         link = nil
+        report()
     }
 
     @objc private func step(_ link: CADisplayLink) {
-        let now = CACurrentMediaTime()
-        let dt = now - last
-        last = now
+        let target = link.targetTimestamp
+        // the first frame: from when it was started to when it's seen
+        let dt = target - last
+        last = target
+        if var s = stats {
+            let refresh = max(link.targetTimestamp - link.timestamp, 1.0 / 240)
+            s.frames += 1
+            if s.frames > 1 {
+                let lost = max(0, Int((dt / refresh).rounded()) - 1)
+                s.missed += lost
+                if lost > 0 { s.at.append(s.frames) }
+                s.worst = max(s.worst, dt)
+            }
+            stats = s
+        }
         if !tick(dt) { stop() }
+    }
+
+    private func report() {
+        guard let s = stats, s.frames > 1 else { return }
+        stats = nil
+        let name = label.split(separator: "/").last.map(String.init) ?? label
+        let line = String(format: "%.3f %@ frames=%d missed=%d worst_ms=%.1f for_ms=%.0f at=%@\n",
+                          Date().timeIntervalSince1970, name, s.frames, s.missed, s.worst * 1000,
+                          (CACurrentMediaTime() - s.began) * 1000, s.at.map(String.init).joined(separator: ","))
+        if let handle = FileHandle(forWritingAtPath: Self.logPath) {
+            handle.seekToEndOfFile()
+            handle.write(Data(line.utf8))
+            try? handle.close()
+        }
     }
 }
 

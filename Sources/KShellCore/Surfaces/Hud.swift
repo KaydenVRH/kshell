@@ -146,7 +146,7 @@ final class HudChromeView: NSView {
         fall.toValue = -60
         fall.duration = 4.5
         fall.repeatCount = .infinity
-        sweep.add(fall, forKey: "fall")
+        sweep.add(fall.ambient(), forKey: "fall")
 
         brackets.add(breathing(from: 0.55, period: 1.6), forKey: "breathe")
     }

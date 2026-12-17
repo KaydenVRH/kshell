@@ -380,7 +380,7 @@ final class EclipseChromeView: NSView, ThemeChrome {
         turn.toValue = CGFloat.pi * 2
         turn.duration = 90
         turn.repeatCount = .infinity
-        corona.add(turn, forKey: "turn")
+        corona.add(turn.slowAmbient(), forKey: "turn")
 
         // now and then one star catches the light
         twinkling = Recurring(every: 4.5, after: 1.4) { [weak self] in self?.twinkle() }

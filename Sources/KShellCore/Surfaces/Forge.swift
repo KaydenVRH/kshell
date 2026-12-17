@@ -290,7 +290,7 @@ final class ForgeChromeView: NSView, ThemeChrome {
         group.animations = [rise]
         group.duration = 6.5
         group.repeatCount = .infinity
-        shimmer.add(group, forKey: "rise")
+        shimmer.add(group.ambient(), forKey: "rise")
         coals.add(breathing(from: 0.6, period: 2.7), forKey: "glow")
     }
 

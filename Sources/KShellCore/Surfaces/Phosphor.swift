@@ -227,7 +227,7 @@ final class PhosphorChromeView: NSView, ThemeChrome {
         group.animations = [roll]
         group.duration = 7
         group.repeatCount = .infinity
-        refresh.add(group, forKey: "roll")
+        refresh.add(group.ambient(), forKey: "roll")
     }
 }
 

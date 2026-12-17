@@ -147,13 +147,46 @@ extension CALayer {
     /// cache the result as a bitmap. Glows breathe by animating opacity, which a
     /// cached bitmap can do for free — animating the shadow's radius instead
     /// re-blurred a screen-sized outline every frame and pinned the GPU.
+    ///
+    /// A layer baked again and again — its outline following a panel as it
+    /// opens, a border gliding after focus — is in motion, and a bitmap that
+    /// is thrown away every frame is the dearest way to draw it: the window
+    /// server renders it offscreen, then draws that. So while it keeps
+    /// changing it's drawn as it is, and cached once it has been still for a
+    /// moment. Baking the shape it already has does nothing.
     func bakeGlow(shape: CGPath?, width: CGFloat) {
+        let scale = NSScreen.main?.backingScaleFactor ?? 2
         if let shape {
+            if let baked = value(forKey: Self.bakedShapeKey).map({ $0 as AnyObject }),
+               CFGetTypeID(baked) == CGPath.typeID, (baked as! CGPath) == shape,
+               (value(forKey: Self.bakedWidthKey) as? Double) == Double(width) {
+                return
+            }
+            setValue(shape, forKey: Self.bakedShapeKey)
+            setValue(Double(width), forKey: Self.bakedWidthKey)
             shadowPath = shape.copy(strokingWithWidth: max(width, 1), lineCap: .round, lineJoin: .round, miterLimit: 4)
         }
-        shouldRasterize = true
-        rasterizationScale = NSScreen.main?.backingScaleFactor ?? 2
+        let now = CACurrentMediaTime()
+        let last = value(forKey: Self.bakedAtKey) as? Double
+        setValue(now, forKey: Self.bakedAtKey)
+        guard let last, now - last < Self.stillFor else {
+            shouldRasterize = true
+            rasterizationScale = scale
+            return
+        }
+        shouldRasterize = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.stillFor + 0.05) { [weak self] in
+            guard let self, (self.value(forKey: Self.bakedAtKey) as? Double) == now else { return }
+            self.shouldRasterize = true
+            self.rasterizationScale = scale
+        }
     }
+
+    private static let bakedShapeKey = "kshellBakedShape"
+    private static let bakedWidthKey = "kshellBakedWidth"
+    private static let bakedAtKey = "kshellBakedAt"
+    /// How long a glow has to keep its shape to be cached again.
+    private static let stillFor: CFTimeInterval = 0.2
 }
 
 /// A slow breath of opacity, for a baked glow.

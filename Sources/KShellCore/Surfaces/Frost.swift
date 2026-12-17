@@ -294,7 +294,7 @@ final class FrostChromeView: NSView, ThemeChrome {
         wander.autoreverses = true
         wander.repeatCount = .infinity
         wander.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        aurora.add(wander, forKey: "wander")
+        aurora.add(wander.ambient(), forKey: "wander")
         rim.add(breathing(from: 0.6, period: 3.6), forKey: "breathe")
         let grow = CABasicAnimation(keyPath: "strokeEnd")
         grow.fromValue = 0

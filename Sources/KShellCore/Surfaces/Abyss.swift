@@ -182,7 +182,7 @@ final class AbyssChromeView: NSView, ThemeChrome {
         wander.autoreverses = true
         wander.repeatCount = .infinity
         wander.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        caustics.add(wander, forKey: "wander")
+        caustics.add(wander.ambient(), forKey: "wander")
     }
 }
 

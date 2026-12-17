@@ -555,7 +555,7 @@ final class ArcaneFocusChrome: FocusChrome {
         halo.shadowRadius = 9 + 7 * CGFloat(glow)
         halo.shadowOpacity = min(1, glow)
         halo.shadowOffset = .zero
-        halo.add(breathing(from: 0.5, period: 2.6), forKey: "breathe")
+        halo.add(breathing(from: 0.5, period: 2.6).slowAmbient(), forKey: "breathe")
         layer?.addSublayer(halo)
 
         flare.fillColor = nil
@@ -775,7 +775,7 @@ final class TempestFocusChrome: FocusChrome {
         halo.shadowRadius = 8 + 6 * CGFloat(glow)
         halo.shadowOpacity = min(1, glow)
         halo.shadowOffset = .zero
-        halo.add(breathing(from: 0.55, period: 3.1), forKey: "breathe")
+        halo.add(breathing(from: 0.55, period: 3.1).slowAmbient(), forKey: "breathe")
         layer?.addSublayer(halo)
 
         flare.fillColor = nil
@@ -799,7 +799,7 @@ final class TempestFocusChrome: FocusChrome {
             node.bounds = CGRect(x: 0, y: 0, width: 14, height: 14)
             node.compositingFilter = "screenBlendMode"
             node.opacity = 0.45
-            node.add(breathing(from: 0.25, period: 2.3 + Double(index) * 0.4), forKey: "breathe")
+            node.add(breathing(from: 0.25, period: 2.3 + Double(index) * 0.4).slowAmbient(), forKey: "breathe")
             nodes.append(node)
             layer?.addSublayer(node)
         }
@@ -1290,7 +1290,7 @@ final class EclipseFocusChrome: FocusChrome {
         halo.shadowRadius = 8 + 7 * CGFloat(glow)
         halo.shadowOpacity = min(1, 0.85 * glow)
         halo.shadowOffset = .zero
-        halo.add(breathing(from: 0.65, period: 4), forKey: "breathe")
+        halo.add(breathing(from: 0.65, period: 4).slowAmbient(), forKey: "breathe")
         layer?.addSublayer(halo)
 
         line.colors = [Eclipse.silver.cgColor, Eclipse.silver.withAlphaComponent(0.8).cgColor, Eclipse.gold.cgColor]
@@ -1326,7 +1326,11 @@ final class EclipseFocusChrome: FocusChrome {
         turn.toValue = CGFloat.pi * 2
         turn.duration = 90
         turn.repeatCount = .infinity
-        corona.add(turn, forKey: "turn")
+        // 4° a second: 15 frames a second is more than it needs, and uncapped
+        // it was the one thing on the desktop asking for all sixty — the
+        // window server composited the whole screen between every pair of
+        // the wallpaper's frames for it
+        corona.add(turn.slowAmbient(), forKey: "turn")
         sun.addSublayer(corona)
         let centre = CGPoint(x: side / 2, y: side / 2)
         limb.path = CGPath(ellipseIn: CGRect(x: centre.x - r, y: centre.y - r, width: r * 2, height: r * 2), transform: nil)
