@@ -118,7 +118,11 @@ public final class BarPanel: NSPanel {
     /// whatever part of it is not in use.
     private weak var container: BarRootView?
     /// Steps the sheet's slide (content and glass together) frame by frame.
-    private var sheetTicker: DispatchSourceTimer?
+    private var sheetClock: FrameClock?
+    /// The bar sliding in from the edge or out past it: 1 is shown. A spring,
+    /// stepped with the glass under it (see `setRevealed`).
+    private var slide = SpringValue(1)
+    private var slideClock: FrameClock?
     /// The display's surface holder, when it is providing the glass for this bar
     /// (and the sheet hanging off it). The ShellController wires this up.
     public weak var surface: ScreenBorderPanel?
@@ -169,6 +173,7 @@ public final class BarPanel: NSPanel {
         self.shownFrame = shown
         self.hiddenFrame = hidden
         self.isRevealed = !appearance.autohide
+        self.slide = SpringValue(appearance.autohide ? 0 : 1)
 
         super.init(
             contentRect: BarPanel.windowFrame(
@@ -411,6 +416,13 @@ public final class BarPanel: NSPanel {
     /// can hand over a freshly created surface.
     public func publishSurface() {
         guard usesSharedSurface, let surface, let container else { return }
+        publishBar()
+        surface.configureSheet(convertToScreen(container.convert(sheetFrameInContainer(sheetContentHeight), to: nil)))
+    }
+
+    /// Only where the bar is: what changes from frame to frame as it slides.
+    private func publishBar() {
+        guard usesSharedSurface, let surface, let container else { return }
         func onScreen(_ rect: NSRect) -> NSRect {
             convertToScreen(container.convert(rect, to: nil))
         }
@@ -420,7 +432,6 @@ public final class BarPanel: NSPanel {
             bar = NSRect(x: bar.minX, y: sheetEdge == .top ? bar.minY : bar.maxY, width: bar.width, height: 0)
         }
         surface.setBarFrame(bar, plate: plate.map { ($0, sheetEdge) })
-        surface.configureSheet(onScreen(sheetFrameInContainer(sheetContentHeight)))
     }
 
     private static func roundedPath(_ rect: NSRect, topRadius: CGFloat, bottomRadius: CGFloat) -> CGPath {
@@ -478,9 +489,9 @@ public final class BarPanel: NSPanel {
 
         let opening = height > previous
         let windowTarget = windowFrame(revealed: isRevealed, sheetHeight: height)
-        guard animated, previous != height else {
-            sheetTicker?.cancel()
-            sheetTicker = nil
+        guard animated, !Motion.reduced, previous != height else {
+            sheetClock?.stop()
+            sheetClock = nil
             setFrame(windowTarget, display: true)
             sheetView?.frame = resting
             surface?.setSheetOffset(slide * max(0, sheetContentHeight - height))
@@ -506,29 +517,30 @@ public final class BarPanel: NSPanel {
         // this the glass snapped out at full size and left a bare sheet sitting
         // under the content as it slid.
         let duration: TimeInterval = opening ? 0.27 : 0.17
-        let from = previous
+        // turned round half-way, it starts from where it is, not from the end
+        // it was heading for
+        let from = sheetShown ?? previous
         let to = height
-        let start = CACurrentMediaTime()
-        sheetTicker?.cancel()
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now(), repeating: 1.0 / 60.0)
-        timer.setEventHandler { [weak self] in
-            guard let self else { return }
-            let t = min(1, max(0, (CACurrentMediaTime() - start) / duration))
+        var elapsed = 0.0
+        sheetClock?.stop()
+        let clock = FrameClock(screen: targetScreen) { [weak self] dt in
+            guard let self else { return false }
+            elapsed += dt
+            let t = min(1, elapsed / duration)
             let eased = SlideEasing.value(t, opening: opening)
             let current = from + (to - from) * eased
+            self.sheetShown = t >= 1 ? nil : current
             let offset = max(0, self.sheetContentHeight - current)
             self.sheetView?.frame = resting.offsetBy(dx: 0, dy: slide * offset)
             self.surface?.setSheetOffset(slide * offset)
-            if t >= 1 {
-                self.sheetTicker?.cancel()
-                self.sheetTicker = nil
-            }
+            return t < 1
         }
-        sheetTicker = timer
-        timer.resume()
+        sheetClock = clock
+        clock.start()
     }
 
+    /// How much of the sheet is out while it slides; nil at rest.
+    private var sheetShown: CGFloat?
 
     /// A panel has folded back up into the notch: its wings take the knock
     /// — squashed up sharply the way the panel was going, then home on a firm
@@ -560,27 +572,50 @@ public final class BarPanel: NSPanel {
         orderOut(nil)
     }
 
+    /// Slide the bar in, or out past its edge.
+    ///
+    /// The window and the glass under it (which lives in the frame's window)
+    /// are stepped together, frame by frame: an animated window frame left
+    /// the glass where it was until the slide was over. And it is a spring
+    /// rather than a curve, so a pointer that leaves and comes back turns the
+    /// bar round mid-way instead of starting it over.
     public func setRevealed(_ revealed: Bool, animated: Bool) {
+        let target: Double = revealed ? 1 : 0
+        guard isRevealed != revealed || (slide.target != target && slideClock == nil) else { return }
         isRevealed = revealed
-        let target = windowFrame(revealed: revealed, sheetHeight: sheetHeight)
-        guard frame != target else { return }
-        guard animated else {
-            setFrame(target, display: true)
+        slide.target = target
+        guard animated, !Motion.reduced else {
+            slideClock?.stop()
+            slideClock = nil
+            slide.settle()
+            placeSlide()
             publishSurface()
             return
         }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = revealed ? 0.24 : 0.15
-            // easeOutBack on the way in: the bar overshoots its resting place a
-            // little and settles back, instead of stopping dead.
-            context.timingFunction = revealed
-                ? CAMediaTimingFunction(controlPoints: 0.34, 1.56, 0.64, 1.0)
-                : CAMediaTimingFunction(name: .easeIn)
-            animator().setFrame(target, display: true)
+        guard slideClock == nil else { return }
+        let clock = FrameClock(screen: targetScreen) { [weak self] dt in
+            guard let self else { return false }
+            self.slide.advance(by: dt, spring: self.isRevealed ? .barReveal : .barHide)
+            let done = self.slide.isSettled
+            if done { self.slide.settle() }
+            self.placeSlide()
+            if done {
+                self.slideClock = nil
+                self.publishSurface()
+            }
+            return !done
         }
-        // The bar travels with the window, so the glass under it has to travel
-        // too, on the same curve.
-        publishSurface()
+        slideClock = clock
+        clock.start()
+    }
+
+    /// The window, and the glass under the bar, where the slide has them.
+    private func placeSlide() {
+        let shown = windowFrame(revealed: true, sheetHeight: sheetHeight)
+        let hidden = windowFrame(revealed: false, sheetHeight: sheetHeight)
+        let away = CGFloat(1 - slide.value)
+        setFrame(shown.offsetBy(dx: 0, dy: (hidden.minY - shown.minY) * away), display: true)
+        publishBar()
     }
 
     /// How many regions currently accept clicks (1 = the bar, 2 = bar + sheet).

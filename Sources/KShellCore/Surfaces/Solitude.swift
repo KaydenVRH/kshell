@@ -441,7 +441,7 @@ struct SolitudeHeader<Trailing: View>: View {
                     Text(subtitle)
                         .font(.system(size: 10.5, design: .monospaced))
                         .foregroundColor(palette.dim)
-                        .contentTransition(.numericText())
+                        .rolls(subtitle)
                 }
             }
             Spacer(minLength: 8)

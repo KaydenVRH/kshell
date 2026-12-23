@@ -116,10 +116,11 @@ struct NotificationCentreView: View {
             if items.isEmpty {
                 empty
             } else {
-                list
+                list.transition(.opacity)
             }
             footer
         }
+        .animation(.kLayout, value: items.isEmpty)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .modifier(PanelSurface(viewModel: viewModel, edge: .top, fallback: sheet))
         .focusable()
@@ -132,8 +133,10 @@ struct NotificationCentreView: View {
         .onKeyPressOnce("x") { dismissSelected(); return .handled }
         .onKeyPressOnce("d") { dismissSelected(); return .handled }
         .onKeyPressOnce("C") {
-            store.clear()
-            selected = 0
+            withAnimation(.kLayout) {
+                store.clear()
+                selected = 0
+            }
             return .handled
         }
         .onKeyPress(.escape) { onClose(); return .handled }
@@ -143,7 +146,7 @@ struct NotificationCentreView: View {
             refocus()
         }
         .onChange(of: items.count) { _, _ in
-            selected = min(selected, max(0, items.count - 1))
+            withAnimation(.kSelect) { selected = min(selected, max(0, items.count - 1)) }
         }
     }
 
@@ -362,7 +365,7 @@ struct NotificationCentreView: View {
 
     private func jump(_ edge: VimEdge) -> KeyPress.Result {
         guard !items.isEmpty else { return .handled }
-        selected = edge == .first ? 0 : items.count - 1
+        withAnimation(.kSelect) { selected = edge == .first ? 0 : items.count - 1 }
         return .handled
     }
 
@@ -385,8 +388,10 @@ struct NotificationCentreView: View {
     private func dismissSelected() {
         guard items.indices.contains(selected) else { return }
         let item = items[selected]
-        withAnimation(.kLayout) { store.dismiss(item.id) }
-        selected = min(selected, max(0, items.count - 1))
+        withAnimation(.kLayout) {
+            store.dismiss(item.id)
+            selected = min(selected, max(0, items.count - 1))
+        }
     }
 
     private func refocus() {

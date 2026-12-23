@@ -244,7 +244,7 @@ struct MusicPanelView: View {
                     Text(status)
                         .font(.custom(bar.fontFamily, size: 10.5))
                         .foregroundColor(foreground.opacity(0.5))
-                        .contentTransition(.numericText())
+                        .rolls(status)
                 }
                 .animation(.kLayout, value: tab)
                 .animation(.kLayout, value: openedPlaylist)
@@ -620,7 +620,7 @@ struct MusicPanelView: View {
                     .focused($focusedField)
                     .onSubmit { downloads.search(query) }
                 if downloads.searching {
-                    ProgressView().controlSize(.small)
+                    KitSpinner(palette: palette, size: 12)
                 } else if !query.isEmpty {
                     Button { downloads.search(query) } label: {
                         Text("Search")
@@ -1250,10 +1250,14 @@ private struct SearchRow: View {
     }
 
     private var thumbnail: some View {
-        AsyncImage(url: result.thumbnailURL.flatMap(URL.init(string:))) { image in
-            image.resizable().aspectRatio(contentMode: .fill)
-        } placeholder: {
-            Rectangle().fill(Color.white.opacity(0.06))
+        AsyncImage(url: result.thumbnailURL.flatMap(URL.init(string:)),
+                   transaction: Transaction(animation: Motion.reduced ? nil : .easeOut(duration: 0.3))) { phase in
+            ZStack {
+                Rectangle().fill(Color.white.opacity(0.06))
+                if let image = phase.image {
+                    image.resizable().aspectRatio(contentMode: .fill).transition(.opacity)
+                }
+            }
         }
         .frame(width: 62, height: 35)
         .clipShape(RoundedRectangle(cornerRadius: 6))
@@ -1264,7 +1268,7 @@ private struct SearchRow: View {
         switch state {
         case .downloading:
             HStack(spacing: 6) {
-                ProgressView().controlSize(.small)
+                KitSpinner(palette: palette, size: 12)
                 Text("\(Int((job?.progress ?? 0) * 100))%")
                     .font(.custom(font, size: 10))
                     .foregroundColor(accent)

@@ -69,6 +69,8 @@ struct LauncherView: View {
     @State private var query = ""
     /// The armed row, moved with the arrow keys like the other pickers.
     @State private var selected = 0
+    /// How many cells are in a row of the grid.
+    @State private var columns = 1
     @FocusState private var focused: Bool
     /// The armed highlight is one shape that glides from row to row.
     @Namespace private var highlight
@@ -90,11 +92,19 @@ struct LauncherView: View {
     var body: some View {
         VStack(spacing: 0) {
             field
-            switch style {
-            case .list: list
-            case .grid: grid
+            ZStack {
+                if results.isEmpty {
+                    empty
+                } else {
+                    switch style {
+                    case .list: list
+                    case .grid: grid
+                    }
+                }
             }
-            KitFooter(hints: [("↑↓", "move"), ("⏎", "open"), ("esc", "close")], palette: palette) {
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(.kLayout, value: results.isEmpty)
+            KitFooter(hints: [(style == .grid ? "↑↓←→" : "↑↓", "move"), ("⏎", "open"), ("esc", "close")], palette: palette) {
                 Text("\(results.count) of \(items.count)")
                     .font(.custom(bar.fontFamily, size: 10.5))
                     .foregroundColor(foreground.opacity(0.5))
@@ -104,10 +114,12 @@ struct LauncherView: View {
         }
         .modifier(PanelSurface(viewModel: viewModel, edge: .bottom, fallback: SheetShape(radius: 22)))
         .onExitCommand { onClose() }
-        .onKeyPress(.downArrow) { step(1) }
-        .onKeyPress(.upArrow) { step(-1) }
+        .onKeyPress(.downArrow) { step(row) }
+        .onKeyPress(.upArrow) { step(-row) }
+        .onKeyPress(.leftArrow) { sideways(-1) }
+        .onKeyPress(.rightArrow) { sideways(1) }
         .modifier(VimListKeys(
-            move: step,
+            move: { step($0 * row) },
             jump: jump,
             search: { focused = true; return .handled },
             fieldFocused: focused
@@ -175,11 +187,7 @@ struct LauncherView: View {
         .animation(.kBouncy, value: query.isEmpty)
     }
 
-    @ViewBuilder
     private var list: some View {
-        if results.isEmpty {
-            empty
-        } else {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 2) {
@@ -207,39 +215,65 @@ struct LauncherView: View {
                     }
                 }
             }
+    }
+
+    private static let cellWidth: CGFloat = 104
+    private static let cellGap: CGFloat = 14
+    private static let gridPadding: CGFloat = 18
+
+    private var grid: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.cellWidth), spacing: Self.cellGap)],
+                          spacing: 18) {
+                    ForEach(Array(results.enumerated()), id: \.element.id) { index, item in
+                        LauncherItemView(
+                            item: item,
+                            palette: palette,
+                            selected: index == selected,
+                            highlight: highlight
+                        ) {
+                            onSelect(item)
+                        }
+                        .id(item.id)
+                        .cascade(index, distance: 24)
+                    }
+                }
+                .padding(Self.gridPadding)
+            }
+            // up and down go by whole rows, so how many fit in one matters
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                columns = Self.columns(in: width)
+            }
+            .onChange(of: selected) { _, new in
+                guard results.indices.contains(new) else { return }
+                withAnimation(.kLayout) { proxy.scrollTo(results[new].id) }
+            }
         }
     }
 
-    private var grid: some View {
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 14)], spacing: 18) {
-                ForEach(Array(results.enumerated()), id: \.element.id) { index, item in
-                    LauncherItemView(
-                        item: item,
-                        theme: theme,
-                        font: bar.fontFamily,
-                        selected: index == selected,
-                        highlight: highlight
-                    ) {
-                        onSelect(item)
-                    }
-                    .cascade(index, distance: 24)
-                }
-            }
-            .padding(18)
-        }
+    /// How many cells SwiftUI fits in a row of the grid `width` wide.
+    static func columns(in width: CGFloat) -> Int {
+        max(1, Int((width - gridPadding * 2 + cellGap) / (cellWidth + cellGap)))
+    }
+
+    /// How far one step up or down goes: a row's worth of the grid.
+    private var row: Int { style == .grid ? columns : 1 }
+
+    /// ← and → walk the grid; in a list, and while there's a search to edit,
+    /// they're the text cursor's.
+    private func sideways(_ delta: Int) -> KeyPress.Result {
+        guard style == .grid, query.isEmpty else { return .ignored }
+        return step(delta)
     }
 
     private var empty: some View {
-        VStack(spacing: 6) {
-            Image(systemName: "questionmark.circle")
-                .font(.system(size: 26))
-                .foregroundColor(foreground.opacity(0.4))
-            Text("Nothing matches “\(query)”")
-                .font(.custom(bar.fontFamily, size: 13))
-                .foregroundColor(foreground.opacity(0.6))
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        KitEmpty(
+            icon: "magnifyingglass",
+            title: query.isEmpty ? "Nothing here yet" : "Nothing matches",
+            detail: query.isEmpty ? "There's nothing to launch." : "Nothing called “\(query)”.",
+            palette: palette
+        )
     }
 
     /// `g`/`G` — the ends of the list.
@@ -346,11 +380,10 @@ private struct LauncherRow: View {
     }
 }
 
-/// The grid cell, still used by the script launcher.
+/// The grid cell: an icon over a name, on the theme's own card.
 private struct LauncherItemView: View {
     let item: LauncherItem
-    let theme: Theme
-    let font: String
+    let palette: KitPalette
     let selected: Bool
     let highlight: Namespace.ID
     let action: () -> Void
@@ -362,28 +395,16 @@ private struct LauncherItemView: View {
             VStack(spacing: 6) {
                 icon
                 Text(item.name)
-                    .font(.custom(font, size: 12))
-                    .foregroundColor(theme.foreground?.color ?? .white)
+                    .font(.custom(palette.font, size: 12))
+                    .foregroundColor(palette.foreground)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: 120)
             }
+            .frame(maxWidth: .infinity)
             .padding(8)
-            .background {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill((theme.accent?.color ?? .white).opacity(hovered && !selected ? 0.12 : 0))
-                    if selected {
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill((theme.accent?.color ?? .white).opacity(0.20))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke((theme.accent?.color ?? .white).opacity(0.55), lineWidth: 1)
-                            )
-                            .matchedGeometryEffect(id: "armed", in: highlight)
-                    }
-                }
-            }
+            .kitCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight, radius: 12)
+            .contentShape(Rectangle())
         }
         .pressBounce()
         // Hovered icons hop up a little.
@@ -404,7 +425,7 @@ private struct LauncherItemView: View {
         } else {
             Image(systemName: item.symbol ?? "doc")
                 .font(.system(size: 30, weight: .regular))
-                .foregroundColor(theme.accent?.color ?? .white)
+                .foregroundColor(palette.accent)
                 .frame(width: 54, height: 54)
         }
     }

@@ -816,9 +816,7 @@ struct ClaudeMenuView: View {
         VStack(spacing: 0) {
             KitHeader(icon: "sparkle", title: "Claude", subtitle: subtitle, palette: palette) {
                 HStack(spacing: 8) {
-                    if session.busy {
-                        ProgressView().controlSize(.small).scaleEffect(0.7)
-                    }
+                    if session.busy { KitSpinner(palette: palette) }
                     Button(action: togglePicking) {
                         Image(systemName: "bubble.left.and.bubble.right")
                             .font(.system(size: 11, weight: .semibold))
@@ -827,12 +825,13 @@ struct ClaudeMenuView: View {
                             .padding(.vertical, 4)
                             .background(Capsule().fill((picking ? palette.accent : palette.dim).opacity(picking ? 0.14 : 0.06)))
                     }
-                    .buttonStyle(.plain)
+                    .pressBounce()
                     .help("Conversations — switch to another (⌃O)")
                     RemotePill(remote: session.remote, palette: palette) {
                         session.remote.on ? session.toggleRemoteCard() : session.toggleRemote()
                     }
                 }
+                .animation(.kBouncy, value: session.busy)
             }
             if session.remote.on, session.remote.showCard, let url = session.remote.url {
                 RemoteCard(url: url, state: session.remote.state, palette: palette, font: bar.fontFamily,
@@ -841,7 +840,16 @@ struct ClaudeMenuView: View {
                     .padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
-            if picking { conversations } else { transcript }
+            // the list of conversations slides in over this one from the side
+            // it's filed on, and back out to it
+            ZStack {
+                if picking {
+                    conversations.transition(.move(edge: .trailing).combined(with: .opacity))
+                } else {
+                    transcript.transition(.move(edge: .leading).combined(with: .opacity))
+                }
+            }
+            .clipped()
             composer
             KitFooter(hints: picking
                         ? [("↑↓", "choose"), ("⏎", "open"), ("⌃N", "new chat"), ("esc", "back")]
@@ -884,8 +892,10 @@ struct ClaudeMenuView: View {
         }
         .onKeyPress(keys: ["n"]) { press in
             guard press.modifiers.contains(.control) else { return .ignored }
-            session.startOver()
-            picking = false
+            withAnimation(.kLayout) {
+                session.startOver()
+                picking = false
+            }
             return .handled
         }
         .onKeyPress(keys: ["o"]) { press in
@@ -920,11 +930,11 @@ struct ClaudeMenuView: View {
 
     /// Esc: out of the list of conversations, or else away.
     private func back() {
-        if picking { picking = false } else { onClose() }
+        if picking { withAnimation(.kLayout) { picking = false } } else { onClose() }
     }
 
     private func togglePicking() {
-        picking.toggle()
+        withAnimation(.kLayout) { picking.toggle() }
         if picking {
             query = ""
             chosen = 0
@@ -954,15 +964,28 @@ struct ClaudeMenuView: View {
                             .frame(height: 300)
                     }
                     ForEach(session.entries) { entry in
-                        row(entry).id(entry.id)
+                        row(entry)
+                            .id(entry.id)
+                            .transition(.asymmetric(
+                                insertion: .offset(y: 14).combined(with: .opacity)
+                                    .combined(with: .scale(scale: 0.97, anchor: entry.role == .user ? .bottomTrailing : .bottomLeading)),
+                                removal: .opacity
+                            ))
                     }
                     Color.clear.frame(height: 1).id("end")
                 }
                 .padding(.horizontal, 22)
                 .padding(.vertical, 14)
+                .animation(.kLayout, value: session.entries.map(\.id))
             }
-            .onChange(of: session.entries) { _, _ in
-                proxy.scrollTo("end", anchor: .bottom)
+            .onChange(of: session.entries) { old, new in
+                // Something new said: glide down to it. More of what's being
+                // written comes many times a second, and just keeps up.
+                if old.count != new.count, !old.isEmpty {
+                    withAnimation(.kLayout) { proxy.scrollTo("end", anchor: .bottom) }
+                } else {
+                    proxy.scrollTo("end", anchor: .bottom)
+                }
             }
             .onAppear { proxy.scrollTo("end", anchor: .bottom) }
         }
@@ -996,13 +1019,18 @@ struct ClaudeMenuView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         case .tool:
             HStack(spacing: 8) {
-                if entry.running {
-                    ProgressView().controlSize(.small).scaleEffect(0.55).frame(width: 12, height: 12)
-                } else {
-                    Image(systemName: entry.failed ? "xmark.circle" : "checkmark.circle")
-                        .font(.system(size: 10))
-                        .foregroundColor(entry.failed ? .red.opacity(0.8) : palette.accent.opacity(0.8))
+                ZStack {
+                    if entry.running {
+                        KitSpinner(palette: palette, size: 10)
+                    } else {
+                        Image(systemName: entry.failed ? "xmark.circle" : "checkmark.circle")
+                            .font(.system(size: 10))
+                            .foregroundColor(entry.failed ? .red.opacity(0.8) : palette.accent.opacity(0.8))
+                            .transition(.scale(scale: 0.3).combined(with: .opacity))
+                    }
                 }
+                .frame(width: 12, height: 12)
+                .animation(.kBouncy, value: entry.running)
                 Text(entry.text)
                     .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                     .foregroundColor(palette.highlight)
@@ -1061,7 +1089,7 @@ struct ClaudeMenuView: View {
                 withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(matches[index].id) }
             }
         }
-        .onChange(of: query) { _, _ in chosen = 0 }
+        .onChange(of: query) { _, _ in withAnimation(.kSelect) { chosen = 0 } }
     }
 
     private func conversation(_ past: ClaudeSession.Past, selected: Bool) -> some View {
@@ -1107,14 +1135,16 @@ struct ClaudeMenuView: View {
     }
 
     private func open(_ past: ClaudeSession.Past) {
-        session.switchTo(past.id)
-        picking = false
+        withAnimation(.kLayout) {
+            session.switchTo(past.id)
+            picking = false
+        }
         refocus()
     }
 
     private func move(_ step: Int) -> KeyPress.Result {
         guard picking, !matches.isEmpty else { return .ignored }
-        chosen = min(max(chosen + step, 0), matches.count - 1)
+        withAnimation(.kSelect) { chosen = min(max(chosen + step, 0), matches.count - 1) }
         return .handled
     }
 
@@ -1144,10 +1174,15 @@ struct ClaudeMenuView: View {
                 Image(systemName: picking ? "magnifyingglass" : "arrow.up")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(.black.opacity(0.8))
+                    .contentTransition(.symbolEffect(.replace))
                     .frame(width: 28, height: 28)
-                    .background(Circle().fill(draft.isEmpty || session.busy ? palette.dim.opacity(0.5) : palette.accent))
+                    .background(Circle().fill(armed ? palette.accent : palette.dim.opacity(0.5)))
+                    .shadow(color: palette.accent.opacity(armed ? 0.6 : 0), radius: 7)
+                    .scaleEffect(armed ? 1 : 0.92)
             }
-            .buttonStyle(.plain)
+            .pressBounce()
+            .animation(.kBouncy, value: armed)
+            .animation(.kSelect, value: picking)
             .disabled(picking || draft.isEmpty || session.busy)
         }
         .padding(.horizontal, 14)
@@ -1155,9 +1190,13 @@ struct ClaudeMenuView: View {
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(palette.foreground.opacity(0.06)))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
             .stroke(palette.accent.opacity(focused ? 0.6 : 0.2), lineWidth: 1))
+        .animation(.kHover, value: focused)
         .padding(.horizontal, 18)
         .padding(.bottom, 10)
     }
+
+    /// There's something to send, and nothing in its way.
+    private var armed: Bool { !draft.isEmpty && !session.busy }
 
     private func submit() {
         guard !picking, !session.busy else { return }
@@ -1202,8 +1241,9 @@ private struct RemotePill: View {
             .padding(.vertical, 4)
             .background(Capsule().fill(colour.opacity(remote.on ? 0.14 : 0.06)))
             .overlay(Capsule().stroke(colour.opacity(remote.on ? 0.5 : 0.2), lineWidth: 1))
+            .contentTransition(.numericText())
         }
-        .buttonStyle(.plain)
+        .pressBounce()
         .help(remote.on ? "Remote Control — click for the link, ⌃R to turn it off"
                         : "Remote Control — carry this conversation on from your phone (⌃R)")
     }
@@ -1271,7 +1311,7 @@ private struct RemoteCard: View {
                 .padding(.vertical, 4)
                 .background(Capsule().fill(palette.foreground.opacity(0.08)))
         }
-        .buttonStyle(.plain)
+        .pressBounce()
     }
 
     /// A crisp QR code for the link.
@@ -1299,8 +1339,8 @@ private struct Meter: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            Text(label)
-            if let value { Text("\(value)%").fontWeight(.semibold) }
+            Text(label).rolls(label)
+            if let value { Text("\(value)%").fontWeight(.semibold).rolls(value) }
         }
         .font(.system(size: 9.5, design: .monospaced))
         .foregroundColor(colour)

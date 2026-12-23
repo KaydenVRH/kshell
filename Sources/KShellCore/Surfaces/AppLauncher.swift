@@ -58,7 +58,8 @@ public enum AppCatalog {
                 let path = directory + "/" + entry
                 let name = FileManager.default.displayName(atPath: path)
                     .replacingOccurrences(of: ".app", with: "")
-                guard seenNames.insert(name).inserted else { continue }
+                // a dot in front hides it in Finder: helpers, not apps to open
+                guard !name.hasPrefix("."), seenNames.insert(name).inserted else { continue }
                 items.append(AppItem(id: path, name: name, url: URL(fileURLWithPath: path)))
             }
         }

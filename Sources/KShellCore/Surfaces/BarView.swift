@@ -44,6 +44,7 @@ public struct BarView: View {
         }
         .environment(\.barOpenings, BarOpenings(ranges: viewModel.openings[display] ?? [], originX: originX,
                                                 atBottom: viewModel.appearance.edge == .top))
+        .stillWhenReduced()
     }
 
     /// Strip, plate and float: one piece of glass, cut by the window.
@@ -265,13 +266,19 @@ struct WidgetItemView: View {
                         DuskMoonPhase(size: iconSize * 0.78)
                             .padding(.horizontal, 2)
                     } else if let icon = model.icon, !icon.isEmpty {
-                        NerdIcon(
-                            symbol: icon,
-                            fontName: iconFontName,
-                            size: iconSize,
-                            color: iconColor,
-                            slack: model.spacing
-                        )
+                        // one icon giving way to another (the volume muted,
+                        // the battery on charge) shrinks out under it
+                        ZStack {
+                            NerdIcon(
+                                symbol: icon,
+                                fontName: iconFontName,
+                                size: iconSize,
+                                color: iconColor,
+                                slack: model.spacing
+                            )
+                            .id(icon)
+                            .transition(.scale(scale: 0.5).combined(with: .opacity))
+                        }
                         .layoutPriority(1)
                     }
                     if model.name == NowPlayingWidget.name, !model.label.isEmpty, !collapsed {
@@ -287,6 +294,8 @@ struct WidgetItemView: View {
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .minimumScaleFactor(0.9)
+                            .contentTransition(.numericText())
+                            .transition(.scale(scale: 0.7, anchor: .leading).combined(with: .opacity))
                             .background {
                                 // Neon: hovered, the label splits into its
                                 // colour fringes, like a mistracked tape.
@@ -350,7 +359,7 @@ struct WidgetItemView: View {
                 .contentShape(Rectangle())
                 // where it is, for a panel to unfold out of it
                 .background(AnchorProbe(keys: anchorKeys))
-                .scaleEffect(hovered && callout == nil && model.action != nil ? 1.08 : 1)
+                .scaleEffect(pressed ? 0.86 : hovered && callout == nil && model.action != nil ? 1.08 : 1)
                 .offset(x: jolt)
                 .onHover { inside in
                     hovered = inside
@@ -363,7 +372,7 @@ struct WidgetItemView: View {
                     }
                 }
                 .animation(.kHover, value: hovered)
-                .onTapGesture { model.action?() }
+                .onTapGesture { press() }
                 // the label it can't show in full, over its neighbours: they
                 // never move, so the pointer stays on what it's on
                 .overlay { if let callout { calloutView(callout) } }
@@ -373,6 +382,18 @@ struct WidgetItemView: View {
                 .transition(.scale(scale: 0.4).combined(with: .opacity))
             }
         }
+    }
+
+    /// Under a click: the widget dips, and springs back as it lets go.
+    @State private var pressed = false
+
+    private func press() {
+        guard let action = model.action else { return }
+        withAnimation(.easeOut(duration: 0.07)) { pressed = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            withAnimation(.kBouncy) { pressed = false }
+        }
+        action()
     }
 
     private var neonHover: Bool { hovered && Neon.isNeon(theme) }

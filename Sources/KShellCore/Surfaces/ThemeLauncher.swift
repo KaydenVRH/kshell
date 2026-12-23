@@ -998,7 +998,6 @@ struct ThemeLauncherView: View {
             .background(Capsule().fill(tint))
             .shadow(color: tint.opacity(0.6), radius: 9)
         }
-        .buttonStyle(.plain)
         .pressBounce()
     }
 

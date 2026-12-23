@@ -356,9 +356,11 @@ struct NotchMomentView: View {
 
     private var track: some View {
         HStack(spacing: 13) {
-            Group {
+            ZStack {
                 if let artwork = state.artwork {
                     Image(nsImage: artwork).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
+                        .id(ObjectIdentifier(artwork))
+                        .transition(.opacity)
                 } else {
                     ZStack {
                         accent.opacity(0.2)
@@ -369,20 +371,28 @@ struct NotchMomentView: View {
             .frame(width: 50, height: 50)
             .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
             .shadow(color: accent.opacity(0.45), radius: 10)
+            .animation(.easeInOut(duration: 0.35), value: state.artwork.map(ObjectIdentifier.init))
             .scaleEffect(arrived ? 1 : 0.5)
             VStack(alignment: .leading, spacing: 3) {
                 Text("NOW PLAYING")
                     .font(.custom(font, size: 9).weight(.bold))
                     .foregroundColor(accent)
-                Text(state.title)
-                    .font(.custom(font, size: 14).weight(.semibold))
-                    .foregroundColor(foreground)
-                    .lineLimit(1)
-                Text(state.subtitle)
-                    .font(.custom(font, size: 11))
-                    .foregroundColor(dim)
-                    .lineLimit(1)
+                // the next song in while this one is still up: its name swaps
+                // in place, and the cover dissolves
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(state.title)
+                        .font(.custom(font, size: 14).weight(.semibold))
+                        .foregroundColor(foreground)
+                        .lineLimit(1)
+                    Text(state.subtitle)
+                        .font(.custom(font, size: 11))
+                        .foregroundColor(dim)
+                        .lineLimit(1)
+                }
+                .id(state.title + state.subtitle)
+                .transition(.blurSwap)
             }
+            .animation(.kLayout, value: state.title + state.subtitle)
             Spacer(minLength: 0)
             Equaliser(playing: true, color: highlight)
         }
@@ -409,6 +419,7 @@ struct NotchMomentView: View {
                 .foregroundColor(accent)
                 .frame(width: 22)
                 .contentTransition(.symbolEffect(.replace))
+                .animation(.kSelect, value: symbol)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.12))
@@ -421,6 +432,7 @@ struct NotchMomentView: View {
             .frame(height: 6)
             .animation(.spring(response: 0.3, dampingFraction: 0.82), value: level)
             Text(label)
+                .rolls(label)
                 .font(.custom(font, size: 12).weight(.semibold).monospacedDigit())
                 .foregroundColor(foreground)
                 .frame(width: 42, alignment: .trailing)
@@ -442,6 +454,7 @@ struct NotchMomentView: View {
                     .font(.custom(font, size: 9).weight(.bold))
                     .foregroundColor(accent)
                 Text(state.title)
+                    .rolls(state.title)
                     .font(.custom(font, size: 13.5).weight(.semibold))
                     .foregroundColor(foreground)
                     .lineLimit(2)

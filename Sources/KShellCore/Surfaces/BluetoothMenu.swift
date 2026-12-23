@@ -117,8 +117,12 @@ struct BluetoothMenuView: View {
             refocus()
         }
         .onChange(of: devices.count) { _, _ in
-            selected = min(selected, max(0, devices.count - 1))
+            withAnimation(.kSelect) { selected = min(selected, max(0, devices.count - 1)) }
         }
+        .animation(.kLayout, value: controller.isPowered)
+        .animation(.kLayout, value: devices.map(\.id))
+        .animation(.kLayout, value: devices.map(\.isConnected))
+        .animation(.kLayout, value: controller.busy)
     }
 
     // MARK: - chrome
@@ -214,6 +218,7 @@ struct BluetoothMenuView: View {
                 Text(device.status)
                     .font(.custom(bar.fontFamily, size: 10.5))
                     .foregroundColor(device.isConnected ? accent.opacity(0.9) : dim)
+                    .contentTransition(.numericText())
                     .lineLimit(1)
             }
 
@@ -256,11 +261,14 @@ struct BluetoothMenuView: View {
                 Button { controller.toggle(device) } label: {
                     HStack(spacing: 6) {
                         if controller.busy == device.address {
-                            ProgressView().controlSize(.small).scaleEffect(0.6)
+                            KitSpinner(palette: palette, size: 11)
+                                .colorMultiply(.black)
                         } else {
-                            Image(systemName: device.isConnected ? "link.badge.plus" : "link")
+                            Image(systemName: device.isConnected ? "xmark" : "link")
+                                .contentTransition(.symbolEffect(.replace))
                         }
                         Text(device.isConnected ? "Disconnect" : "Connect")
+                            .contentTransition(.numericText())
                     }
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(.black.opacity(0.82))
@@ -269,7 +277,6 @@ struct BluetoothMenuView: View {
                     .background(Capsule().fill(accent))
                     .shadow(color: accent.opacity(0.55), radius: 10)
                 }
-                .buttonStyle(.plain)
                 .pressBounce()
                 .padding(.top, 4)
                 Spacer(minLength: 0)
@@ -285,11 +292,8 @@ struct BluetoothMenuView: View {
     @ViewBuilder
     private func trailing(for device: BluetoothDevice) -> some View {
         if controller.busy == device.address {
-            ProgressView()
-                .controlSize(.small)
-                .scaleEffect(0.7)
+            KitSpinner(palette: palette)
                 .frame(width: 22, height: 22)
-                .transition(.scale.combined(with: .opacity))
         } else if device.isConnected {
             // the full status is in the pane beside; a card only needs a mark
             Circle()

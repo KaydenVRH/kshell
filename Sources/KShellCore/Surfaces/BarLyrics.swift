@@ -147,6 +147,11 @@ struct NowPlayingLabel: View {
     @ObservedObject private var lyrics = BarLyrics.shared
 
     var body: some View {
+        label.animation(.kLayout, value: widget.mode)
+    }
+
+    @ViewBuilder
+    private var label: some View {
         if widget.mode == .lyrics, let current = lyrics.current {
             ZStack(alignment: .leading) {
                 LyricTicker(current: current, font: font, colour: colour, accent: accent, width: width)
@@ -166,6 +171,7 @@ struct NowPlayingLabel: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .minimumScaleFactor(0.9)
+                .contentTransition(.numericText())
         }
     }
 }

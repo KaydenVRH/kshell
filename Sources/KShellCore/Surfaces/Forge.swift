@@ -876,7 +876,7 @@ struct ForgeHeader<Trailing: View>: View {
                         .font(.system(size: 9.5, weight: .bold).width(.condensed))
                         .tracking(1.4)
                         .foregroundColor(palette.accent.opacity(0.8))
-                        .contentTransition(.numericText())
+                        .rolls(subtitle)
                 }
             }
             Spacer(minLength: 8)

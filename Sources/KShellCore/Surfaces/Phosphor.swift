@@ -715,7 +715,7 @@ struct PhosphorHeader<Trailing: View>: View {
                     Text(":: " + subtitle.lowercased())
                         .font(.system(size: 10, weight: .regular, design: .monospaced))
                         .foregroundColor(palette.highlight.opacity(0.6))
-                        .contentTransition(.numericText())
+                        .rolls(subtitle)
                 }
             }
             Spacer(minLength: 8)

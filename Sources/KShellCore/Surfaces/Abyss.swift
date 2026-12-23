@@ -657,7 +657,7 @@ struct AbyssHeader<Trailing: View>: View {
                     Text("≋ " + subtitle)
                         .font(.system(size: 10.5, design: .rounded))
                         .foregroundColor(palette.foreground.opacity(0.6))
-                        .contentTransition(.numericText())
+                        .rolls(subtitle)
                 }
             }
             Spacer(minLength: 8)

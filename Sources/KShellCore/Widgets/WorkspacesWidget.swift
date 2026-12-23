@@ -154,6 +154,7 @@ final class WorkspaceItemRuntime: WidgetRuntime {
         self.hideEmpty = spec.bool("hide_empty") ?? true
         model = WidgetFactory.baseModel(spec, theme: theme, label: id, paddingX: spec.number("padding") ?? 3)
         model.labelColor = unfocusedColor
+        model.animates = .kBouncy
         model.action = { EventBus.post("workspace", payload: id) }
         // Scroll over the workspaces to step through them, one per flick.
         model.onScroll = BarScroll.stepper { forward in

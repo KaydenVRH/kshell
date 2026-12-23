@@ -140,7 +140,7 @@ struct KitHeader<Trailing: View>: View {
                         .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                         .tracking(1.2)
                         .foregroundColor(palette.highlight.opacity(0.85))
-                        .contentTransition(.numericText())
+                        .rolls(subtitle)
                 }
             }
             Spacer(minLength: 8)
@@ -191,7 +191,7 @@ struct KitHeader<Trailing: View>: View {
                     Text("✦ " + subtitle)
                         .font(.custom(palette.font, size: 11).italic())
                         .foregroundColor(palette.foreground.opacity(0.6))
-                        .contentTransition(.numericText())
+                        .rolls(subtitle)
                 }
             }
             Spacer(minLength: 8)
@@ -238,7 +238,7 @@ struct KitHeader<Trailing: View>: View {
                         .font(.system(size: 9.5, weight: .medium, design: .monospaced))
                         .tracking(1)
                         .foregroundColor(palette.accent.opacity(0.8))
-                        .contentTransition(.numericText())
+                        .rolls(subtitle)
                 }
             }
             Spacer(minLength: 8)
@@ -289,7 +289,7 @@ struct KitHeader<Trailing: View>: View {
                     Text(subtitle)
                         .font(.custom(palette.font, size: 11.5))
                         .foregroundColor(palette.foreground.opacity(0.6))
-                        .contentTransition(.numericText())
+                        .rolls(subtitle)
                 }
             }
             Spacer(minLength: 8)
@@ -959,6 +959,52 @@ struct KitToggle: View {
     }
 }
 
+/// Waiting: a comet of the accent going round. The system's spinner is grey,
+/// blocky, and the same in every theme.
+struct KitSpinner: View {
+    let palette: KitPalette
+    var size: CGFloat = 13
+    @State private var turning = false
+
+    var body: some View {
+        Circle()
+            .trim(from: 0.12, to: 1)
+            .stroke(AngularGradient(colors: [palette.accent.opacity(0), palette.accent, palette.highlight],
+                                    center: .center, startAngle: .degrees(40), endAngle: .degrees(360)),
+                    style: StrokeStyle(lineWidth: max(1.4, size * 0.14), lineCap: .round))
+            .frame(width: size, height: size)
+            .rotationEffect(.degrees(turning ? 360 : 0))
+            .shadow(color: palette.accent.opacity(0.6), radius: 3)
+            .onAppear {
+                withAnimation(.linear(duration: 0.85).repeatForever(autoreverses: false)) { turning = true }
+            }
+            .transition(.scale(scale: 0.4).combined(with: .opacity))
+    }
+}
+
+/// A cover that dissolves into the next one, where a plain image would cut.
+/// `empty` is what shows without one.
+struct CoverImage<Empty: View>: View {
+    let path: String?
+    @ViewBuilder let empty: Empty
+
+    var body: some View {
+        ZStack {
+            if let image = ArtworkCache.shared.image(path) {
+                Image(nsImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fill)
+                    .id(path)
+                    .transition(.opacity.combined(with: .scale(scale: 1.12)))
+            } else {
+                empty.transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.35), value: path)
+    }
+}
+
 /// A small status word in a capsule: tinted when it is good news.
 struct StatusPill: View {
     let text: String
@@ -966,6 +1012,11 @@ struct StatusPill: View {
     let palette: KitPalette
 
     var body: some View {
+        pill.rolls(text)
+    }
+
+    @ViewBuilder
+    private var pill: some View {
         if palette.hud {
             Text("[ \(text.uppercased()) ]")
                 .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
@@ -1080,6 +1131,7 @@ struct KitEmpty: View {
     let palette: KitPalette
 
     @State private var float = false
+    @State private var arrived = false
 
     var body: some View {
         VStack(spacing: 12) {
@@ -1168,9 +1220,15 @@ struct KitEmpty: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 280)
         }
+        // settles into place rather than cutting in over the list it replaces
+        .scaleEffect(arrived ? 1 : 0.92)
+        .opacity(arrived ? 1 : 0)
+        .blur(radius: arrived ? 0 : 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(30)
+        .transition(.opacity)
         .onAppear {
+            withAnimation(.kLayout.delay(0.06)) { arrived = true }
             withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) { float = true }
         }
     }

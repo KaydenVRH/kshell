@@ -21,6 +21,7 @@ kshell notifications               # open the notification centre
 
 kshell --diagnose                  # displays, notch, audio, battery, launcher folders
 kshell --render <file.png> [h]     # draw the bar to an image, to check a layout
+kshell --render-menu kit <file.png> --theme Neon   # draw a menu without opening it (dashboard, calendar, power…)
 kshell --version | --help
 ```
 

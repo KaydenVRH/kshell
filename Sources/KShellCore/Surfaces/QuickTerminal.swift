@@ -225,6 +225,8 @@ struct QuickTerminalPanel: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(accent)
                 Text(state.title)
+                    .contentTransition(.opacity)
+                    .animation(.kHover, value: state.title)
                     .font(.custom(font, size: 12).weight(.semibold))
                     .foregroundColor(viewModel.theme.foreground?.color ?? .white)
                     .lineLimit(1)

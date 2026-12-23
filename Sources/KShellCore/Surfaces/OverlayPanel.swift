@@ -293,20 +293,7 @@ public final class OverlayPanel: NSPanel {
         // except over the notch's black panels: they're the island grown, as
         // black as the wings they hang from, and a theme's glaze and rim over
         // them read as a different, warmer slab hung off the notch.
-        var chrome: ThemeChrome? = Hud.active ? HudChromeView(frame: .zero)
-            : Arcane.active ? ArcaneChromeView(frame: .zero)
-            : Neon.active ? NeonChromeView(frame: .zero)
-            : Eclipse.active ? EclipseChromeView(frame: .zero)
-            : Abyss.active ? AbyssChromeView(frame: .zero)
-            : Forge.active ? ForgeChromeView(frame: .zero)
-            : Frost.active ? FrostChromeView(frame: .zero)
-            : Phosphor.active ? PhosphorChromeView(frame: .zero)
-            : Sakura.active ? SakuraChromeView(frame: .zero)
-            : Tempest.active ? TempestChromeView(frame: .zero)
-            : Obsidian.active ? ObsidianChromeView(frame: .zero)
-            : Solitude.active ? SolitudeChromeView(frame: .zero)
-            : Dusk.active ? DuskChromeView(frame: .zero)
-            : Calm.active ? CalmChromeView(frame: .zero) : nil
+        var chrome = ThemeChromes.make()
         if hang?.black == true { chrome = nil }
         if let chrome {
             container.addSubview(chrome)

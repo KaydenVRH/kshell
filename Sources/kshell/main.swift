@@ -284,7 +284,12 @@ if arguments.contains("--diagnose") {
 if let index = arguments.firstIndex(of: "--render") {
     let path = arguments.count > index + 1 ? arguments[index + 1] : "/tmp/kshell.png"
     let loader = ConfigLoader()
-    let config = loader.config
+    var config = loader.config
+    // `--theme Neon`: in another theme's colours and trim
+    if let at = arguments.firstIndex(of: "--theme"), arguments.count > at + 1,
+       let worn = MenuPicture.wearing(arguments[at + 1], config) {
+        config = worn
+    }
     let viewModel = BarViewModel(config: config)
     guard let screen = NSScreen.main ?? NSScreen.screens.first else { exit(1) }
     // `--style pills`: render the bar cut another way
@@ -348,6 +353,28 @@ if let index = arguments.firstIndex(of: "--render") {
         print("wrote \(path) (\(Int(size.width))x\(Int(size.height)), notch=\(Int(notch)))")
     }
     exit(0)
+}
+
+// `--render-menu kit out.png [--theme Eclipse] [--after 1.6] [--backdrop still.png]`:
+// a menu, drawn without opening it.
+if let index = arguments.firstIndex(of: "--render-menu"), arguments.count > index + 2 {
+    func option(_ name: String) -> String? {
+        arguments.firstIndex(of: name).flatMap { arguments.count > $0 + 1 ? arguments[$0 + 1] : nil }
+    }
+    var config = ConfigLoader().config
+    if let theme = option("--theme") {
+        guard let worn = MenuPicture.wearing(theme, config) else {
+            print("no theme called \(theme)")
+            exit(1)
+        }
+        config = worn
+    }
+    let path = arguments[index + 2]
+    let ok = MenuPicture.render(arguments[index + 1], to: URL(fileURLWithPath: path), config: config,
+                                after: option("--after").flatMap(Double.init) ?? 1.6,
+                                backdrop: option("--backdrop").map { URL(fileURLWithPath: $0) })
+    print(ok ? "wrote \(path)" : "menus: \(MenuPicture.names.joined(separator: ", "))")
+    exit(ok ? 0 : 1)
 }
 
 // `--render-bar-lyric out.png`: the bar's lyric line at points through a line.

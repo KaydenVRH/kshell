@@ -111,7 +111,7 @@ struct CalendarView: View {
             }
             GeometryReader { geo in
                 HStack(alignment: .top, spacing: 0) {
-                    grid
+                    grid(height: geo.size.height)
                         .id(month)
                         .transition(.asymmetric(
                             insertion: .move(edge: direction).combined(with: .opacity),
@@ -199,7 +199,6 @@ struct CalendarView: View {
                 .frame(width: 24, height: 24)
                 .background(dayShape.fill(palette.foreground.opacity(0.08)))
         }
-        .buttonStyle(.plain)
         .pressBounce()
     }
 
@@ -235,7 +234,11 @@ struct CalendarView: View {
         return AnyShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
-    private var grid: some View {
+    /// The month, its weeks sharing the `height` there is.
+    private func grid(height: CGFloat) -> some View {
+        let weeks = CGFloat(max(days.count / 7, 1))
+        // less the weekdays' row, the gaps, and a little air under it
+        let cellHeight = max(48, (height - 8 - 24 - 14) / weeks - 6)
         let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
         return LazyVGrid(columns: columns, spacing: 6) {
             ForEach(weekdays.indices, id: \.self) { index in
@@ -248,14 +251,14 @@ struct CalendarView: View {
             // Keyed by the date: the weekday names above use 0…6, and a grid
             // drops views whose ids repeat.
             ForEach(Array(days.enumerated()), id: \.element) { index, date in
-                cell(date)
+                cell(date, height: cellHeight)
                     .onTapGesture { withAnimation(.kSelect) { day = date } }
                     .cascade(index / 7, from: direction)
             }
         }
     }
 
-    private func cell(_ date: Date) -> some View {
+    private func cell(_ date: Date, height: CGFloat) -> some View {
         let inMonth = calendar.isDate(date, equalTo: month, toGranularity: .month)
         let today = calendar.isDateInToday(date)
         let armed = calendar.isDate(date, inSameDayAs: day)
@@ -271,11 +274,13 @@ struct CalendarView: View {
                     Circle()
                         .fill(today ? Color.black.opacity(0.7) : (event.colour.map { Color(cgColor: $0) } ?? palette.accent))
                         .frame(width: 4.5, height: 4.5)
+                        .transition(.scale.combined(with: .opacity))
                 }
             }
             .frame(height: 5)
+            .animation(.kBouncy, value: events.count)
         }
-        .frame(maxWidth: .infinity, minHeight: 48)
+        .frame(maxWidth: .infinity, minHeight: height)
         .background {
             ZStack {
                 if today {
@@ -314,9 +319,13 @@ struct CalendarView: View {
             .id(day)
             .transition(.blurSwap)
             events
+                .id(day)
+                .transition(.asymmetric(insertion: .offset(y: 10).combined(with: .opacity), removal: .opacity))
             Spacer(minLength: 0)
         }
         .animation(.kLayout, value: day)
+        .animation(.kLayout, value: agenda.access)
+        .animation(.kLayout, value: agenda.byDay[day]?.count)
     }
 
     @ViewBuilder
@@ -382,13 +391,15 @@ private struct CalendarClock: View {
                                    magenta: palette.accent, cyan: palette.highlight, foreground: palette.foreground)
                     } else {
                         Text(time)
+                            .rolls(time)
                             .font(.system(size: 40, weight: .bold).monospacedDigit())
                             .foregroundColor(palette.foreground)
                     }
-                    Text(now.formatted(.dateTime.second(.twoDigits)))
+                    let seconds = now.formatted(.dateTime.second(.twoDigits))
+                    Text(seconds)
+                        .rolls(seconds)
                         .font(.system(size: 16, weight: .bold).monospacedDigit())
                         .foregroundColor(palette.highlight)
-                        .contentTransition(.numericText())
                     Spacer()
                     Text("\(Int(progress * 100))% of today")
                         .font(.custom(palette.font, size: 10.5))

@@ -153,20 +153,7 @@ public final class MediaIslandPanel: NSPanel {
         host.autoresizingMask = [.width, .height]
         container.addSubview(host)
         // The trademark themes draw their own chrome over the content.
-        let chrome: ThemeChrome? = Hud.active ? HudChromeView(frame: .zero)
-            : Arcane.active ? ArcaneChromeView(frame: .zero)
-            : Neon.active ? NeonChromeView(frame: .zero)
-            : Eclipse.active ? EclipseChromeView(frame: .zero)
-            : Abyss.active ? AbyssChromeView(frame: .zero)
-            : Forge.active ? ForgeChromeView(frame: .zero)
-            : Frost.active ? FrostChromeView(frame: .zero)
-            : Phosphor.active ? PhosphorChromeView(frame: .zero)
-            : Sakura.active ? SakuraChromeView(frame: .zero)
-            : Tempest.active ? TempestChromeView(frame: .zero)
-            : Obsidian.active ? ObsidianChromeView(frame: .zero)
-            : Solitude.active ? SolitudeChromeView(frame: .zero)
-            : Dusk.active ? DuskChromeView(frame: .zero)
-            : Calm.active ? CalmChromeView(frame: .zero) : nil
+        let chrome = ThemeChromes.make()
         if let chrome {
             container.addSubview(chrome)
             self.chrome = chrome
@@ -468,7 +455,6 @@ struct MediaIslandView: View {
     let pillSize: NSSize
     let onClose: () -> Void
 
-    @State private var artwork: NSImage?
     @FocusState private var focused: Bool
 
     private var bar: BarConfig { viewModel.appearance }
@@ -500,13 +486,11 @@ struct MediaIslandView: View {
         .onKeyPress(.escape) { onClose(); return .handled }
         .onExitCommand { onClose() }
         .onAppear {
-            loadArtwork(state.artworkPath)
             refocus()
         }
         .onPanelKey {
             refocus()
         }
-        .onChange(of: state) { _, new in loadArtwork(new.artworkPath) }
     }
 
     // MARK: - the pill
@@ -524,6 +508,9 @@ struct MediaIslandView: View {
                     .foregroundColor(dim)
                     .lineLimit(1)
             }
+            .id(state.title + state.artist)
+            .transition(.blurSwap)
+            .animation(.kLayout, value: state.title + state.artist)
             Spacer(minLength: 0)
             if state.hasTrack {
                 Equaliser(playing: state.isPlaying, color: tint)
@@ -536,6 +523,7 @@ struct MediaIslandView: View {
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.white.opacity(0.10))
                         Capsule().fill(tint).frame(width: max(2, geo.size.width * state.progress))
+                            .animation(.linear(duration: 0.9), value: state.progress)
                     }
                 }
                 .frame(height: 2)
@@ -550,11 +538,12 @@ struct MediaIslandView: View {
     private var content: some View {
         VStack(spacing: 0) {
             if state.hasTrack {
-                track
+                track.transition(.opacity)
             } else {
                 idle
             }
         }
+        .animation(.kLayout, value: state.hasTrack)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(bar.background.color.opacity(style == nil ? 1 : 0))
     }
@@ -641,12 +630,7 @@ struct MediaIslandView: View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.24)
                 .fill(Color.white.opacity(0.06))
-            if let artwork {
-                Image(nsImage: artwork)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fill)
-            } else {
+            CoverImage(path: state.artworkPath) {
                 Image(systemName: "music.note")
                     .font(.system(size: size * 0.34))
                     .foregroundColor(dim.opacity(0.6))
@@ -671,14 +655,6 @@ struct MediaIslandView: View {
         let total = Int(seconds.rounded())
         let h = total / 3600, m = (total % 3600) / 60, s = total % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
-    }
-
-    private func loadArtwork(_ path: String?) {
-        guard let path, !path.isEmpty else {
-            artwork = nil
-            return
-        }
-        artwork = NSImage(contentsOfFile: path)
     }
 
     private func refocus() {

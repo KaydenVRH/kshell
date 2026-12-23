@@ -502,7 +502,9 @@ history       = 200     # kept across restarts, in ~/Library/Caches/kshell
 enabled    = false
 seconds    = 30
 phrase     = "jarvis, clip that"
-mic        = false     # true: your mic as a second sound track
+mic        = false     # true: your voice, mixed into the clip's sound
+mic_apps   = []        # …only while one of these apps is open, e.g. ["Discord"]
+mic_volume = 1.0       # how loud your voice is in the mix (0–4)
 directory  = "~/Movies/Clips"
 fps        = 60
 resolution = 1080      # picture height; 0 = the display's own

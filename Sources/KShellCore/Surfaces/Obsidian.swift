@@ -1241,7 +1241,7 @@ struct ObsidianHeader<Trailing: View>: View {
                             .font(.system(size: 10.5, weight: .regular).width(.expanded))
                             .tracking(0.6)
                             .foregroundColor(palette.foreground.opacity(0.62))
-                            .contentTransition(.numericText())
+                            .rolls(subtitle)
                     }
                 }
             }

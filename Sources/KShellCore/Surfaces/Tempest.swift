@@ -1383,7 +1383,7 @@ struct TempestHeader<Trailing: View>: View {
                         Text(subtitle)
                             .font(.system(size: 10.5, weight: .semibold).width(.condensed))
                             .foregroundColor(palette.foreground.opacity(0.7))
-                            .contentTransition(.numericText())
+                            .rolls(subtitle)
                     }
                 }
             }

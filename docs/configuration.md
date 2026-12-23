@@ -277,7 +277,9 @@ seconds    = 30                    # how much is kept: a clip's length (5–300)
 phrase     = "jarvis, clip that"   # what to say
 voice      = true                  # listen for it (`kshell clip` works either way)
 language   = "en-US"               # the language it's heard in
-mic        = false                 # your mic too, as a second sound track (macOS 15+)
+mic        = false                 # your voice too, mixed into the clip's sound (macOS 15+)
+mic_apps   = []                    # …only while one of these is open, e.g. ["Discord"]; [] = always
+mic_volume = 1.0                   # how loud your voice is in the mix (0–4)
 directory  = "~/Movies/Clips"
 fps        = 60
 resolution = 1080                  # the picture's height in pixels; 0 = the display's own

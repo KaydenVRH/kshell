@@ -1253,6 +1253,11 @@ struct PanelSurface: ViewModifier {
     @Environment(\.panelGlassProvided) private var provided
 
     func body(content: Content) -> some View {
+        surface(content).stillWhenReduced()
+    }
+
+    @ViewBuilder
+    private func surface(_ content: Content) -> some View {
         if provided || viewModel.panelStyle(for: edge) != nil {
             // The frame's surface provides both the glass and the tint; the
             // panel only contributes content. The panel's own window masks it to

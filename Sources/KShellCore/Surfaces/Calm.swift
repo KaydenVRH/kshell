@@ -474,7 +474,7 @@ struct CalmHeader<Trailing: View>: View {
                     Text(subtitle)
                         .font(.system(size: 11, design: .rounded))
                         .foregroundColor(palette.dim)
-                        .contentTransition(.numericText())
+                        .rolls(subtitle)
                 }
             }
             Spacer(minLength: 8)

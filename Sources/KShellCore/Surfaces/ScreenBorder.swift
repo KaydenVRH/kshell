@@ -148,6 +148,11 @@ public final class ScreenBorderPanel: NSPanel {
     /// The bar's visible rectangle, in screen coordinates. The glass under the
     /// bar follows it (the bar moves when it auto-hides).
     public func setBarFrame(_ rect: NSRect, plate: (style: PanelStyle, edge: BarEdge)? = nil) {
+        // stepped along with the bar as it slides: nothing here may ease on
+        // its own behind it
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         barFrame = rect
         barPlate = plate
         refresh()

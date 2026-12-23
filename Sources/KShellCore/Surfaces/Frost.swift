@@ -903,7 +903,7 @@ struct FrostHeader<Trailing: View>: View {
                         .font(.system(size: 10.5, weight: .light, design: .rounded))
                         .tracking(0.8)
                         .foregroundColor(palette.foreground.opacity(0.6))
-                        .contentTransition(.numericText())
+                        .rolls(subtitle)
                 }
             }
             Spacer(minLength: 8)

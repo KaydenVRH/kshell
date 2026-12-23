@@ -724,7 +724,7 @@ struct SakuraHeader<Trailing: View>: View {
                     Text("❀ " + subtitle)
                         .font(.system(size: 11, design: .serif).italic())
                         .foregroundColor(palette.foreground.opacity(0.6))
-                        .contentTransition(.numericText())
+                        .rolls(subtitle)
                 }
             }
             Spacer(minLength: 8)

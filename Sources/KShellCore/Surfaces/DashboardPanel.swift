@@ -58,8 +58,8 @@ struct DashboardView: View {
                     DashClock(palette: palette, weather: data.weather)
                         .dashCard(palette, index: 0)
                     DashWeather(weather: data.weather, failed: data.weatherFailed, palette: palette)
-                        .frame(width: 300)
                         .dashCard(palette, index: 1)
+                        .frame(width: 328)
                 }
                 .frame(height: 150)
                 HStack(spacing: 10) {
@@ -67,15 +67,15 @@ struct DashboardView: View {
                                request: data.requestCalendar)
                         .dashCard(palette, index: 2)
                     DashNowPlaying(state: media.state, palette: palette)
-                        .frame(width: 300)
                         .dashCard(palette, index: 3)
+                        .frame(width: 328)
                 }
                 HStack(spacing: 10) {
                     DashRepos(repos: data.repos, palette: palette)
                         .dashCard(palette, index: 4)
                     DashDevices(devices: data.devices, system: data.system, palette: palette)
-                        .frame(width: 300)
                         .dashCard(palette, index: 5)
+                        .frame(width: 328)
                 }
             }
             .padding(14)
@@ -191,6 +191,14 @@ private struct DashMeter: View {
     }
 }
 
+private extension AnyTransition {
+    /// What a card was waiting for, turning up: it rises into place as the
+    /// note that stood in for it fades.
+    static var dashArrival: AnyTransition {
+        .asymmetric(insertion: .offset(y: 10).combined(with: .opacity), removal: .opacity)
+    }
+}
+
 /// A quiet line saying why a card is empty.
 private struct DashNote: View {
     let text: String
@@ -201,6 +209,7 @@ private struct DashNote: View {
             .font(.custom(palette.font, size: 11.5))
             .foregroundColor(palette.dim)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .transition(.opacity)
     }
 }
 
@@ -227,14 +236,16 @@ private struct DashClock: View {
                                    magenta: palette.accent, cyan: palette.highlight, foreground: palette.foreground)
                     } else {
                         Text(time)
+                            .rolls(time)
                             .font(.system(size: 54, weight: .bold).monospacedDigit())
                             .foregroundColor(palette.foreground)
                             .shadow(color: palette.accent.opacity(0.35), radius: 10)
                     }
-                    Text(now.formatted(.dateTime.second(.twoDigits)))
+                    let seconds = now.formatted(.dateTime.second(.twoDigits))
+                    Text(seconds)
+                        .rolls(seconds)
                         .font(.system(size: 18, weight: .bold).monospacedDigit())
                         .foregroundColor(palette.accent)
-                        .contentTransition(.numericText())
                     Spacer(minLength: 0)
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(now.formatted(.dateTime.weekday(.wide)))
@@ -257,8 +268,10 @@ private struct DashClock: View {
                             .font(.custom(palette.font, size: 10))
                             .foregroundColor(palette.dim)
                             .fixedSize()
+                            .transition(.opacity)
                     }
                 }
+                .animation(.kLayout, value: weather)
             }
         }
     }
@@ -284,6 +297,7 @@ private struct DashWeather: View {
         VStack(alignment: .leading, spacing: 0) {
             DashLabel(icon: "location.fill", title: weather?.place ?? "Weather", palette: palette)
             if let weather {
+                VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center, spacing: 12) {
                     Image(systemName: DashboardData.symbol(for: weather.code, night: night))
                         .symbolRenderingMode(.multicolor)
@@ -291,6 +305,7 @@ private struct DashWeather: View {
                         .shadow(color: palette.accent.opacity(0.4), radius: 6)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("\(weather.temperature)°")
+                            .rolls(weather.temperature)
                             .font(.system(size: 30, weight: .bold).monospacedDigit())
                             .foregroundColor(palette.foreground)
                         Text(weather.summary)
@@ -323,10 +338,14 @@ private struct DashWeather: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
+                }
+                .transition(.dashArrival)
             } else {
                 DashNote(text: failed ? "No weather — offline?" : "Looking outside…", palette: palette)
             }
         }
+        .animation(.kLayout, value: weather)
+        .animation(.kLayout, value: failed)
     }
 
     private var night: Bool {
@@ -358,6 +377,7 @@ private struct DashAgenda: View {
             case .unknown:
                 VStack(spacing: 8) {
                     DashNote(text: "kshell needs to see your calendars", palette: palette)
+                        .fixedSize(horizontal: false, vertical: true)
                     Button(action: request) {
                         Text("Allow calendar access")
                             .font(.custom(palette.font, size: 11).weight(.bold))
@@ -365,7 +385,6 @@ private struct DashAgenda: View {
                             .padding(.horizontal, 12).padding(.vertical, 5)
                             .background(dashShape(palette, radius: 8).fill(palette.accent))
                     }
-                    .buttonStyle(.plain)
                     .pressBounce()
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -377,11 +396,15 @@ private struct DashAgenda: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(events.prefix(5).enumerated()), id: \.element.id) { index, event in
                         row(event, showDay: index == 0 || !sameDay(events[index - 1].start, event.start))
+                            .transition(.dashArrival)
                     }
                 }
+                .transition(.dashArrival)
                 Spacer(minLength: 0)
             }
         }
+        .animation(.kLayout, value: events)
+        .animation(.kLayout, value: access)
     }
 
     private func sameDay(_ a: Date, _ b: Date) -> Bool { Calendar.autoupdatingCurrent.isDate(a, inSameDayAs: b) }
@@ -441,9 +464,11 @@ private struct DashNowPlaying: View {
             DashLabel(icon: "waveform", title: "Now playing", palette: palette) {
                 if state.hasTrack {
                     StatusPill(text: state.isPlaying ? "playing" : "paused", lit: state.isPlaying, palette: palette)
+                        .transition(.scale.combined(with: .opacity))
                 }
             }
             if state.hasTrack {
+                VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
                     artwork
                     VStack(alignment: .leading, spacing: 3) {
@@ -456,6 +481,8 @@ private struct DashNowPlaying: View {
                             .foregroundColor(palette.dim)
                             .lineLimit(1)
                     }
+                    .id(state.title + state.artist)
+                    .transition(.blurSwap)
                     Spacer(minLength: 0)
                 }
                 Spacer(minLength: 8)
@@ -468,23 +495,23 @@ private struct DashNowPlaying: View {
                     Spacer()
                 }
                 .padding(.top, 8)
+                }
+                .transition(.dashArrival)
             } else {
                 DashNote(text: "Nothing playing", palette: palette)
             }
         }
+        .animation(.kLayout, value: state.title + state.artist)
     }
 
-    @ViewBuilder private var artwork: some View {
-        let shape = dashShape(palette, radius: 10)
-        if let path = state.artworkPath, let image = NSImage(contentsOfFile: path) {
-            Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
-                .frame(width: 58, height: 58).clipShape(shape)
-                .shadow(color: palette.accent.opacity(0.45), radius: 8)
-        } else {
-            shape.fill(palette.accent.opacity(0.15))
-                .frame(width: 58, height: 58)
+    private var artwork: some View {
+        CoverImage(path: state.artworkPath) {
+            palette.accent.opacity(0.15)
                 .overlay(Image(systemName: "music.note").foregroundColor(palette.accent))
         }
+        .frame(width: 58, height: 58)
+        .clipShape(dashShape(palette, radius: 10))
+        .shadow(color: palette.accent.opacity(state.artworkPath == nil ? 0 : 0.45), radius: 8)
     }
 
     private func control(_ symbol: String, _ action: MediaControl, size: CGFloat = 13) -> some View {
@@ -492,10 +519,11 @@ private struct DashNowPlaying: View {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .bold))
                 .foregroundColor(palette.foreground.opacity(0.9))
+                .contentTransition(.symbolEffect(.replace.downUp))
+                .animation(.kSelect, value: symbol)
                 .frame(width: 30, height: 26)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .pressBounce()
     }
 }
@@ -512,17 +540,20 @@ private struct DashRepos: View {
                 let busy = repos.filter { !$0.clean }.count
                 if !repos.isEmpty {
                     StatusPill(text: busy == 0 ? "all clean" : "\(busy) to tidy", lit: busy > 0, palette: palette)
+                        .transition(.scale.combined(with: .opacity))
                 }
             }
             if repos.isEmpty {
                 DashNote(text: "Looking for repositories…", palette: palette)
             } else {
                 VStack(spacing: 5) {
-                    ForEach(repos.prefix(5)) { row($0) }
+                    ForEach(repos.prefix(5)) { row($0).transition(.dashArrival) }
                 }
+                .transition(.dashArrival)
                 Spacer(minLength: 0)
             }
         }
+        .animation(.kLayout, value: repos)
     }
 
     private func row(_ repo: DashboardData.Repo) -> some View {
@@ -596,13 +627,16 @@ private struct DashDevices: View {
                             DashMeter(value: Double(level) / 100, palette: palette, warn: 2)
                                 .frame(width: 44)
                             Text("\(level)%")
+                                .rolls(level)
                                 .font(.custom(palette.font, size: 10.5).monospacedDigit())
                                 .foregroundColor(level <= 20 && !device.charging ? .orange : palette.dim)
                                 .frame(width: 32, alignment: .trailing)
                         }
                     }
+                    .transition(.dashArrival)
                 }
             }
+            .animation(.kLayout, value: devices)
             Spacer(minLength: 8)
             HStack(spacing: 10) {
                 gauge("CPU", system.cpu)
@@ -627,7 +661,7 @@ private struct DashDevices: View {
                 Text(label).font(.system(size: 8.5, weight: .heavy, design: .monospaced))
                     .foregroundColor(palette.highlight.opacity(0.8))
                 Spacer()
-                Text("\(Int(value * 100))%").font(.system(size: 9, design: .monospaced))
+                Text("\(Int(value * 100))%").rolls(Int(value * 100)).font(.system(size: 9, design: .monospaced))
                     .foregroundColor(palette.dim)
             }
             DashMeter(value: value, palette: palette)

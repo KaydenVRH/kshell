@@ -85,7 +85,6 @@ struct MediaCenterView: View {
     @ObservedObject var monitor: MediaMonitor
     let onClose: () -> Void
 
-    @State private var artwork: NSImage?
     @FocusState private var focused: Bool
 
     private var bar: BarConfig { viewModel.appearance }
@@ -98,11 +97,12 @@ struct MediaCenterView: View {
     var body: some View {
         VStack(spacing: 0) {
             if state.hasTrack {
-                track
+                track.transition(.opacity)
             } else {
                 idle
             }
         }
+        .animation(.kLayout, value: state.hasTrack)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Only the tint — the vibrancy comes from the bar's own material, so the
         // sheet is the same glass as the bar.
@@ -116,13 +116,12 @@ struct MediaCenterView: View {
         .onKeyPress(.escape) { onClose(); return .handled }
         .onExitCommand { onClose() }
         .onAppear {
-            loadArtwork(state.artworkPath)
             refocus()
         }
         .onPanelKey {
             refocus()
         }
-        .onChange(of: state) { _, new in loadArtwork(new.artworkPath) }
+        .stillWhenReduced()
     }
 
     // MARK: - pieces
@@ -132,6 +131,7 @@ struct MediaCenterView: View {
             HStack(alignment: .top, spacing: 18) {
                 cover
                 VStack(alignment: .leading, spacing: 5) {
+                    VStack(alignment: .leading, spacing: 5) {
                     Text(state.title)
                         .font(.custom(bar.fontFamily, size: 19))
                         .foregroundColor(foreground)
@@ -149,6 +149,10 @@ struct MediaCenterView: View {
                             .foregroundColor(dim)
                             .lineLimit(1)
                     }
+                    }
+                    .id(state.title + state.artist)
+                    .transition(.blurSwap)
+                    .animation(.kLayout, value: state.title + state.artist)
                     Spacer(minLength: 0)
                     Text(state.source == "termusic" ? "termusic"
                          : (state.source == "kshell" ? "kshell library" : "now playing"))
@@ -170,12 +174,7 @@ struct MediaCenterView: View {
         ZStack {
             RoundedRectangle(cornerRadius: 12)
                 .fill(Color.white.opacity(0.06))
-            if let artwork {
-                Image(nsImage: artwork)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fill)
-            } else {
+            CoverImage(path: state.artworkPath) {
                 Image(systemName: "music.note")
                     .font(.system(size: 34))
                     .foregroundColor(dim.opacity(0.6))
@@ -188,7 +187,9 @@ struct MediaCenterView: View {
             RoundedRectangle(cornerRadius: 12)
                 .stroke(Color.white.opacity(0.10), lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.45), radius: 12, y: 5)
+        .shadow(color: tint.opacity(state.isPlaying ? 0.5 : 0.15), radius: 14, y: 5)
+        .scaleEffect(state.isPlaying ? 1 : 0.94)
+        .animation(.kBouncy, value: state.isPlaying)
     }
 
     private var progress: some View {
@@ -197,8 +198,9 @@ struct MediaCenterView: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.12))
                     Capsule()
-                        .fill(accent)
+                        .fill(tint)
                         .frame(width: max(2, geo.size.width * state.progress))
+                        .animation(.linear(duration: 0.9), value: state.progress)
                 }
             }
             .frame(height: 4)
@@ -214,41 +216,27 @@ struct MediaCenterView: View {
 
     private var controls: some View {
         HStack(spacing: 26) {
-            button("backward.end.fill", size: 20) { monitor.control(.previous) }
-            button(state.isPlaying ? "pause.circle.fill" : "play.circle.fill", size: 40) {
+            SkipButton(symbol: "backward.fill", colour: foreground) { monitor.control(.previous) }
+            PlayButton(playing: state.isPlaying, tint: tint, tintColour: ArtworkCache.shared.tint(state.artworkPath), hud: Hud.isHud(theme), arcane: Arcane.isArcane(theme), neon: Neon.isNeon(theme), eclipse: Eclipse.isEclipse(theme), abyss: Abyss.isAbyss(theme), flagship: Flagship(theme: theme)) {
                 monitor.control(.playPause)
             }
-            button("forward.end.fill", size: 20) { monitor.control(.next) }
+            SkipButton(symbol: "forward.fill", colour: foreground) { monitor.control(.next) }
         }
         .frame(maxWidth: .infinity)
     }
 
-    private func button(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: size, weight: .regular))
-                .foregroundColor(foreground)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering in
-            if hovering { NSCursor.pointingHand.push() } else { NSCursor.pop() }
-        }
+    /// The cover's colour, as the music panel takes it.
+    private var tint: Color {
+        ArtworkCache.shared.tint(state.artworkPath).map(Color.init(nsColor:)) ?? accent
     }
 
     private var idle: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "music.note.list")
-                .font(.system(size: 30))
-                .foregroundColor(dim.opacity(0.6))
-            Text("Nothing playing")
-                .font(.custom(bar.fontFamily, size: 15))
-                .foregroundColor(foreground)
-            Text("Start something in termusic, Spotify or Music")
-                .font(.custom(bar.fontFamily, size: 11))
-                .foregroundColor(dim)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        KitEmpty(
+            icon: "music.note.list",
+            title: "Nothing playing",
+            detail: "Start something in the music panel, termusic, Spotify or Music",
+            palette: KitPalette(theme: theme, bar: bar)
+        )
     }
 
     // MARK: - helpers
@@ -258,14 +246,6 @@ struct MediaCenterView: View {
         let total = Int(seconds.rounded())
         let h = total / 3600, m = (total % 3600) / 60, s = total % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
-    }
-
-    private func loadArtwork(_ path: String?) {
-        guard let path, !path.isEmpty else {
-            artwork = nil
-            return
-        }
-        artwork = NSImage(contentsOfFile: path)
     }
 
     private func refocus() {

@@ -45,6 +45,10 @@ public struct Spring: Sendable, Equatable {
     public static let panelDrop = Spring(response: 0.34, damping: 0.62)
     /// …and spreads the little it still has to, quickly and without a swing.
     public static let panelSpread = Spring(response: 0.22, damping: 1)
+    /// The bar sliding in from its edge, a hair past its place and back…
+    public static let barReveal = Spring(response: 0.34, damping: 0.72)
+    /// …and out past it again: gone, no swing.
+    public static let barHide = Spring(response: 0.24, damping: 1)
 }
 
 /// One value moving under a spring.
@@ -388,6 +392,22 @@ public extension Animation {
     static let kLayout = Animation.spring(response: 0.42, dampingFraction: 0.72)
     /// Something worth noticing — a new song, a play press.
     static let kBouncy = Animation.spring(response: 0.46, dampingFraction: 0.52)
+    /// Digits and words rolling over to what they say now: no bounce, since
+    /// text that swings past itself can't be read.
+    static let kRoll = Animation.spring(response: 0.36, dampingFraction: 0.92)
+}
+
+/// Everything SwiftUI animates in here stands still while animations are off
+/// (`Motion.reduced`): changes land at once, and nothing loops. One of these at
+/// the root of every panel and bar covers whatever is inside.
+struct StillWhenReduced: ViewModifier {
+    func body(content: Content) -> some View {
+        content.transaction { change in
+            guard Motion.reduced else { return }
+            change.animation = nil
+            change.disablesAnimations = true
+        }
+    }
 }
 
 /// Rows that arrive one after another, rising out of a blur, when their panel
@@ -470,6 +490,15 @@ extension View {
     /// Cascade in as row `index` of a list that just opened.
     func cascade(_ index: Int, distance: CGFloat = 16, from edge: Edge = .bottom) -> some View {
         modifier(Cascade(index: index, distance: distance, from: edge))
+    }
+
+    /// Nothing in here animates while animations are off.
+    func stillWhenReduced() -> some View { modifier(StillWhenReduced()) }
+
+    /// Text that rolls over to its new value whenever `value` changes. (A
+    /// `contentTransition` alone does nothing: it needs an animation to run in.)
+    func rolls<Value: Equatable>(_ value: Value) -> some View {
+        contentTransition(.numericText()).animation(.kRoll, value: value)
     }
 
     /// A springy press: shrinks under the pointer and bounces back on release.

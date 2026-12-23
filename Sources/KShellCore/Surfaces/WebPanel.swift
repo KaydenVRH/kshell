@@ -241,10 +241,28 @@ final class WebPanelHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard webView === self.webView else { return }
         loaded = true
+        show(webView)
         webView.window?.makeFirstResponder(webView)
         let waiting = queued
         queued.removeAll()
         if !waiting.isEmpty { deliver(waiting) }
+    }
+
+    /// A page that won't load is shown as it is, rather than an empty panel.
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { show(webView) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        show(webView)
+    }
+
+    /// The page was kept clear while it loaded, so it comes up whole instead
+    /// of assembling itself in view.
+    private func show(_ webView: WKWebView) {
+        guard webView.alphaValue < 1 else { return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Motion.reduced ? 0 : 0.28
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            webView.animator().alphaValue = 1
+        }
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -274,6 +292,7 @@ private struct WebPanelView: NSViewRepresentable {
         view.setValue(false, forKey: "drawsBackground")
         view.underPageBackgroundColor = .clear
         view.navigationDelegate = host
+        view.alphaValue = 0
         host.attach(view)
         view.loadFileURL(page, allowingReadAccessTo: folder)
         return view

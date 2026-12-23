@@ -215,6 +215,26 @@ extension ThemeChrome {
 
 extension HudChromeView: ThemeChrome {}
 
+enum ThemeChromes {
+    /// The chrome of the theme that's on; nil for a theme without one.
+    static func make() -> ThemeChrome? {
+        Hud.active ? HudChromeView(frame: .zero)
+            : Arcane.active ? ArcaneChromeView(frame: .zero)
+            : Neon.active ? NeonChromeView(frame: .zero)
+            : Eclipse.active ? EclipseChromeView(frame: .zero)
+            : Abyss.active ? AbyssChromeView(frame: .zero)
+            : Forge.active ? ForgeChromeView(frame: .zero)
+            : Frost.active ? FrostChromeView(frame: .zero)
+            : Phosphor.active ? PhosphorChromeView(frame: .zero)
+            : Sakura.active ? SakuraChromeView(frame: .zero)
+            : Tempest.active ? TempestChromeView(frame: .zero)
+            : Obsidian.active ? ObsidianChromeView(frame: .zero)
+            : Solitude.active ? SolitudeChromeView(frame: .zero)
+            : Dusk.active ? DuskChromeView(frame: .zero)
+            : Calm.active ? CalmChromeView(frame: .zero) : nil
+    }
+}
+
 // MARK: - menus
 
 /// Over an Arcane menu: a soft violet outline that breathes, motes drifting up
