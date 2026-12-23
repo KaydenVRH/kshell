@@ -261,8 +261,7 @@ public final class MediaKeys {
             down = type == .keyDown
             flags = event.flags
         } else {
-            guard type.rawValue == 14, let ns = NSEvent(cgEvent: event), ns.subtype.rawValue == 8 else { return pass }
-            let data = ns.data1
+            guard type.rawValue == 14, let data = Self.auxData(event) else { return pass }
             guard let aux = Key(rawValue: (data & 0xFFFF_0000) >> 16) else { return pass }
             key = aux
             down = (data & 0xFF00) >> 8 == 0xA
@@ -289,6 +288,16 @@ public final class MediaKeys {
         }
         // down and up alike: macOS never sees it, so never shows its HUD
         return nil
+    }
+
+    /// A special key's event's data (its key and whether it's down), or nil
+    /// for another system event. Read from the event's own fields, never
+    /// through NSEvent: making one of Caps Lock's off the main thread is a trap
+    /// in HIToolbox, and took kshell down with it.
+    static func auxData(_ event: CGEvent) -> Int? {
+        guard let subtype = CGEventField(rawValue: 99), let data1 = CGEventField(rawValue: 149),
+              event.getIntegerValueField(subtype) == 8 else { return nil }
+        return Int(event.getIntegerValueField(data1))
     }
 
     /// One step up or down, on macOS's grid of steps.
