@@ -6,7 +6,8 @@ Ultraviolet is Phosphor, Tempest Supercell is Tempest, Neon Violet is Neon):
 the kitty theme, the neovim colorscheme and the Claude Code theme are rewritten
 colour by colour from the tables below, so they stay in step with their family
 whenever it changes. Run it after editing any of themes/*/arcane.*,
-themes/*/phosphor.*, themes/*/tempest.*, themes/*/neon.* or themes/*/eclipse.*:
+themes/*/phosphor.*, themes/*/tempest.*, themes/*/neon.*, themes/*/eclipse.* or
+themes/*/astral.*:
 
     scripts/theme-variants.py
 
@@ -192,6 +193,22 @@ ECLIPSE = {
     },
 }
 
+# Astral's: its other skies (lwp's astral-* shaders).
+ASTRAL = {
+    "supernova": {
+        "title": "Supernova",
+        "blurb": "the star gone off: white-hot amber and crimson on a wine-dark night",
+        "words": {"starlight blue": "amber", "blue starlight": "amber light", "hydrogen rose": "crimson", "oxygen teal": "pale gold", "deep night": "wine-dark night", "cold white": "hot white", "a warm star": "coral"},
+        "map": {"8fb4ff": "ffae57", "c0d5ff": "ffd3a1", "bcd2ff": "ffd09c", "f29fd5": "ff6b70", "f9cdea": "ffb0b0", "7cf0d4": "ffdc8f", "b4f7e6": "ffebbd", "ffc58a": "ff9a7a", "ffdcb8": "ffc4b0", "dbe5ff": "ffe9d6", "eaf0ff": "fff0e6", "66709c": "946a62", "8b95c0": "b98d84", "060818": "14070a", "04050f": "0c0406", "0e1230": "261014", "1e2650": "47202a", "090a18": "130809", "171a2e": "261416", "3a4168": "573433", "252c56": "4a2420", "f4f7ff": "fff6ee", "b3c6ff": "ffc49a", "7f9dff": "ff9e6b", "262b4a": "432626", "10132a": "200d10"},
+    },
+    "pulsar": {
+        "title": "Pulsar",
+        "blurb": "a neutron star's emerald and violet ice on a sea-dark night",
+        "words": {"starlight blue": "emerald", "blue starlight": "emerald light", "hydrogen rose": "violet ice", "oxygen teal": "pale blue", "deep night": "sea-dark night"},
+        "map": {"8fb4ff": "5ce6c0", "c0d5ff": "a6f5de", "bcd2ff": "a1f3da", "f29fd5": "a59cff", "f9cdea": "d0cbff", "7cf0d4": "7ccbff", "b4f7e6": "b8e2ff", "ffc58a": "f5d58a", "ffdcb8": "fae8b8", "dbe5ff": "d9faf2", "eaf0ff": "e6fbf6", "66709c": "567f82", "8b95c0": "7ea6a8", "060818": "031214", "04050f": "020b0c", "0e1230": "0a2226", "1e2650": "123c40", "090a18": "051013", "171a2e": "0f2024", "3a4168": "2b4d50", "252c56": "163c3e", "f4f7ff": "effffb", "b3c6ff": "a8d4ff", "7f9dff": "72aeff", "262b4a": "183335", "10132a": "08191c"},
+    },
+}
+
 # Each family: its files' name, what it's called, the colours that mean
 # something on their own (left as they are), and its variants.
 FAMILIES = {
@@ -201,6 +218,7 @@ FAMILIES = {
     "neon": ("Neon", {"ff3b3b", "ff6e6e", "3dffb0", "8affd2", "ffd23f", "ffe48a", "ffe282", "ff9e3d", "ffc27a",
                       "ffffff"}, NEON),
     "eclipse": ("Eclipse", {"ff6b6b", "ff9a9a", "9fe0b0", "c4f0d0", "ffffff"}, ECLIPSE),
+    "astral": ("Astral", {"ff6b6b", "ff9a9a", "9fe0b0", "c4f0d0", "ffffff"}, ASTRAL),
 }
 CLAUDE_KEEP = re.compile(r"^(error|success|warning|diff|.*_FOR_SUBAGENTS_ONLY)")
 # kitty's ANSI colours (not the blacks and whites, which carry the night)

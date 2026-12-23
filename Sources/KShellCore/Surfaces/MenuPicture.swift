@@ -104,7 +104,7 @@ public enum MenuPicture {
         mask.path = PanelGeometry.path(in: NSRect(origin: .zero, size: size), style: style)
         container.layer?.mask = mask
         container.layer?.backgroundColor = viewModel.appearance.background.nsColor.cgColor
-        let host = NSHostingView(rootView: AnyView(view.environment(\.panelGlassProvided, true)))
+        let host = NSHostingView(rootView: AnyView(view.clearOfFlare().environment(\.panelGlassProvided, true)))
         host.frame = NSRect(origin: .zero, size: size)
         container.addSubview(host)
         root.addSubview(container)

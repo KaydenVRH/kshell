@@ -391,6 +391,66 @@ opacity        = 0.5
 blur           = 12
 
 [[theme_launcher.themes]]
+# Astral: the cosmos as something woven. Blue starlight, hydrogen rose and oxygen
+# teal on deep night. The wallpaper is a nebula round the guiding star, an
+# astrolabe of light turning about it and a skein of threads running through;
+# panels are drawn out to four sharp tips and open as a star swelling out of a
+# point of light, which runs along their edges and lights the tips.
+name           = "Astral"
+variant        = "Nebula"         # its name in the variant menu
+kitty          = "astral.conf"
+nvim           = "astral"
+claude         = "astral"
+wallpaper      = "wallpapers/astral.png"
+shader         = "astral"
+accent         = "#8FB4FF"
+highlight      = "#F29FD5"
+foreground     = "#EAF0FF"
+dim            = "#66709C"
+mid            = "#7CF0D4"
+background     = "#060818AA"
+opacity        = 0.62
+blur           = 16
+
+[[theme_launcher.themes]]
+# Supernova: the star gone off, amber and crimson.
+name           = "Astral Supernova"
+variant_of     = "Astral"
+variant        = "Supernova"
+kitty          = "astral-supernova.conf"
+nvim           = "astral-supernova"
+claude         = "astral-supernova"
+wallpaper      = "wallpapers/astral-supernova.png"
+shader         = "astral-supernova"
+accent         = "#FFAE57"
+highlight      = "#FF6B70"
+foreground     = "#FFF0E6"
+dim            = "#946A62"
+mid            = "#FFDC8F"
+background     = "#14070AAA"
+opacity        = 0.62
+blur           = 16
+
+[[theme_launcher.themes]]
+# Pulsar: a neutron star, emerald and violet ice.
+name           = "Astral Pulsar"
+variant_of     = "Astral"
+variant        = "Pulsar"
+kitty          = "astral-pulsar.conf"
+nvim           = "astral-pulsar"
+claude         = "astral-pulsar"
+wallpaper      = "wallpapers/astral-pulsar.png"
+shader         = "astral-pulsar"
+accent         = "#5CE6C0"
+highlight      = "#A59CFF"
+foreground     = "#E6FBF6"
+dim            = "#567F82"
+mid            = "#7CCBFF"
+background     = "#031214AA"
+opacity        = 0.62
+blur           = 16
+
+[[theme_launcher.themes]]
 # Neon: a cyberpunk city at night. Hot magenta and electric cyan on purple-black,
 # sunset yellow. The wallpaper is a live lwp shader (a rain-soaked street of
 # blade signs, a neon equaliser at its end playing the music, the wet road

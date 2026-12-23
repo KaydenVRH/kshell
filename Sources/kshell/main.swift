@@ -283,7 +283,12 @@ if arguments.contains("--diagnose") {
 
 if let index = arguments.firstIndex(of: "--render") {
     let path = arguments.count > index + 1 ? arguments[index + 1] : "/tmp/kshell.png"
-    let loader = ConfigLoader()
+    // `--config config.example.toml`: another config than the one in use
+    var configPath = ConfigLoader.defaultPath
+    if let at = arguments.firstIndex(of: "--config"), arguments.count > at + 1 {
+        configPath = URL(fileURLWithPath: arguments[at + 1])
+    }
+    let loader = ConfigLoader(path: configPath)
     var config = loader.config
     // `--theme Neon`: in another theme's colours and trim
     if let at = arguments.firstIndex(of: "--theme"), arguments.count > at + 1,
@@ -355,13 +360,15 @@ if let index = arguments.firstIndex(of: "--render") {
     exit(0)
 }
 
-// `--render-menu kit out.png [--theme Eclipse] [--after 1.6] [--backdrop still.png]`:
+// `--render-menu kit out.png [--theme Eclipse] [--after 1.6] [--backdrop still.png]
+// [--config config.example.toml]`:
 // a menu, drawn without opening it.
 if let index = arguments.firstIndex(of: "--render-menu"), arguments.count > index + 2 {
     func option(_ name: String) -> String? {
         arguments.firstIndex(of: name).flatMap { arguments.count > $0 + 1 ? arguments[$0 + 1] : nil }
     }
-    var config = ConfigLoader().config
+    // another config than the one in use: config.example.toml, for a theme not in yours
+    var config = option("--config").map { ConfigLoader(path: URL(fileURLWithPath: $0)).config } ?? ConfigLoader().config
     if let theme = option("--theme") {
         guard let worn = MenuPicture.wearing(theme, config) else {
             print("no theme called \(theme)")

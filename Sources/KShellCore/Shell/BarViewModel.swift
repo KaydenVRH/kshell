@@ -87,6 +87,7 @@ public final class BarViewModel: ObservableObject {
         Solitude.update(for: config.theme)
         Calm.update(for: config.theme)
         Dusk.update(for: config.theme)
+        Astral.update(for: config.theme)
         left = []
         center = []
         right = []
@@ -116,6 +117,7 @@ public final class BarViewModel: ObservableObject {
         if Solitude.update(for: config.theme) { SolitudeSweep.play() }
         if Calm.update(for: config.theme) { CalmWash.play() }
         if Dusk.update(for: config.theme) { DuskFall.play() }
+        if Astral.update(for: config.theme) { AstralWeave.play() }
         build(from: config)
     }
 
@@ -152,7 +154,8 @@ public final class BarViewModel: ObservableObject {
             bolt: Tempest.isTempest(theme) ? Tempest.panelBolt : 0,
             fracture: Obsidian.isObsidian(theme) ? Obsidian.panelFracture : 0,
             fold: Solitude.isSolitude(theme) ? Solitude.panelFold : 0,
-            limb: Dusk.isDusk(theme) ? Dusk.panelLimb : 0
+            limb: Dusk.isDusk(theme) ? Dusk.panelLimb : 0,
+            flare: Astral.isAstral(theme) ? Astral.panelFlare : 0
         )
     }
 

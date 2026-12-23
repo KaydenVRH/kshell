@@ -12,13 +12,13 @@ final class ExampleConfigTests: XCTestCase {
     /// kshell is driven by Chameleon: it's what a new install wears. Beside
     /// it ship three flagships, Arcane, Eclipse and Neon, to show what a theme
     /// can be; the rest of their variants hang off their cards.
-    func testShipsChameleonAndThreeFlagships() throws {
+    func testShipsChameleonAndFourFlagships() throws {
         let config = try ShellConfig.parse(toml: try read("config.example.toml"))
         let themes = config.themeLauncher.themes
-        XCTAssertEqual(themes.filter { $0.variantOf == nil }.map(\.name), ["Chameleon", "Arcane", "Eclipse", "Neon"])
+        XCTAssertEqual(themes.filter { $0.variantOf == nil }.map(\.name), ["Chameleon", "Arcane", "Eclipse", "Astral", "Neon"])
         XCTAssertTrue(themes[0].fromWallpaper)
         XCTAssertEqual(config.theme.name, "Chameleon")
-        XCTAssertEqual(Set(themes.compactMap(\.variantOf)), ["Arcane", "Eclipse", "Neon"])
+        XCTAssertEqual(Set(themes.compactMap(\.variantOf)), ["Arcane", "Eclipse", "Astral", "Neon"])
     }
 
     /// Every shipped theme's kitty, neovim and Claude Code files are in

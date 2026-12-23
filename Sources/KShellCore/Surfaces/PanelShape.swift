@@ -108,6 +108,14 @@ public struct PanelStyle: Equatable, Sendable {
     /// four-point star this big (its horizontal radius), so the bar reads as
     /// a beam of light strung between two stars. 0 is the usual panel.
     public var spike: CGFloat
+    /// Astral: the edges sit this many points in from the panel's rectangle
+    /// and sweep out to it at the corners, each drawn to a sharp tip — a
+    /// four-point star stretched round a menu. Free panels only; one
+    /// fastened to the frame is rounded as usual. 0 is the usual panel.
+    public var flare: CGFloat
+    /// Astral: how much of the panel is there, 0…1, as a four-point star
+    /// swelling out of its middle. 1 is all of it.
+    public var sparkle: CGFloat
 
     public init(
         radius: CGFloat = SheetShape.defaultRadius,
@@ -134,7 +142,9 @@ public struct PanelStyle: Equatable, Sendable {
         fold: CGFloat = 0,
         limb: CGFloat = 0,
         iris: CGFloat = 1,
-        spike: CGFloat = 0
+        spike: CGFloat = 0,
+        flare: CGFloat = 0,
+        sparkle: CGFloat = 1
     ) {
         self.radius = radius
         self.filletRadius = filletRadius
@@ -161,6 +171,8 @@ public struct PanelStyle: Equatable, Sendable {
         self.limb = limb
         self.iris = iris
         self.spike = spike
+        self.flare = flare
+        self.sparkle = sparkle
     }
 
     /// The big cut's corner: the one a reader's eye lands on first. The other
@@ -209,6 +221,7 @@ public enum PanelGeometry {
         guard style.shatter <= 0.001 else { return shattered(in: rect, style: style) }
         guard style.freeze >= 0.999 else { return frozen(in: rect, style: style) }
         guard style.iris >= 0.999 else { return irised(in: rect, style: style) }
+        guard style.sparkle >= 0.999 else { return sparkled(in: rect, style: style) }
         guard style.interlace < 1 else { return solidPath(in: rect, style: style) }
         // A hologram resolving: the outline, kept only where the scanlines are.
         guard style.interlace > 0.002, rect.width > 0, rect.height > 0 else { return CGMutablePath() }
@@ -300,6 +313,7 @@ public enum PanelGeometry {
         if style.fold > 0 { return foldPath(in: rect, style: style) }
         if style.spike > 0 { return spikePath(in: rect, style: style) }
         if style.limb > 0 { return limbPath(in: rect, style: style) }
+        if style.flare > 0, style.attachment == .none { return flarePath(in: rect, style: style) }
         if style.hud > 0 { return hudPath(in: rect, style: style) }
         if style.cut > 0 { return cutPath(in: rect, style: style) }
         if style.notch > 0 { return notchPath(in: rect, style: style) }
@@ -924,6 +938,101 @@ public enum PanelGeometry {
         var whole = style
         whole.iris = 1
         return path(in: rect, style: whole).intersection(disc)
+    }
+
+    // MARK: Astral
+
+    /// The star an Astral panel opens as, `amount` (0…1) of the way: a thin
+    /// four-point sparkle at first, stretched to the panel's proportions; its
+    /// points reach the edges at two thirds, and by 1 it has swollen past
+    /// every corner.
+    public static func sparklePath(in rect: CGRect, amount: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        let u = max(0, min(1, amount))
+        guard u > 0.001, rect.width > 0, rect.height > 0 else { return path }
+        // a superellipse: under 1 its sides are hollow, at 2 it's an ellipse
+        let power = 0.4 + 1.6 * pow(u, 3)
+        let a = rect.width / 2 * 1.5 * u, b = rect.height / 2 * 1.5 * u
+        let count = 96
+        let points = (0..<count).map { i -> CGPoint in
+            let angle = CGFloat(i) / CGFloat(count) * 2 * .pi
+            let c = cos(angle), s = sin(angle)
+            return CGPoint(x: rect.midX + a * (c < 0 ? -1 : 1) * pow(abs(c), 2 / power),
+                           y: rect.midY + b * (s < 0 ? -1 : 1) * pow(abs(s), 2 / power))
+        }
+        path.addLines(between: points)
+        path.closeSubpath()
+        return path
+    }
+
+    /// The outline, only where the star has reached.
+    private static func sparkled(in rect: CGRect, style: PanelStyle) -> CGPath {
+        let star = sparklePath(in: rect, amount: style.sparkle)
+        guard !star.isEmpty else { return star }
+        var whole = style
+        whole.sparkle = 1
+        return path(in: rect, style: whole).intersection(star)
+    }
+
+    /// The flare's measures on a panel this size: how far in the edges sit,
+    /// and how far from a corner they start out for it (across, and up).
+    private static func flareSize(_ style: PanelStyle, _ size: CGSize) -> (inset: CGFloat, across: CGFloat, up: CGFloat) {
+        let across = min(110, size.width * 0.32), up = min(110, size.height * 0.4)
+        return (max(0, min(style.flare, min(across, up) / 4)), across, up)
+    }
+
+    /// One edge's half, from its corner to where it runs straight: how far
+    /// along it, and how far in.
+    private static func flareSweep(inset: CGFloat, length: CGFloat) -> [CGPoint] {
+        (0...14).map { i in
+            let t = pow(CGFloat(i) / 14, 1.4)
+            return CGPoint(x: length * t, y: inset * (1 - pow(1 - t, 3)))
+        }
+    }
+
+    /// The Astral outline: four edges, each sweeping out to a sharp tip at
+    /// both its corners.
+    private static func flarePath(in rect: CGRect, style: PanelStyle) -> CGPath {
+        let (inset, across, up) = flareSize(style, rect.size)
+        let h = flareSweep(inset: inset, length: across), v = flareSweep(inset: inset, length: up)
+        var points: [CGPoint] = []
+        points += h.map { CGPoint(x: rect.minX + $0.x, y: rect.maxY - $0.y) }
+        points += h.reversed().map { CGPoint(x: rect.maxX - $0.x, y: rect.maxY - $0.y) }
+        points += v.dropFirst().map { CGPoint(x: rect.maxX - $0.y, y: rect.maxY - $0.x) }
+        points += v.reversed().map { CGPoint(x: rect.maxX - $0.y, y: rect.minY + $0.x) }
+        points += h.dropFirst().map { CGPoint(x: rect.maxX - $0.x, y: rect.minY + $0.y) }
+        points += h.reversed().map { CGPoint(x: rect.minX + $0.x, y: rect.minY + $0.y) }
+        points += v.dropFirst().map { CGPoint(x: rect.minX + $0.y, y: rect.minY + $0.x) }
+        points += v.reversed().dropLast().map { CGPoint(x: rect.minX + $0.y, y: rect.maxY - $0.x) }
+        let path = CGMutablePath()
+        path.addLines(between: points)
+        path.closeSubpath()
+        return path
+    }
+
+    /// The outline in eight runs, each from the middle of an edge to one of
+    /// its corners: the way light goes round an Astral panel. Any panel's
+    /// (a window's border has them too): without a flare they're straight.
+    public static func flareRuns(in rect: CGRect, style: PanelStyle) -> [CGPath] {
+        let (inset, across, up) = flareSize(style, rect.size)
+        let h = Array(flareSweep(inset: inset, length: across).reversed())
+        let v = Array(flareSweep(inset: inset, length: up).reversed())
+        func run(_ points: [CGPoint]) -> CGPath {
+            let path = CGMutablePath()
+            path.addLines(between: points)
+            return path
+        }
+        let top = rect.maxY, foot = rect.minY, left = rect.minX, right = rect.maxX
+        return [
+            run([CGPoint(x: rect.midX, y: top - inset)] + h.map { CGPoint(x: left + $0.x, y: top - $0.y) }),
+            run([CGPoint(x: rect.midX, y: top - inset)] + h.map { CGPoint(x: right - $0.x, y: top - $0.y) }),
+            run([CGPoint(x: rect.midX, y: foot + inset)] + h.map { CGPoint(x: left + $0.x, y: foot + $0.y) }),
+            run([CGPoint(x: rect.midX, y: foot + inset)] + h.map { CGPoint(x: right - $0.x, y: foot + $0.y) }),
+            run([CGPoint(x: left + inset, y: rect.midY)] + v.map { CGPoint(x: left + $0.y, y: top - $0.x) }),
+            run([CGPoint(x: left + inset, y: rect.midY)] + v.map { CGPoint(x: left + $0.y, y: foot + $0.x) }),
+            run([CGPoint(x: right - inset, y: rect.midY)] + v.map { CGPoint(x: right - $0.y, y: top - $0.x) }),
+            run([CGPoint(x: right - inset, y: rect.midY)] + v.map { CGPoint(x: right - $0.y, y: foot + $0.x) }),
+        ]
     }
 
     /// How far each of the Dusk bar's starred ends reaches in from its tip:

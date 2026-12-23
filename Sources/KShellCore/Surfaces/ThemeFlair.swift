@@ -16,13 +16,16 @@ import SwiftUI
 /// black glass, a glint crossing the letters and a hairline beneath them;
 /// Solitude's is plain lowercase, an ember cursor blinking after it; Dusk's
 /// warms from lavender into peach beside a crescent, a star coming out at the
-/// end of the line drawn under it.
+/// end of the line drawn under it; Astral's catches light letter by letter,
+/// as stars do, over a thread drawn between two of them.
 /// Quiet at rest, alive when the row is armed or under the pointer.
 enum Flagship {
     case neon, arcane, stark, eclipse, abyss
     case forge, frost, phosphor, sakura, tempest, obsidian, solitude
     /// The evening sky: a crescent moon, stars and meteors.
     case dusk
+    /// The woven cosmos: stars, threads of light and an astrolabe.
+    case astral
     /// Paper and Moss: one look, two palettes.
     case calm
 
@@ -51,6 +54,7 @@ enum Flagship {
         case "obsidian": self = .obsidian
         case "solitude": self = .solitude
         case "dusk": self = .dusk
+        case "astral": self = .astral
         case "calm", "paper", "moss": self = .calm
         default: return nil
         }
@@ -148,6 +152,8 @@ struct FlagshipName: View {
             }
         case .dusk:
             DuskName(name: name, accent: accent, highlight: highlight, foreground: foreground, open: open)
+        case .astral:
+            AstralName(name: name, accent: accent, highlight: highlight, foreground: foreground, open: open)
         case .calm:
             CalmName(name: name, accent: accent, highlight: highlight, foreground: foreground, open: open)
         }
@@ -366,6 +372,29 @@ struct FlagshipFlair: ViewModifier {
                     }
                 }
                 .animation(Dusk.snap, value: open)
+        case .astral:
+            content
+                .background {
+                    if open {
+                        TipShape(flare: 3)
+                            .fill(LinearGradient(colors: [accent.opacity(0.18), Color(nsColor: Astral.violet).opacity(0.10),
+                                                          highlight.opacity(0.10)],
+                                                 startPoint: .leading, endPoint: .trailing))
+                            .overlay(TipShape(flare: 3).stroke(
+                                LinearGradient(colors: [accent.opacity(0.55), highlight.opacity(0.35)],
+                                               startPoint: .leading, endPoint: .trailing), lineWidth: 0.8))
+                            .overlay(alignment: .trailing) {
+                                Astrolabe(ink: accent, spark: highlight, period: 40)
+                                    .frame(width: 92, height: 92)
+                                    .opacity(0.4)
+                                    .offset(x: 26)
+                            }
+                            .clipShape(TipShape(flare: 3))
+                            .allowsHitTesting(false)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(Astral.snap, value: open)
         case .calm:
             content
                 .background {

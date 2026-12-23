@@ -10,9 +10,9 @@ kshell trigger theme_apply Chameleon # read the wallpaper on now again (alt-shif
 kshell palette [picture]             # what it would take from a picture
 ```
 
-Beside it ship three flagships, [Arcane, Eclipse and Neon](#the-flagships-arcane-eclipse-and-neon):
+Beside it ship four flagships, [Arcane, Eclipse, Astral and Neon](#the-flagships-arcane-eclipse-astral-and-neon):
 whole looks of their own, live wallpaper and all, to show what a theme can
-be. alt-t deals the four as cards. The other flagships and the calm themes
+be. alt-t deals the five as cards. The other flagships and the calm themes
 are archived; see [Archived themes](#archived-themes).
 
 ## What changes
@@ -67,18 +67,19 @@ claude         = "chameleon"
 effects        = "calm"
 ```
 
-## The flagships: Arcane, Eclipse and Neon
+## The flagships: Arcane, Eclipse, Astral and Neon
 
-Beside Chameleon ship three flagships, to show what a theme in kshell can be:
+Beside Chameleon ship four flagships, to show what a theme in kshell can be:
 not just colours but a whole look. Each has its own panel shape and motion —
 how menus open and close — its own menu chrome, frame, bar trim, pointer
 trail, switch-in animation and music card, and a live wallpaper drawn by an
 lwp shader of the same name that answers what kshell does. Each has colour
 variants, picked from the dots on their card in the theme deck (alt-t).
 
-| | | |
-|---|---|---|
-| ![Arcane](media/themes/arcane.gif)<br>**Arcane** | ![Eclipse](media/themes/eclipse.gif)<br>**Eclipse** | ![Neon](media/themes/neon.gif)<br>**Neon** |
+| | |
+|---|---|
+| ![Arcane](media/themes/arcane.gif)<br>**Arcane** | ![Eclipse](media/themes/eclipse.gif)<br>**Eclipse** |
+| ![Astral](media/themes/astral.png)<br>**Astral** | ![Neon](media/themes/neon.gif)<br>**Neon** |
 
 ### Arcane
 
@@ -111,6 +112,27 @@ suns, a blue-white companion beside the eclipsed one), each with its own
 colours through kitty, neovim and Claude. **Corona** has no slates —
 totality close up, the corona streaming round a black moon — and its menus
 open the Eclipse way of old, waxing from behind a sliding moon.
+
+### Astral
+
+The cosmos as something woven: blue starlight, hydrogen rose and oxygen teal
+on deep night. Everything in it is made of three things: a star with four long
+points, threads of light, and an astrolabe. A panel's edges are drawn out to
+four sharp tips, and it opens as a star: a point of light throws out its points
+and swells until they touch the edges, and the light runs on along them to
+the corners, where a star catches on each tip. Closing, it thins back to a
+sparkle and winks out. Titles catch light letter by letter over a thread drawn
+from a star, and the workspace you're on wears the star's points.
+
+Its wallpaper is a nebula round the guiding star, an astrolabe of light turning
+about it and a skein of threads running through, with music in the astrolabe's
+rim. Between moments everything is still; every twenty seconds light slides
+along the threads and out to the corners. Switching weaves it across every
+display (`astral_weave`).
+
+Its variants are other skies: **Supernova** (the star gone off, amber and
+crimson on a wine-dark night) and **Pulsar** (emerald and violet ice on a
+sea-dark one).
 
 ### Neon
 
@@ -157,7 +179,7 @@ adds one at the top.
 ## Archived themes
 
 kshell used to come with a shelf of themes to switch between; it's driven by
-Chameleon now, with Arcane, Eclipse and Neon beside it, and the rest are archived:
+Chameleon now, with Arcane, Eclipse, Astral and Neon beside it, and the rest are archived:
 the other flagships and the calm ones, with their variants. Their entries are in `config/themes-archive.toml` (and, for an
 install that had them, `~/.config/kshell/themes-archive.toml`), which kshell
 doesn't read. To wear one again, copy its `[[theme_launcher.themes]]` block
@@ -177,7 +199,7 @@ Each one switching in, then opening the app launcher in its own style:
 | ![Phosphor](media/themes/phosphor.gif)<br>**Phosphor** | ![Sakura](media/themes/sakura.gif)<br>**Sakura** |
 | ![Tempest](media/themes/tempest.gif)<br>**Tempest** | |
 
-Like Arcane, Eclipse and Neon, each is a whole look of its own, not just colours. It has its own panel shape
+Like Arcane, Eclipse, Astral and Neon, each is a whole look of its own, not just colours. It has its own panel shape
 and motion — how menus open and close — and its own menu chrome, frame, bar
 trim, pointer trail, switch-in animation and music card. Each has a live
 wallpaper drawn by an lwp shader of the same name, and a still wallpaper that

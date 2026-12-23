@@ -176,7 +176,7 @@ struct NowPlayingCard: View {
                     AbyssCover(player: player, path: path, teal: theme.accent?.color ?? tint,
                                jelly: theme.highlight?.color ?? tint)
                 } else if let flagship = Flagship(theme: theme),
-                          [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian, .solitude, .dusk, .calm].contains(flagship) {
+                          [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian, .solitude, .dusk, .astral, .calm].contains(flagship) {
                     NewerFlagshipCover(flagship: flagship, player: player, path: path,
                                        accent: theme.accent?.color ?? tint, highlight: theme.highlight?.color ?? tint)
                 } else {
@@ -735,7 +735,7 @@ struct PlayButton: View {
 
     /// Which of the newer flagships, if one is on.
     private var newer: Flagship? {
-        guard let flagship, [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian, .solitude, .dusk, .calm].contains(flagship)
+        guard let flagship, [.forge, .frost, .phosphor, .sakura, .tempest, .obsidian, .solitude, .dusk, .astral, .calm].contains(flagship)
         else { return nil }
         return flagship
     }
@@ -1486,6 +1486,7 @@ struct NewerFlagshipPlayFace: View {
         case .obsidian: return Color(nsColor: Obsidian.glass)
         case .solitude: return Color(nsColor: Solitude.night)
         case .dusk: return Color(nsColor: Dusk.ground)
+        case .astral: return playing ? Color(nsColor: Astral.white) : tint
         case .calm: return Color(nsColor: Calm.ground)
         default: return Color(nsColor: Tempest.slate)
         }
@@ -1561,6 +1562,9 @@ struct NewerFlagshipPlayFace: View {
             .frame(width: 52, height: 52)
             .animation(Solitude.snap, value: playing)
             .animation(.linear(duration: 0.06), value: hovering)
+        case .astral:
+            // the guiding star's ring, its astrolabe turning while it plays
+            AstralPlayFace(tint: tint, playing: playing, hovering: hovering)
         case .dusk:
             // a ringed planet lit from the sunset side, a ring of stars
             // turning slowly round it while it plays
@@ -1717,6 +1721,18 @@ private struct NewerFlagshipCover: View {
             }
             .frame(width: 176, height: 176)
             .animation(Solitude.snap, value: player.isPlaying)
+        case .astral:
+            // the astrolabe round the cover, turning with the music
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(colors: [accent.opacity(player.isPlaying ? 0.32 : 0.12),
+                                                  Color(nsColor: Astral.violet).opacity(player.isPlaying ? 0.16 : 0.05), .clear],
+                                         center: .center, startRadius: 50, endRadius: 122))
+                Astrolabe(ink: accent, spark: highlight, period: 48, orbits: true)
+                    .frame(width: 206, height: 206)
+                    .opacity(player.isPlaying ? 0.9 : 0.4)
+            }
+            .animation(.easeOut(duration: 0.4), value: player.isPlaying)
         case .dusk:
             // the evening behind the cover, a few stars out round it
             ZStack {
@@ -1760,6 +1776,8 @@ private struct NewerFlagshipCover: View {
                                            removal: .scale(scale: 1.03).combined(with: .opacity))
         case .solitude: return .asymmetric(insertion: .offset(x: 14).combined(with: .opacity),
                                            removal: .offset(x: -14).combined(with: .opacity))
+        case .astral: return .asymmetric(insertion: .scale(scale: 0.2).combined(with: .opacity),
+                                         removal: .scale(scale: 1.12).combined(with: .opacity))
         case .dusk: return .asymmetric(insertion: .offset(y: 16).combined(with: .opacity),
                                        removal: .offset(y: 16).combined(with: .opacity))
         case .calm: return .asymmetric(insertion: .scale(scale: 0.94).combined(with: .opacity),
@@ -1804,8 +1822,8 @@ private struct NewerFlagshipCover: View {
                                              startPoint: .topLeading, endPoint: .bottomTrailing),
                               lineWidth: flagship == .solitude ? 1 : 1.4))
         // Solitude doesn't glow
-        .shadow(color: accent.opacity(flagship == .solitude ? 0 : flagship == .calm || flagship == .dusk ? 0.35 : 0.8), radius: 16)
-        .shadow(color: highlight.opacity(flagship == .solitude ? 0 : flagship == .calm ? 0.2 : flagship == .dusk ? 0.28 : 0.35), radius: 30)
+        .shadow(color: accent.opacity(flagship == .solitude ? 0 : flagship == .calm || flagship == .dusk || flagship == .astral ? 0.35 : 0.8), radius: 16)
+        .shadow(color: highlight.opacity(flagship == .solitude ? 0 : flagship == .calm ? 0.2 : flagship == .dusk || flagship == .astral ? 0.28 : 0.35), radius: 30)
     }
 
     private var coverShape: AnyShape {
@@ -1816,7 +1834,7 @@ private struct NewerFlagshipCover: View {
         case .sakura: return AnyShape(Circle())
         case .obsidian: return AnyShape(ChippedRect(chip: 22, radius: 4))
         case .solitude: return AnyShape(FoldedRect(fold: 20))
-        case .dusk: return AnyShape(Circle())
+        case .dusk, .astral: return AnyShape(Circle())
         case .calm: return AnyShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         default: return AnyShape(DiamondShape())
         }
@@ -1831,6 +1849,7 @@ private struct NewerFlagshipCover: View {
         case .obsidian: return "diamond"
         case .solitude: return "moon"
         case .dusk: return "moon.stars"
+        case .astral: return "sparkles"
         case .calm: return "music.note"
         default: return "cloud.bolt"
         }

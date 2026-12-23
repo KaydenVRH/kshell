@@ -143,7 +143,7 @@ effects    = "eclipse"     # optional: a flagship's look on a theme of another n
 ```
 
 You rarely write this by hand: picking a theme rewrites this section. A theme
-named after one of the twelve flagships (Stark, Arcane, Neon, Eclipse, Abyss,
+named after one of the thirteen flagships (Stark, Arcane, Neon, Eclipse, Astral, Abyss,
 Forge, Frost, Phosphor, Sakura, Tempest, Obsidian, Solitude) gets that theme's whole look; `effects`
 gives it to a theme with another name (a variant such as Arcane Bloodmoon gets
 it written for it). See [Themes](themes.md).
@@ -243,7 +243,8 @@ window as the tiling changes. Arcane's is a violet line running into rose with a
 heptagram turning at each corner, motes rising off the window's foot and sparks
 thrown off it as focus lands; Eclipse's is the slates' moonlit hairline warming
 to gold, with a small eclipse on the top corner, a bead of sunlight racing round
-and the diamond ring flashing now and then. Neon's is the menus' doubled tube — magenta,
+and the diamond ring flashing now and then. Astral's runs from starlight to rose with
+a star on each corner, light running out to them as focus lands. Neon's is the menus' doubled tube — magenta,
 and cyan a hair off it — with chamfered sign tubes bracketing two corners;
 focus landing strikes it up and jolts the colours out of register, and now and
 then the brackets flicker and a band of it tears sideways like bad tape. Other themes get their accent

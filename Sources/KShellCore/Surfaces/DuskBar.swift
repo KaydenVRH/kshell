@@ -445,19 +445,25 @@ final class DuskWarp {
     /// change of speed never re-renders a gradient.
     private static let unit: CGFloat = 100
 
-    init(bounds: CGRect) {
+    /// How much longer than Dusk's the streaks are.
+    private let stretch: CGFloat
+
+    /// `colours`: another theme's, every streak ending in the last of them.
+    init(bounds: CGRect, colours: [NSColor]? = nil, thickness: CGFloat = 1, stretch: CGFloat = 1) {
         width = bounds.width
+        self.stretch = stretch
         layer.frame = bounds
         var rng = Dusk.Random(UInt64(bounds.width * 7 + bounds.height))
         for index in 0..<90 {
             let depth: CGFloat = index % 3 == 0 ? 1 : index % 3 == 1 ? 0.6 : 0.3
-            let colour = index % 5 == 0 ? Dusk.glow : index % 4 == 0 ? Dusk.accent : index % 7 == 0 ? Dusk.rose : Dusk.moon
+            let colour = colours.map { $0[index % $0.count] }
+                ?? (index % 5 == 0 ? Dusk.glow : index % 4 == 0 ? Dusk.accent : index % 7 == 0 ? Dusk.rose : Dusk.moon)
             let streak = CAGradientLayer()
-            let thick = 0.8 + depth * 1.2
+            let thick = (0.8 + depth * 1.2) * thickness
             streak.bounds = CGRect(x: 0, y: 0, width: Self.unit, height: thick)
             streak.cornerRadius = thick / 2
             streak.colors = [colour.withAlphaComponent(0).cgColor, colour.withAlphaComponent(0.75).cgColor,
-                             Dusk.moon.cgColor]
+                             (colours?.last ?? Dusk.moon).cgColor]
             streak.locations = [0, 0.75, 1]
             streak.startPoint = CGPoint(x: 0, y: 0.5)
             streak.endPoint = CGPoint(x: 1, y: 0.5)
@@ -480,7 +486,7 @@ final class DuskWarp {
         facing = sign
         for (index, item) in streaks.enumerated() {
             var x = offsets[index] + sign * s * width * item.depth * 0.5 * CGFloat(dt)
-            let length = 6 + s * 150 * item.depth
+            let length = 6 + s * 150 * item.depth * stretch
             if x > width + length { x -= width + length * 2 }
             if x < -length { x += width + length * 2 }
             offsets[index] = x

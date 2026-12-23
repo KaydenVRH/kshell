@@ -58,13 +58,14 @@ enum PanelTimelines {
         Hud.isHud(theme) || Arcane.isArcane(theme) || Eclipse.isEclipse(theme) || Abyss.isAbyss(theme)
             || Forge.isForge(theme) || Frost.isFrost(theme) || Sakura.isSakura(theme) || Tempest.isTempest(theme)
             || Obsidian.isObsidian(theme) || Solitude.isSolitude(theme) || Dusk.isDusk(theme) || Calm.isCalm(theme)
+            || Astral.isAstral(theme)
     }
 
     /// The same, for the theme that's on.
     static var floating: Bool {
         Hud.active || Arcane.active || Eclipse.active || Abyss.active
             || Forge.active || Frost.active || Sakura.active || Tempest.active || Obsidian.active
-            || Solitude.active || Dusk.active || Calm.active
+            || Solitude.active || Dusk.active || Calm.active || Astral.active
     }
 
     /// The slack the current theme's timeline will need, before it is made.
@@ -83,6 +84,7 @@ enum PanelTimelines {
         if Obsidian.active { return ObsidianPanelMotion.slack }
         if Solitude.active { return SolitudePanelMotion.slack }
         if Dusk.active { return DuskPanelMotion.slack }
+        if Astral.active { return AstralPanelMotion.slack }
         if Calm.active { return CalmPanelMotion.slack }
         return nil
     }
@@ -106,6 +108,7 @@ enum PanelTimelines {
         if Obsidian.active { return ObsidianPanelMotion(screen: screen) }
         if Solitude.active { return SolitudePanelMotion(screen: screen) }
         if Dusk.active { return DuskPanelMotion(screen: screen) }
+        if Astral.active { return AstralPanelMotion(screen: screen) }
         if Calm.active { return CalmPanelMotion(screen: screen) }
         return nil
     }

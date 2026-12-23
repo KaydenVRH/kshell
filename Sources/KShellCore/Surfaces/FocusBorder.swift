@@ -280,6 +280,7 @@ enum FocusChromes {
         if Solitude.isSolitude(theme) { return SolitudeFocusChrome(config: config) }
         if Neon.isNeon(theme) { return NeonFocusChrome(config: config) }
         if Dusk.isDusk(theme) { return DuskFocusChrome(config: config) }
+        if Astral.isAstral(theme) { return AstralFocusChrome(config: config) }
         if Calm.isCalm(theme) { return CalmFocusChrome(config: config, theme: theme) }
         return PlainFocusChrome(config: config, theme: theme)
     }

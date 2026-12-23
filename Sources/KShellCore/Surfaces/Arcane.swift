@@ -231,6 +231,7 @@ enum ThemeChromes {
             : Obsidian.active ? ObsidianChromeView(frame: .zero)
             : Solitude.active ? SolitudeChromeView(frame: .zero)
             : Dusk.active ? DuskChromeView(frame: .zero)
+            : Astral.active ? AstralChromeView(frame: .zero)
             : Calm.active ? CalmChromeView(frame: .zero) : nil
     }
 }

@@ -169,6 +169,12 @@ public struct BarView: View {
                         DuskBarTrim(inset: plate.map { PanelGeometry.spikeLength($0) } ?? 0)
                             .frame(height: 4)
                             .allowsHitTesting(false)
+                    } else if Astral.isAstral(viewModel.theme) {
+                        // Astral: a skein of three threads woven along the
+                        // foot, a bead of light sliding through it.
+                        AstralBarTrim()
+                            .frame(height: 8)
+                            .allowsHitTesting(false)
                     } else if Calm.isCalm(viewModel.theme) {
                         // Paper, Moss: the accent running into the glow,
                         // a soft light gliding along it now and then.
@@ -325,6 +331,11 @@ struct WidgetItemView: View {
                             // Dusk: a ringed planet, a moon on its ring.
                             DuskPlanet(colour: labelColor)
                                 .matchedGeometryEffect(id: "active", in: pill)
+                        } else if Astral.isAstral(theme) {
+                            // Astral: the guiding star's mark, a ring with
+                            // four points through it.
+                            AstralMark(colour: labelColor)
+                                .matchedGeometryEffect(id: "active", in: pill)
                         } else if Hud.isHud(theme) {
                             // Stark: a targeting bracket instead of a pill.
                             ZStack {
@@ -346,6 +357,15 @@ struct WidgetItemView: View {
                 }
                 .overlay(alignment: .topTrailing) {
                     // Dusk: a star comes out over whatever is under the pointer
+                    if hovered && Astral.isAstral(theme) && model.action != nil {
+                        SparkShape()
+                            .fill(Color(nsColor: Astral.white))
+                            .frame(width: 12, height: 12)
+                            .shadow(color: Color(nsColor: Astral.star), radius: 3)
+                            .offset(x: 2, y: 2)
+                            .transition(.scale(scale: 0.1).combined(with: .opacity))
+                            .allowsHitTesting(false)
+                    }
                     if hovered && Dusk.isDusk(theme) && model.action != nil {
                         DuskStarShape()
                             .fill(Color(nsColor: Dusk.moon))

@@ -272,4 +272,36 @@ final class PanelGeometryTests: XCTestCase {
                       "a panel still snapping open keeps its body")
         XCTAssertNil(PanelGeometry.foldEdge(in: rect, style: PanelStyle()))
     }
+
+    /// Astral's panels are drawn out to four sharp tips, their edges sitting
+    /// in from them, and open as a star swelling from the middle.
+    func testFlaredTipsAndSparkle() {
+        let rect = CGRect(x: 0, y: 0, width: 400, height: 300)
+        var style = PanelStyle(filletRadius: 0, attachment: .none, flare: 8)
+        let path = PanelGeometry.path(in: rect, style: style)
+        XCTAssertEqual(path.boundingBox.width, 400, accuracy: 0.5)
+        XCTAssertFalse(path.contains(CGPoint(x: 200, y: 297)), "the edges sit in from the tips")
+        XCTAssertTrue(path.contains(CGPoint(x: 200, y: 285)))
+        XCTAssertEqual(PanelGeometry.flareRuns(in: rect, style: style).count, 8)
+
+        style.sparkle = 0.4
+        let star = PanelGeometry.path(in: rect, style: style)
+        XCTAssertTrue(star.contains(CGPoint(x: 200, y: 150)))
+        XCTAssertFalse(star.contains(CGPoint(x: 60, y: 60)), "hollow between its points")
+
+        let hanging = PanelGeometry.path(in: rect, style: PanelStyle(filletRadius: 0, attachment: .top, flare: 8))
+        XCTAssertTrue(hanging.contains(CGPoint(x: 200, y: 299)), "fastened to an edge, it has no tips")
+    }
+
+    /// An Astral panel is usable in about a third of a second, ends exactly at
+    /// rest, and closes to nothing.
+    func testAstralTimeline() {
+        XCTAssertGreaterThan(AstralPanelMotion.opened(at: 0.34).presence, 0.95)
+        XCTAssertEqual(AstralPanelMotion.opened(at: 0.34).sparkle, 1, accuracy: 0.01)
+        let rest = AstralPanelMotion.opened(at: AstralPanelMotion.openDuration)
+        XCTAssertEqual(rest, AstralPanelMotion.Frame(sparkle: 1, presence: 1))
+        let end = AstralPanelMotion.closed(from: rest, at: AstralPanelMotion.closeDuration)
+        XCTAssertEqual(end.sparkle, 0)
+        XCTAssertEqual(end.presence, 0)
+    }
 }

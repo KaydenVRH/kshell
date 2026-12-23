@@ -39,6 +39,8 @@ struct KitPalette {
     let calm: Bool
     /// The Dusk theme: the evening sky, a crescent moon, stars and meteors.
     let dusk: Bool
+    /// The Astral theme: woven stars, threads of light and an astrolabe.
+    let astral: Bool
     /// The theme's second colour (rose, for Arcane).
     let highlight: Color
 
@@ -65,6 +67,7 @@ struct KitPalette {
         solitude = Solitude.isSolitude(theme)
         calm = Calm.isCalm(theme)
         dusk = Dusk.isDusk(theme)
+        astral = Astral.isAstral(theme)
         highlight = theme.highlight?.color ?? accent
     }
 }
@@ -104,6 +107,8 @@ struct KitHeader<Trailing: View>: View {
             SolitudeHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
         } else if palette.dusk {
             DuskHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
+        } else if palette.astral {
+            AstralHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
         } else if palette.calm {
             CalmHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
         } else { softBody }
@@ -438,6 +443,8 @@ struct KeyHints: View {
             SolitudeHints(hints: hints, palette: palette)
         } else if palette.dusk {
             DuskHints(hints: hints, palette: palette)
+        } else if palette.astral {
+            AstralHints(hints: hints, palette: palette)
         } else if palette.calm {
             CalmHints(hints: hints, palette: palette)
         } else {
@@ -535,6 +542,8 @@ struct KitCard: ViewModifier {
             content.modifier(SolitudeCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
         } else if palette.dusk {
             content.modifier(DuskCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
+        } else if palette.astral {
+            content.modifier(AstralCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
         } else if palette.calm {
             content.modifier(CalmCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
         } else { softBody(content) }
@@ -721,6 +730,7 @@ struct IconBubble: View {
         else if palette.obsidian { ObsidianIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
         else if palette.solitude { SolitudeIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
         else if palette.dusk { DuskIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
+        else if palette.astral { AstralIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
         else if palette.calm { CalmIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
         else { softBody }
     }
@@ -938,6 +948,8 @@ struct KitToggle: View {
                 SolitudeToggle(isOn: isOn, travelling: travelling, palette: palette)
             } else if palette.dusk {
                 DuskToggle(isOn: isOn, travelling: travelling, palette: palette)
+            } else if palette.astral {
+                AstralToggle(isOn: isOn, travelling: travelling, palette: palette)
             } else if palette.calm {
                 CalmToggle(isOn: isOn, travelling: travelling, palette: palette)
             } else {
@@ -1100,6 +1112,8 @@ struct StatusPill: View {
             SolitudePill(text: text, lit: lit, palette: palette)
         } else if palette.dusk {
             DuskPill(text: text, lit: lit, palette: palette)
+        } else if palette.astral {
+            AstralPill(text: text, lit: lit, palette: palette)
         } else if palette.calm {
             CalmPill(text: text, lit: lit, palette: palette)
         } else {
@@ -1182,6 +1196,8 @@ struct KitEmpty: View {
                     SolitudeEmpty(palette: palette)
                 } else if palette.dusk {
                     DuskEmpty(palette: palette)
+                } else if palette.astral {
+                    AstralEmpty(palette: palette)
                 } else if palette.calm {
                     CalmEmpty(palette: palette)
                 } else {
@@ -1190,7 +1206,7 @@ struct KitEmpty: View {
                 }
                 // the newer flagships' pictures carry their own subject
                 if !(palette.forge || palette.phosphor || palette.sakura || palette.tempest || palette.obsidian
-                      || palette.solitude || palette.dusk) {
+                      || palette.solitude || palette.dusk || palette.astral) {
                     Image(systemName: icon)
                         .font(.system(size: 30, weight: .light))
                         .foregroundColor(palette.frost ? .white : palette.calm ? palette.foreground : palette.accent)
@@ -1209,10 +1225,10 @@ struct KitEmpty: View {
                       : palette.sakura ? .system(size: 16, design: .serif)
                       : palette.tempest ? .system(size: 15, weight: .heavy).italic().width(.condensed)
                       : palette.obsidian ? .system(size: 14, weight: .light).width(.expanded)
-                      : palette.solitude ? .system(size: 15, weight: .medium)
+                      : palette.solitude || palette.astral ? .system(size: 15, weight: .medium)
                       : palette.calm || palette.dusk ? .system(size: 15, weight: .semibold, design: .rounded)
                       : .custom(palette.font, size: 15))
-                .tracking(palette.hud ? 2 : (palette.eclipse || palette.frost || palette.obsidian ? 2.6 : (palette.forge ? 1.2 : 0)))
+                .tracking(palette.hud ? 2 : (palette.eclipse || palette.frost || palette.obsidian ? 2.6 : (palette.forge || palette.astral ? 1.2 : 0)))
                 .foregroundColor(palette.foreground)
             Text(detail)
                 .font(.custom(palette.font, size: 11))

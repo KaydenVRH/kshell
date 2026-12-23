@@ -360,6 +360,8 @@ public final class ShellController {
         // Replay the Arcane theme's casting.
         eventTokens.append(bus.observe("arcane_cast") { _ in ArcaneCast.play() })
         eventTokens.append(bus.observe("dusk_fall") { _ in DuskFall.play() })
+        // Replay the Astral theme's weaving.
+        eventTokens.append(bus.observe("astral_weave") { _ in AstralWeave.play() })
         // Replay the Neon theme's glitch-in.
         eventTokens.append(bus.observe("neon_boot") { _ in NeonBoot.play() })
         eventTokens.append(bus.observe("visualiser_toggle") { [weak self] _ in
@@ -426,6 +428,7 @@ public final class ShellController {
         if Obsidian.active { return .obsidian }
         if Solitude.active { return .solitude }
         if Dusk.active { return .dusk }
+        if Astral.active { return .astral }
         if Calm.active { return .calm }
         return nil
     }
@@ -1111,6 +1114,7 @@ public final class ShellController {
                     case .obsidian: frame = ObsidianFramePanel(screen: screen, inset: inset, radius: radius)
                     case .solitude: frame = SolitudeFramePanel(screen: screen, inset: inset, radius: radius)
                     case .dusk: frame = DuskFramePanel(screen: screen, inset: inset, radius: radius)
+                    case .astral: frame = AstralFramePanel(screen: screen, inset: inset, radius: radius)
                     case .calm: frame = CalmFramePanel(screen: screen, inset: inset, radius: radius)
                     default: frame = TempestFramePanel(screen: screen, inset: inset, radius: radius)
                     }
@@ -1119,9 +1123,11 @@ public final class ShellController {
                 }
             }
             // Solitude and Paper leave nothing after the pointer; Moss a few
-            // fireflies; Dusk stardust.
+            // fireflies; Dusk and Astral stardust.
             if flagship != .solitude, !(flagship == .calm && Calm.light) { cursorTrail = ParticleCursorTrail {
                 switch flagship {
+                case .astral:
+                    return Astral.stardust(rate: 18, velocity: 11, lifetime: 1.3, scale: 0.17)
                 case .dusk:
                     return Dusk.stardust(rate: 16, velocity: 12, lifetime: 1.4, scale: 0.16)
                 case .calm:

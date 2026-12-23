@@ -224,7 +224,8 @@ public final class OverlayPanel: NSPanel {
                           bolt: Tempest.active ? Tempest.panelBolt : 0,
                           fracture: Obsidian.active ? Obsidian.panelFracture : 0,
                           fold: Solitude.active ? Solitude.panelFold : 0,
-                          limb: Dusk.active ? Dusk.panelLimb : 0)
+                          limb: Dusk.active ? Dusk.panelLimb : 0,
+                          flare: Astral.active ? Astral.panelFlare : 0)
         self.fallbackStyle = fallback
         if let placement, let hang {
             // meeting the bar, it curves into it; otherwise it's free all round
@@ -282,6 +283,10 @@ public final class OverlayPanel: NSPanel {
 
         // hanging from the bar, the window draws the glass (see `ownGlass`),
         // and the contents wait for the panel to open
+        // a menu whose edges are drawn in keeps its contents clear of them
+        // (small panels are laid out to the point, so they're left alone)
+        let flared = takesKeyboard && self.style?.attachment ?? .none == .none
+        let content = flared ? AnyView(content.clearOfFlare()) : content
         let host = NSHostingView(rootView: hang == nil ? content
                                  : AnyView(PanelRevealView(reveal: reveal, fromAbove: placement?.side != .above,
                                                            content: AnyView(content.environment(\.panelGlassProvided, true)))))

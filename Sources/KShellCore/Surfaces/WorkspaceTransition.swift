@@ -375,7 +375,7 @@ final class WorkspaceOverlay: NSPanel {
     /// the old workspace in place, 1 the new one. Nil for a move, whose
     /// windows each go their own way.
     private var strip: SpringValue?
-    /// Dusk: the stars streaming past behind the windows.
+    /// Dusk, Astral: the stars streaming past behind the windows.
     private var warp: DuskWarp?
 
     /// `departing`: the one window leaving for another workspace, the rest
@@ -419,8 +419,11 @@ final class WorkspaceOverlay: NSPanel {
             background.contentsGravity = .resize
             root.addSublayer(background)
         }
-        if Dusk.active {
-            let warp = DuskWarp(bounds: view.bounds)
+        if Dusk.active || Astral.active {
+            // Astral: the same stars, drawn out into its threads
+            let warp = Astral.active
+                ? DuskWarp(bounds: view.bounds, colours: Astral.threadColours, thickness: 0.5, stretch: 2.4)
+                : DuskWarp(bounds: view.bounds)
             root.addSublayer(warp.layer)
             self.warp = warp
         }
