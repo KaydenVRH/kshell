@@ -379,8 +379,14 @@ public struct ClipsConfig: Equatable {
     public var voice = true
     /// The language the phrase is heard in.
     public var language = "en-US"
-    /// Put your mic in the clip too, as a second sound track (macOS 15+).
+    /// Put your voice in the clip too, mixed in with the Mac's sound
+    /// (macOS 15+).
     public var mic = false
+    /// Only while one of these apps is open (names or bundle ids, `Discord`);
+    /// empty records the mic all the time.
+    public var micApps: [String] = []
+    /// How loud your voice is in the mix (0–4).
+    public var micVolume: Double = 1
     public var directory = "~/Movies/Clips"
     public var fps = 60
     /// The picture's height in pixels; 0 is the display's own.
@@ -663,6 +669,10 @@ public struct ShellConfig {
             if let v = table.bool("voice") { clips.voice = v }
             if let v = table.string("language"), !v.isEmpty { clips.language = v }
             if let v = table.bool("mic") { clips.mic = v }
+            if let array = table.array("mic_apps") {
+                clips.micApps = array.compactMap { $0.string }.filter { !$0.isEmpty }
+            }
+            if let v = table.number("mic_volume") { clips.micVolume = min(max(v, 0), 4) }
             if let v = table.string("directory"), !v.isEmpty { clips.directory = v }
             if let v = table.number("fps") { clips.fps = min(max(Int(v), 10), 120) }
             if let v = table.number("resolution") { clips.resolution = max(0, Int(v)) }

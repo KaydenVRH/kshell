@@ -51,6 +51,9 @@ final class ClipsTests: XCTestCase {
         XCTAssertEqual(config.phrase, "computer, save it")
         XCTAssertEqual(config.recorderSettings,
                        ClipRecorder.Settings(fps: 30, height: 0, bitrate: 0, hevc: true, mic: true))
+        let voice = try ShellConfig.parse(toml: "[clips]\nmic = true\nmic_apps = [\"Discord\", \"Vesktop\"]\nmic_volume = 9").clips
+        XCTAssertEqual(voice.micApps, ["Discord", "Vesktop"])
+        XCTAssertEqual(voice.micVolume, 4, "capped")
         // a phrase of no words keeps the default
         XCTAssertEqual(try ShellConfig.parse(toml: "[clips]\nphrase = \", .\"").clips.phrase, "jarvis, clip that")
     }
@@ -112,6 +115,38 @@ final class ClipsTests: XCTestCase {
         XCTAssertEqual(audioTracks, 1)
     }
 
+    /// Your voice (a 24 kHz mono mic, as AirPods send it) goes into the
+    /// same track as the Mac's sound: at the moment it was said, in both
+    /// ears, as loud as asked, and never past full scale.
+    func testYourVoiceIsMixedIntoTheMacsSound() throws {
+        let start = CMTime(seconds: 100, preferredTimescale: 48_000)
+        let end = start + CMTime(seconds: 1, preferredTimescale: 48_000)
+        let sound = [try constant(0.5, at: start, frames: 4800, rate: 48_000, channels: 2)]
+        // a tenth of a second of voice, half a second in
+        let said = start + CMTime(seconds: 0.5, preferredTimescale: 48_000)
+        let voice = [try constant(0.25, at: said, frames: 2400, rate: 24_000, channels: 1),
+                     try constant(0.9, at: said + CMTime(seconds: 0.2, preferredTimescale: 48_000),
+                                  frames: 2400, rate: 24_000, channels: 1)]
+        let mixed = ClipBuffer.mix(sound, voice: voice, gain: 2, from: start, to: end)
+
+        var left: [Float] = [], right: [Float] = []
+        for buffer in mixed {
+            let (rate, channels) = try XCTUnwrap(ClipBuffer.floats(buffer))
+            XCTAssertEqual(rate, 48_000)
+            XCTAssertEqual(channels.count, 2)
+            left += channels[0]
+            right += channels[1]
+        }
+        XCTAssertEqual(left.count, 48_000, "a second, gaps and all")
+        XCTAssertEqual(left[100], 0.5, accuracy: 0.001, "the Mac's sound")
+        XCTAssertEqual(left[12_000], 0, accuracy: 0.001, "silence where nothing came")
+        XCTAssertEqual(left[24_000 + 100], 0.5, accuracy: 0.001, "the voice, twice as loud")
+        XCTAssertEqual(right[24_000 + 100], 0.5, accuracy: 0.001, "in both ears")
+        XCTAssertEqual(left[24_000 + 4800 + 100], 0, accuracy: 0.001, "the voice lasts its tenth of a second")
+        XCTAssertEqual(left[24_000 + 9600 + 100], 1, accuracy: 0.001, "0.9 × 2 stops at full scale")
+        XCTAssertTrue(ClipBuffer.mix([], voice: [], gain: 1, from: start, to: end).isEmpty)
+    }
+
     func testNothingHeldIsNothingToWrite() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("kshell-none.mp4")
         XCTAssertThrowsError(try ClipBuffer(seconds: 5).write(last: 5, to: url))
@@ -141,6 +176,27 @@ final class ClipsTests: XCTestCase {
         memset(CVPixelBufferGetBaseAddress(image), Int32(shade), CVPixelBufferGetDataSize(image))
         CVPixelBufferUnlockBaseAddress(image, [])
         return image
+    }
+
+    /// `frames` of one value, at `rate` with `channels`.
+    private func constant(_ value: Float, at pts: CMTime, frames: Int, rate: Double, channels: AVAudioChannelCount) throws -> CMSampleBuffer {
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: channels))
+        let pcm = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)))
+        pcm.frameLength = AVAudioFrameCount(frames)
+        for channel in 0..<Int(channels) {
+            for i in 0..<frames { pcm.floatChannelData![channel][i] = value }
+        }
+        var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: CMTimeScale(rate)), presentationTimeStamp: pts,
+                                        decodeTimeStamp: .invalid)
+        var sample: CMSampleBuffer?
+        CMSampleBufferCreate(allocator: nil, dataBuffer: nil, dataReady: false, makeDataReadyCallback: nil, refcon: nil,
+                             formatDescription: format.formatDescription, sampleCount: frames, sampleTimingEntryCount: 1,
+                             sampleTimingArray: &timing, sampleSizeEntryCount: 0, sampleSizeArray: nil,
+                             sampleBufferOut: &sample)
+        let made = try XCTUnwrap(sample)
+        CMSampleBufferSetDataBufferFromAudioBufferList(made, blockBufferAllocator: nil, blockBufferMemoryAllocator: nil,
+                                                       flags: 0, bufferList: pcm.audioBufferList)
+        return made
     }
 
     /// Stereo float silence, as ScreenCaptureKit hands sound over.

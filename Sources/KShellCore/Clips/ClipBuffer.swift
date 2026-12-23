@@ -14,6 +14,8 @@ final class ClipBuffer {
 
     /// How much to keep, in seconds.
     var seconds: Double
+    /// How loud your voice is in the mix.
+    var micVolume: Float = 1
 
     private var video: [CMSampleBuffer] = []
     private var audio: [CMSampleBuffer] = []
@@ -71,7 +73,13 @@ final class ClipBuffer {
         let now = Self.now
         func line(_ name: String, _ samples: [CMSampleBuffer]) -> String {
             guard let last = samples.last else { return "\(name)=0" }
-            return "\(name)=\(samples.count)/" + String(format: "%.1fs", (now - last.presentationTimeStamp).seconds)
+            var format = ""
+            if name != "video", let description = last.formatDescription,
+               let stream = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee {
+                let float = stream.mFormatFlags & kAudioFormatFlagIsFloat != 0
+                format = "(\(Int(stream.mSampleRate))Hz \(stream.mChannelsPerFrame)ch \(float ? "f" : "i")\(stream.mBitsPerChannel))"
+            }
+            return "\(name)=\(samples.count)/" + String(format: "%.1fs", (now - last.presentationTimeStamp).seconds) + format
         }
         return [line("video", video), line("audio", audio), line("mic", mic)].joined(separator: " ")
     }
@@ -118,7 +126,7 @@ final class ClipBuffer {
         let wanted = end - CMTime(seconds: seconds, preferredTimescale: 600)
 
         lock.lock()
-        let frames = video, sound = audio, voice = mic
+        let frames = video, sound = audio, voice = mic, micVolume = micVolume
         lock.unlock()
 
         // From the last keyframe at or before the start wanted (or the first
@@ -158,28 +166,23 @@ final class ClipBuffer {
         videoInput.expectsMediaDataInRealTime = false
         writer.add(videoInput)
 
-        // The sound from the start to the end, without gaps: nothing comes
-        // while the Mac is quiet, and the writer, which keeps the tracks
-        // abreast, would wait for the sound to catch up with the picture.
-        func inRange(_ samples: [CMSampleBuffer]) -> [CMSampleBuffer] {
-            Self.gapless(samples.filter { $0.presentationTimeStamp >= start && $0.presentationTimeStamp < end },
-                         from: start, to: end)
-        }
+        // One sound track: the Mac's sound with your voice mixed in. A
+        // second track would be lost wherever the clip is shared, since
+        // Discord and browsers play only the first.
         var inputs: [(AVAssetWriterInput, [CMSampleBuffer])] = [(videoInput, timed)]
-        for samples in [inRange(sound), inRange(voice)] where !samples.isEmpty {
-            guard let format = samples[0].formatDescription,
-                  let stream = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee else { continue }
-            let channels = min(max(Int(stream.mChannelsPerFrame), 1), 2)
+        let mixed = Self.mix(sound, voice: voice, gain: micVolume, from: start, to: end)
+        if let format = mixed.first?.formatDescription {
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
-                AVSampleRateKey: stream.mSampleRate,
-                AVNumberOfChannelsKey: channels,
-                AVEncoderBitRateKey: channels == 1 ? 96_000 : 160_000,
+                AVSampleRateKey: Self.mixRate,
+                AVNumberOfChannelsKey: 2,
+                AVEncoderBitRateKey: 160_000,
             ], sourceFormatHint: format)
             input.expectsMediaDataInRealTime = false
-            guard writer.canAdd(input) else { continue }
-            writer.add(input)
-            inputs.append((input, samples))
+            if writer.canAdd(input) {
+                writer.add(input)
+                inputs.append((input, mixed))
+            }
         }
 
         guard writer.startWriting() else {
@@ -235,44 +238,99 @@ final class ClipBuffer {
 }
 
 extension ClipBuffer {
-    /// `samples` with silence wherever there's a gap of more than 20 ms
-    /// between them, or before the first and after the last.
-    static func gapless(_ samples: [CMSampleBuffer], from start: CMTime, to end: CMTime) -> [CMSampleBuffer] {
-        guard let format = samples.first?.formatDescription,
-              let stream = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee,
-              stream.mFormatID == kAudioFormatLinearPCM, stream.mSampleRate > 0,
-              let audioFormat = Optional(AVAudioFormat(cmAudioFormatDescription: format)) else { return samples }
-        let rate = stream.mSampleRate
-        let slack = CMTime(seconds: 0.02, preferredTimescale: 48_000)
-        var out: [CMSampleBuffer] = []
-        var cursor = start
-        func fill(to target: CMTime) {
-            while target - cursor > slack {
-                let frames = min(Int(((target - cursor).seconds * rate).rounded()), 4800)
-                guard frames > 0, let quiet = silence(audioFormat, format, at: cursor, frames: frames) else { return }
-                out.append(quiet)
-                cursor = cursor + CMTime(value: CMTimeValue(frames), timescale: CMTimeScale(rate))
+    static let mixRate = 48_000.0
+
+    /// The Mac's sound and your voice from `start` to `end`, mixed into one
+    /// stereo stream at 48 kHz, cut into tenth-of-a-second buffers. Silence
+    /// wherever nothing came (the Mac sends nothing while it's quiet); the
+    /// voice in the middle, `gain` loud, in both ears; nothing past full
+    /// scale. Empty when there's no sound at all.
+    static func mix(_ sound: [CMSampleBuffer], voice: [CMSampleBuffer], gain: Float,
+                    from start: CMTime, to end: CMTime) -> [CMSampleBuffer] {
+        guard !sound.isEmpty || !voice.isEmpty else { return [] }
+        let count = Int(((end - start).seconds * mixRate).rounded())
+        guard count > 0 else { return [] }
+        var left = [Float](repeating: 0, count: count)
+        var right = [Float](repeating: 0, count: count)
+
+        /// Add `channels` (at `rate`) in at `pts`, resampled to 48 kHz.
+        func add(_ channels: [[Float]], rate: Double, at pts: CMTime, gain: Float, mono: Bool) {
+            guard let length = channels.first?.count, length > 0, rate > 0 else { return }
+            let first = Int(((pts - start).seconds * mixRate).rounded())
+            let step = rate / mixRate
+            let frames = Int((Double(length) / step).rounded())
+            let l = channels[0], r = channels.count > 1 ? channels[1] : channels[0]
+            for frame in 0..<frames {
+                let at = first + frame
+                guard at >= 0 else { continue }
+                guard at < count else { break }
+                // linear between the two nearest samples
+                let position = Double(frame) * step
+                let index = min(Int(position), length - 1)
+                let next = min(index + 1, length - 1)
+                let t = Float(position - Double(index))
+                let a = l[index] + (l[next] - l[index]) * t
+                let b = r[index] + (r[next] - r[index]) * t
+                if mono {
+                    let v = (a + b) / 2 * gain
+                    left[at] += v
+                    right[at] += v
+                } else {
+                    left[at] += a * gain
+                    right[at] += b * gain
+                }
             }
         }
-        for sample in samples {
-            fill(to: sample.presentationTimeStamp)
-            out.append(sample)
-            let length = CMTime(value: CMTimeValue(sample.numSamples), timescale: CMTimeScale(rate))
-            cursor = CMTimeMaximum(cursor, sample.presentationTimeStamp + length)
+        for sample in sound where sample.presentationTimeStamp < end {
+            if let (rate, channels) = floats(sample) { add(channels, rate: rate, at: sample.presentationTimeStamp, gain: 1, mono: false) }
         }
-        fill(to: end)
+        for sample in voice where sample.presentationTimeStamp < end {
+            if let (rate, channels) = floats(sample) { add(channels, rate: rate, at: sample.presentationTimeStamp, gain: gain, mono: true) }
+        }
+
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: mixRate, channels: 2) else { return [] }
+        let description = format.formatDescription
+        var out: [CMSampleBuffer] = []
+        var offset = 0
+        let chunk = Int(mixRate / 10)
+        while offset < count {
+            let frames = min(chunk, count - offset)
+            guard let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
+                  let data = pcm.floatChannelData else { break }
+            pcm.frameLength = AVAudioFrameCount(frames)
+            for i in 0..<frames {
+                data[0][i] = min(max(left[offset + i], -1), 1)
+                data[1][i] = min(max(right[offset + i], -1), 1)
+            }
+            let pts = start + CMTime(value: CMTimeValue(offset), timescale: CMTimeScale(mixRate))
+            if let made = sample(pcm, description, at: pts) { out.append(made) }
+            offset += frames
+        }
         return out
     }
 
-    /// `frames` of silence in `format`, at `pts`.
-    static func silence(_ format: AVAudioFormat, _ description: CMAudioFormatDescription,
-                        at pts: CMTime, frames: Int) -> CMSampleBuffer? {
-        guard let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)) else { return nil }
-        pcm.frameLength = AVAudioFrameCount(frames)
-        for buffer in UnsafeMutableAudioBufferListPointer(pcm.mutableAudioBufferList) {
-            if let data = buffer.mData { memset(data, 0, Int(buffer.mDataByteSize)) }
+    /// A sample's sound as floats, one array per channel, and its rate.
+    static func floats(_ sample: CMSampleBuffer) -> (Double, [[Float]])? {
+        guard let description = sample.formatDescription, sample.numSamples > 0 else { return nil }
+        let source = AVAudioFormat(cmAudioFormatDescription: description)
+        let frames = AVAudioFrameCount(sample.numSamples)
+        guard let pcm = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: frames) else { return nil }
+        pcm.frameLength = frames
+        guard CMSampleBufferCopyPCMDataIntoAudioBufferList(sample, at: 0, frameCount: Int32(frames),
+                                                           into: pcm.mutableAudioBufferList) == noErr else { return nil }
+        var floats = pcm
+        if source.commonFormat != .pcmFormatFloat32 || source.isInterleaved {
+            // another layout (16-bit, interleaved): plain floats first
+            guard let plain = AVAudioFormat(standardFormatWithSampleRate: source.sampleRate, channels: source.channelCount),
+                  let converter = AVAudioConverter(from: source, to: plain),
+                  let converted = AVAudioPCMBuffer(pcmFormat: plain, frameCapacity: frames),
+                  (try? converter.convert(to: converted, from: pcm)) != nil else { return nil }
+            floats = converted
         }
-        return sample(pcm, description, at: pts)
+        guard let data = floats.floatChannelData else { return nil }
+        let length = Int(floats.frameLength)
+        let channels = (0..<Int(floats.format.channelCount)).map { Array(UnsafeBufferPointer(start: data[$0], count: length)) }
+        return (source.sampleRate, channels)
     }
 
     /// The sound in `sample`, in memory of its own.

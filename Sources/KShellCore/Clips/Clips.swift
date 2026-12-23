@@ -35,6 +35,8 @@ public final class Clips: ObservableObject {
     private var saving = false
     private var lastSave = Date.distantPast
     private var retry: DispatchWorkItem?
+    /// Apps opening and quitting, for `mic_apps`.
+    private var appWatch: [NSObjectProtocol] = []
     /// The listening problem a card has already been shown for.
     private var toldProblem: String?
     private let writeQueue = DispatchQueue(label: "kshell.clips.write", qos: .userInitiated)
@@ -52,10 +54,12 @@ public final class Clips: ObservableObject {
         self.config = config
         buffer.seconds = config.seconds
         voice?.phrase = ClipPhrase(config.phrase)
+        buffer.micVolume = Float(config.micVolume)
         guard config.enabled, !paused else {
             stopAll()
             return
         }
+        watchApps()
         if recording, old.recorderSettings != config.recorderSettings {
             recorder.stop()
             recording = false
@@ -67,6 +71,7 @@ public final class Clips: ObservableObject {
             listening = false
         }
         if config.voice, voice == nil { startVoice() }
+        if recording { followMic() }
     }
 
     public func toggle() { setOn(!(config.enabled && !paused)) }
@@ -91,6 +96,8 @@ public final class Clips: ObservableObject {
     public func stop() { stopAll() }
 
     private func stopAll() {
+        for token in appWatch { NSWorkspace.shared.notificationCenter.removeObserver(token) }
+        appWatch.removeAll()
         retry?.cancel()
         retry = nil
         recorder.stop()
@@ -106,13 +113,15 @@ public final class Clips: ObservableObject {
         guard !starting else { return }
         starting = true
         let settings = config.recorderSettings
+        let microphone = micWanted
         Task { @MainActor [weak self] in
             guard let self else { return }
             do {
-                try await self.recorder.start(settings)
+                try await self.recorder.start(settings, microphone: microphone)
                 self.starting = false
                 self.recording = true
                 self.problem = nil
+                self.followMic()
                 Self.log("recording \(settings.height)p\(settings.fps)\(settings.hevc ? " hevc" : "")\(settings.mic ? " +mic" : ""), keeping \(Int(self.config.seconds)) s")
             } catch {
                 self.starting = false
@@ -141,6 +150,43 @@ public final class Clips: ObservableObject {
         }
         retry = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: work)
+    }
+
+    // MARK: your voice
+
+    /// The mic belongs in clips now: it's on, and one of `mic_apps` (if
+    /// any are named) is open.
+    var micWanted: Bool {
+        guard config.mic else { return false }
+        guard !config.micApps.isEmpty else { return true }
+        let wanted = config.micApps.map { $0.lowercased() }
+        return NSWorkspace.shared.runningApplications.contains { app in
+            wanted.contains(app.localizedName?.lowercased() ?? "") || wanted.contains(app.bundleIdentifier?.lowercased() ?? "")
+        }
+    }
+
+    private func watchApps() {
+        guard appWatch.isEmpty, config.mic, !config.micApps.isEmpty else { return }
+        let centre = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            appWatch.append(centre.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.followMic()
+            })
+        }
+    }
+
+    /// Turn the mic on or off to match `micWanted`.
+    private func followMic() {
+        let on = micWanted
+        guard recording, recorder.microphone != on else { return }
+        Task { @MainActor [weak self] in
+            do {
+                try await self?.recorder.setMicrophone(on)
+                Self.log(on ? "recording your voice too" : "not recording your voice")
+            } catch {
+                Self.log("can't \(on ? "start" : "stop") the mic: \(error.localizedDescription)")
+            }
+        }
     }
 
     // MARK: listening
@@ -235,6 +281,7 @@ public final class Clips: ObservableObject {
             "listening=\(listening)",
             "held=\(String(format: "%.1f", buffer.held))",
             "tracks=\(buffer.summary)",
+            "mic=\(recorder.microphone ? "on" : "off")\(config.mic ? "" : " (mic = false)")",
             "voice=\(voice?.summary ?? "off")",
             "seconds=\(Int(config.seconds))",
             "phrase=\(config.phrase)",

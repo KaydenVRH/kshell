@@ -18,6 +18,8 @@ final class ClipRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         /// Megabits a second; 0 picks one from the size and the rate.
         var bitrate: Double = 0
         var hevc = false
+        /// Whether the mic may be recorded at all; `setMicrophone` turns it
+        /// on and off as it runs.
         var mic = false
     }
 
@@ -28,6 +30,9 @@ final class ClipRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 
     private(set) var settings = Settings()
     private var stream: SCStream?
+    private var configuration: SCStreamConfiguration?
+    /// The mic is being recorded.
+    private(set) var microphone = false
     private var encoder: VTCompressionSession?
     private var size = CGSize.zero
     private let queue = DispatchQueue(label: "kshell.clips.capture", qos: .userInitiated)
@@ -51,7 +56,7 @@ final class ClipRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         }
     }
 
-    func start(_ settings: Settings) async throws {
+    func start(_ settings: Settings, microphone: Bool = false) async throws {
         stop()
         guard CGPreflightScreenCaptureAccess() else { throw RecorderError.permission }
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
@@ -80,7 +85,7 @@ final class ClipRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         config.sampleRate = 48_000
         config.channelCount = 2
         config.excludesCurrentProcessAudio = false
-        if #available(macOS 15.0, *), settings.mic {
+        if #available(macOS 15.0, *), settings.mic, microphone {
             config.captureMicrophone = true
         }
 
@@ -97,11 +102,24 @@ final class ClipRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         queue.sync { self.encoder = encoder }
         try await stream.startCapture()
         self.stream = stream
+        self.configuration = config
+        if #available(macOS 15.0, *) { self.microphone = config.captureMicrophone }
+    }
+
+    /// Record the mic, or stop, without starting over (what's held stays).
+    func setMicrophone(_ on: Bool) async throws {
+        guard #available(macOS 15.0, *), settings.mic, let stream, let configuration,
+              configuration.captureMicrophone != on else { return }
+        configuration.captureMicrophone = on
+        try await stream.updateConfiguration(configuration)
+        microphone = on
     }
 
     func stop() {
         let stream = stream
         self.stream = nil
+        configuration = nil
+        microphone = false
         stream?.stopCapture { _ in }
         queue.sync {
             if let encoder {
